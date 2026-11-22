@@ -123,7 +123,8 @@ Environment only, the same names in both builds:
     booker's invite carries. Recorded cassettes stand in for Google in
     tests and in the benchmark, so both builds see the same responses.
     Closes open questions 2 and 3. Local. Amended by decision 18: forged
-    responses, not recorded.
+    responses, not recorded. Amended by decision 31: OAuth against the
+    fake server.
 
 13. PostgreSQL for both builds, the same major version, so the
     benchmark compares the stacks and not the databases. Rails 8 jobs run
@@ -262,6 +263,12 @@ Environment only, the same names in both builds:
 30. Mail goes over real SMTP to one local Mailpit server, the same in
     all three builds, so each pays the same mail cost. Amends decision
     19. Local.
+
+31. The owner connects the calendar through a full OAuth flow against
+    the fake Google server, which also serves forged authorize, token
+    (code exchange and refresh) and revoke endpoints. Each build stores
+    the refresh token and refreshes on expiry. The flow is tested, not
+    benchmarked. Amends decisions 12 and 18. Local.
 
 # Non-goals
 
