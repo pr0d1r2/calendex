@@ -1,6 +1,7 @@
 package availability
 
 import (
+	"calendex/internal/web"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -89,7 +90,7 @@ func TestScopedReadsTheLastValueOfEachScopedField(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	got, ok := scoped(req, eventTypeScope)
+	got, ok := scoped(web.NetRequest(req), eventTypeScope)
 	if !ok || len(got) != 2 || got["active"] != "1" || got[nameField] != intro {
 		t.Fatalf("scoped() = %v, %v; want active 1, name Intro", got, ok)
 	}
@@ -101,7 +102,7 @@ func TestScopedIsFalseWithoutAScopedField(t *testing.T) {
 	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader("%zz"))
 	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	if got, ok := scoped(req, ruleScope); ok || len(got) != 0 {
+	if got, ok := scoped(web.NetRequest(req), ruleScope); ok || len(got) != 0 {
 		t.Fatalf("scoped(broken body) = %v, %v; want none", got, ok)
 	}
 }

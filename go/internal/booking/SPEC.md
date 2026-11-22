@@ -44,7 +44,7 @@ T2|x|event-insert job & confirmation|V3
 T3|x|cancel & reschedule|V4
 T4|x|admin bookings list|-
 T5|x|drop global lock (`.:C4`, B2)|V1
-T6|.|chi & Fiber handlers (owner 2026-11-22)|V5
+T6|x|chi & Fiber handlers (owner 2026-11-22)|V5
 
 ## §B BUGS
 

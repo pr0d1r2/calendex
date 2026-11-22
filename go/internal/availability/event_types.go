@@ -2,6 +2,7 @@ package availability
 
 import (
 	"calendex/internal/availability/queries"
+	"calendex/internal/web"
 	"errors"
 	"net/http"
 	"regexp"
@@ -140,84 +141,74 @@ func (f eventTypeForm) validate() (queries.CreateEventTypeParams, refusals) {
 }
 
 // listEventTypes is GET /admin/event_types: every one, inactive too.
-func (a *Availability) listEventTypes(w http.ResponseWriter, r *http.Request) {
-	rows, err := queries.New(a.db).ListEventTypes(r.Context())
+func (a *Availability) listEventTypes(req web.Request) web.Reply {
+	rows, err := queries.New(a.db).ListEventTypes(req.Context())
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, http.StatusOK, EventTypesPage(rows, notice(r)))
+	return render(http.StatusOK, EventTypesPage(rows, notice(req)))
 }
 
 // newEventType is GET /admin/event_types/new: the form with the defaults.
-func (*Availability) newEventType(w http.ResponseWriter, r *http.Request) {
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, http.StatusOK, NewEventTypePage(newEventTypeForm(), nil, notice(r)))
+func newEventType(req web.Request) web.Reply {
+	return render(http.StatusOK, NewEventTypePage(newEventTypeForm(), nil, notice(req)))
 }
 
 // createEventType is POST /admin/event_types: 303 to the list, or the
 // form again with 422 and the reasons; 400 without event_type fields.
-func (a *Availability) createEventType(w http.ResponseWriter, r *http.Request) {
-	sent, ok := scoped(r, eventTypeScope)
+func (a *Availability) createEventType(req web.Request) web.Reply {
+	sent, ok := scoped(req, eventTypeScope)
 	if !ok {
-		http.Error(w, "event_type fields missing", http.StatusBadRequest)
-
-		return
+		return web.Error(http.StatusBadRequest, "event_type fields missing")
 	}
 
 	form := newEventTypeForm().merge(sent)
 
 	row, errs := form.validate()
 	if len(errs) == 0 {
-		_, err := queries.New(a.db).CreateEventType(r.Context(), row)
-		if !saved(w, err, &errs) {
-			return
+		_, err := queries.New(a.db).CreateEventType(req.Context(), row)
+		if !saved(err, &errs) {
+			return failed()
 		}
 	}
 
 	if len(errs) > 0 {
-		//nolint:contextcheck // a templ component takes its context at Render, inside render.
-		render(w, r, http.StatusUnprocessableEntity, NewEventTypePage(form, errs, notice(r)))
-
-		return
+		return render(http.StatusUnprocessableEntity, NewEventTypePage(form, errs, notice(req)))
 	}
 
-	back(w, r, eventTypesPath, eventTypeSaved)
+	return back(req, eventTypesPath, eventTypeSaved)
 }
 
 // editEventType is GET /admin/event_types/:id/edit: the stored fields.
-func (a *Availability) editEventType(w http.ResponseWriter, r *http.Request) {
-	row, ok := a.stored(w, r)
-	if ok {
-		//nolint:contextcheck // a templ component takes its context at Render, inside render.
-		render(w, r, http.StatusOK, EditEventTypePage(row.ID, row.Name, storedForm(row), nil, notice(r)))
+func (a *Availability) editEventType(req web.Request) web.Reply {
+	row, refusal, ok := a.stored(req)
+	if !ok {
+		return refusal
 	}
+
+	return render(http.StatusOK, EditEventTypePage(row.ID, row.Name, storedForm(row), nil, notice(req)))
 }
 
 // updateEventType is PATCH /admin/event_types/:id: the fields sent over
 // the stored ones, 303 to the list, or the form again with 422, the
 // stored event type unchanged.
-func (a *Availability) updateEventType(w http.ResponseWriter, r *http.Request) {
-	stored, ok := a.stored(w, r)
+func (a *Availability) updateEventType(req web.Request) web.Reply {
+	stored, refusal, ok := a.stored(req)
 	if !ok {
-		return
+		return refusal
 	}
 
-	sent, ok := scoped(r, eventTypeScope)
+	sent, ok := scoped(req, eventTypeScope)
 	if !ok {
-		http.Error(w, "event_type fields missing", http.StatusBadRequest)
-
-		return
+		return web.Error(http.StatusBadRequest, "event_type fields missing")
 	}
 
 	form := storedForm(stored).merge(sent)
 
 	row, errs := form.validate()
 	if len(errs) == 0 {
-		updated, err := queries.New(a.db).UpdateEventType(r.Context(), queries.UpdateEventTypeParams{
+		updated, err := queries.New(a.db).UpdateEventType(req.Context(), queries.UpdateEventTypeParams{
 			Slug: row.Slug, Name: row.Name, DurationMin: row.DurationMin,
 			BufferBeforeMin: row.BufferBeforeMin, BufferAfterMin: row.BufferAfterMin,
 			MinNoticeMin: row.MinNoticeMin, HorizonDays: row.HorizonDays,
@@ -227,57 +218,47 @@ func (a *Availability) updateEventType(w http.ResponseWriter, r *http.Request) {
 			err = pgx.ErrNoRows
 		}
 
-		if !saved(w, err, &errs) {
-			return
+		if !saved(err, &errs) {
+			return failed()
 		}
 	}
 
 	if len(errs) > 0 {
-		//nolint:contextcheck // a templ component takes its context at Render, inside render.
-		render(w, r, http.StatusUnprocessableEntity, EditEventTypePage(stored.ID, stored.Name, form, errs, notice(r)))
-
-		return
+		return render(http.StatusUnprocessableEntity, EditEventTypePage(stored.ID, stored.Name, form, errs, notice(req)))
 	}
 
-	back(w, r, eventTypesPath, eventTypeSaved)
+	return back(req, eventTypesPath, eventTypeSaved)
 }
 
 // deleteEventType is DELETE /admin/event_types/:id: 303 to the list.
-func (a *Availability) deleteEventType(w http.ResponseWriter, r *http.Request) {
-	remove(w, r, eventTypesPath, eventTypeDeleted, queries.New(a.db).DeleteEventType)
+func (a *Availability) deleteEventType(req web.Request) web.Reply {
+	return remove(req, eventTypesPath, eventTypeDeleted, queries.New(a.db).DeleteEventType)
 }
 
-// stored is the event type at the route's {id}; 404 (false) when there
-// is none, 500 when the database fails.
-func (a *Availability) stored(w http.ResponseWriter, r *http.Request) (queries.EventType, bool) {
-	id, ok := pathID(r)
+// stored is the event type at the route's {id}; else false and the
+// answer: 404 when there is none, 500 when the database fails.
+func (a *Availability) stored(req web.Request) (queries.EventType, web.Reply, bool) {
+	id, ok := pathID(req)
 	if !ok {
-		http.NotFound(w, r)
-
-		return queries.EventType{}, false
+		return queries.EventType{}, web.NotFound(), false
 	}
 
-	row, err := queries.New(a.db).EventTypeByID(r.Context(), id)
+	row, err := queries.New(a.db).EventTypeByID(req.Context(), id)
 	if errors.Is(err, pgx.ErrNoRows) {
-		http.NotFound(w, r)
-
-		return row, false
+		return row, web.NotFound(), false
 	}
 
 	if err != nil {
-		failed(w)
-
-		return row, false
+		return row, failed(), false
 	}
 
-	return row, true
+	return row, web.Reply{}, true
 }
 
 // saved reads a save's err: no row, or the unique index's refusal when
 // two saves race, is the slug's "has already been taken"
-// (availability:V1); any other error answers 500 and is false: the
-// handler is done.
-func saved(w http.ResponseWriter, err error, errs *refusals) bool {
+// (availability:V1); any other error is false: the handler answers 500.
+func saved(err error, errs *refusals) bool {
 	var pgErr *pgconn.PgError
 	if errors.Is(err, pgx.ErrNoRows) || (errors.As(err, &pgErr) && pgErr.Code == uniqueViolation) {
 		errs.add("Slug", "has already been taken")
@@ -285,11 +266,5 @@ func saved(w http.ResponseWriter, err error, errs *refusals) bool {
 		return true
 	}
 
-	if err != nil {
-		failed(w)
-
-		return false
-	}
-
-	return true
+	return err == nil
 }

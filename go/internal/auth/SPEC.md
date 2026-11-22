@@ -39,7 +39,7 @@ V3: `Gate` decides session, cross-origin, CSRF & admin guard once ∀ web stack;
 id|status|task|cites
 T1|x|magic link issue & redeem|V1
 T2|x|admin guard & CSRF|V2
-T3|.|neutral handlers & `Gate` for chi & Fiber (owner, 2026-11-22)|V2,V3
+T3|x|neutral handlers & `Gate` for chi & Fiber (owner, 2026-11-22)|V2,V3
 
 ## §B BUGS
 

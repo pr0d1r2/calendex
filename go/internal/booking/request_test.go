@@ -2,6 +2,7 @@ package booking
 
 import (
 	"calendex/internal/availability"
+	"calendex/internal/web"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -149,7 +150,7 @@ func TestReadRequestTakesEachFieldsLastValueAndTheAnswers(t *testing.T) {
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/intro-30/bookings", body)
 	r.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 
-	got := readRequest(r)
+	got := readRequest(web.NetRequest(r))
 	if got.StartAt != mondayNine || got.TZ != utcName || got.Name != shortName ||
 		got.Email != adaEmail || len(got.Answers) != 1 || got.Answers[topicKey] != "Go" {
 		t.Fatalf("readRequest = %+v", got)
@@ -161,7 +162,7 @@ func TestReadRequestOfNothingIsBlank(t *testing.T) {
 
 	r := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/intro-30/bookings", nil)
 
-	got := readRequest(r)
+	got := readRequest(web.NetRequest(r))
 	if got.StartAt != "" || got.Name != "" || len(got.Answers) != 0 {
 		t.Fatalf("readRequest(empty) = %+v; want blank", got)
 	}

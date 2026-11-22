@@ -4,7 +4,7 @@
 # cancels the winning booking through its `/b/:token` cancel, so the next
 # run finds the slot free again.
 #
-# usage: bench/run-race.sh rails|phoenix|go [runs]
+# usage: bench/run-race.sh rails|phoenix|go|go-fiber [runs]
 #
 # Prints each run's `race 303=.. 409=.. other=..` line and a count of each
 # `unexpected=<status>`. Exit status: 0 when every run was 1 x 303 and
@@ -12,7 +12,7 @@
 set -euo pipefail
 
 usage() {
-  echo 'usage: bench/run-race.sh rails|phoenix|go [runs]' >&2
+  echo 'usage: bench/run-race.sh rails|phoenix|go|go-fiber [runs]' >&2
   exit 2
 }
 
@@ -21,6 +21,7 @@ case "$1" in
 rails) port=3101 ;;
 phoenix) port=3102 ;;
 go) port=3103 ;;
+go-fiber) port=3104 ;;
 *) usage ;;
 esac
 runs=${2:-5}

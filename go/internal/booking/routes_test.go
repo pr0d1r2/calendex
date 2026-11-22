@@ -18,7 +18,6 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
@@ -61,13 +60,13 @@ func newBrowser(t *testing.T, w *world) *browser {
 }
 
 // serve serves b with jobs behind auth over db, beside the extra routes.
-func serve(t *testing.T, b *Booking, db authqueries.DBTX, jobs Jobs, extra ...func(chi.Router)) *browser {
+func serve(t *testing.T, b *Booking, db authqueries.DBTX, jobs Jobs, extra ...web.Table) *browser {
 	t.Helper()
 
 	signIn := auth.New(auth.Config{SecretKey: "booking-test"}, db, nil)
 	server := httptest.NewServer(web.NewRouter(web.Deps{
 		Middleware: []func(http.Handler) http.Handler{signIn.Middleware},
-		Routes:     append([]func(chi.Router){signIn.Routes(nil), b.Routes(jobs)}, extra...),
+		Tables:     append([]web.Table{signIn.Routes(nil), b.Routes(jobs)}, extra...),
 	}))
 	t.Cleanup(server.Close)
 
@@ -187,13 +186,12 @@ func TestSlugRoutesDoNotShadowTheOthers(t *testing.T) {
 func TestRenderAnswers500WhenThePageFails(t *testing.T) {
 	t.Parallel()
 
-	rec := httptest.NewRecorder()
 	failing := templ.ComponentFunc(func(context.Context, io.Writer) error { return errBoom })
 
-	render(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), http.StatusOK, failing)
+	resp := render(http.StatusOK, failing).Resolve(t.Context(), http.MethodGet)
 
-	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "<html") {
-		t.Fatalf("render(failing) = %d %q; want 500, no half page", rec.Code, rec.Body.String())
+	if resp.Status != http.StatusInternalServerError || strings.Contains(string(resp.Body), "<html") {
+		t.Fatalf("render(failing) = %d %q; want 500, no half page", resp.Status, resp.Body)
 	}
 }
 

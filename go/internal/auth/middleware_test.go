@@ -11,8 +11,6 @@ import (
 	"regexp"
 	"strings"
 	"testing"
-
-	"github.com/go-chi/chi/v5"
 )
 
 // reply is what a test reads of a response; the body is in browser.last.
@@ -35,23 +33,37 @@ type browser struct {
 // reached is what a probe route answers once the request got through.
 const reached = "reached"
 
-// probe routes stand in for other nodes' pages behind Middleware.
-func probes(router chi.Router) {
-	ok := func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, reached) }
-	router.Get(adminPath, ok)
-	router.Post("/admin/thing", ok)
-	router.Get("/admin/thing", ok)
-	router.Get("/administrator", ok)
-	router.Post("/public", ok)
-	router.Get("/silent", func(http.ResponseWriter, *http.Request) {})
+// adminThing is a probe page under /admin.
+const adminThing = "/admin/thing"
+
+// probes are routes standing in for other nodes' pages behind the gate.
+func probes() web.Table {
+	ok := func(web.Request) web.Reply { return web.Text(http.StatusOK, reached) }
+
+	return web.Table{Routes: []web.Route{
+		{Method: http.MethodGet, Path: adminPath, Handle: ok},
+		{Method: http.MethodPost, Path: adminThing, Handle: ok},
+		{Method: http.MethodGet, Path: adminThing, Handle: ok},
+		{Method: http.MethodGet, Path: "/administrator", Handle: ok},
+		{Method: http.MethodPost, Path: "/public", Handle: ok},
+	}}
+}
+
+// silent answers GET /silent by writing nothing at all, inside the gate.
+func silent(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/silent" {
+			next.ServeHTTP(w, r)
+		}
+	})
 }
 
 func newBrowser(t *testing.T, a *Auth, jobs Jobs) *browser {
 	t.Helper()
 
 	server := httptest.NewServer(web.NewRouter(web.Deps{
-		Middleware: []func(http.Handler) http.Handler{a.Middleware},
-		Routes:     []func(chi.Router){a.Routes(jobs), probes},
+		Middleware: []func(http.Handler) http.Handler{a.Middleware, silent},
+		Tables:     []web.Table{a.Routes(jobs), probes()},
 	}))
 	t.Cleanup(server.Close)
 
@@ -139,7 +151,7 @@ func TestAdminPagesWithoutASessionGo303ToLogin(t *testing.T) {
 	a, _ := newAuth(t, noon())
 	b := newBrowser(t, a, &fakeJobs{})
 
-	for _, path := range []string{adminPath, "/admin/thing", "/admin/no-such-page"} {
+	for _, path := range []string{adminPath, adminThing, "/admin/no-such-page"} {
 		resp := b.get(path)
 		if resp.code != http.StatusSeeOther || resp.loc != loginPath || b.last == reached {
 			t.Errorf("GET %s = %d → %q; want 303 /login before the page runs", path, resp.code, resp.loc)
@@ -154,7 +166,7 @@ func TestAdminStateChangeWithoutASessionRunsNothing(t *testing.T) {
 	b := newBrowser(t, a, &fakeJobs{})
 	b.get(loginPath)
 
-	resp := b.post("/admin/thing", nil)
+	resp := b.post(adminThing, nil)
 	if resp.code != http.StatusSeeOther || resp.loc != loginPath || b.last == reached {
 		t.Fatalf("POST /admin/thing = %d → %q; want 303 /login", resp.code, resp.loc)
 	}
@@ -167,7 +179,7 @@ func TestAdminPagesServeTheOwner(t *testing.T) {
 	b := newBrowser(t, a, &fakeJobs{})
 	b.signIn(t, a)
 
-	for _, path := range []string{adminPath, "/admin/thing"} {
+	for _, path := range []string{adminPath, adminThing} {
 		if resp := b.get(path); resp.code != http.StatusOK || b.last != reached {
 			t.Errorf("GET %s as the owner = %d %q; want 200", path, resp.code, b.last)
 		}
@@ -200,24 +212,24 @@ func TestASessionThatIsNotTheOwnersIsRefused(t *testing.T) {
 	}
 }
 
-func TestRequireOwnerGuardsAnyRoute(t *testing.T) {
+func TestOwnerOnlyGuardsAnyRoute(t *testing.T) {
 	t.Parallel()
 
-	reached := http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	reached := web.Serve(OwnerOnly(func(web.Request) web.Reply { return web.Text(http.StatusTeapot, "") }))
 
 	rec := httptest.NewRecorder()
-	RequireOwner(reached).ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth", nil))
+	reached.ServeHTTP(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/oauth", nil))
 
 	if rec.Code != http.StatusSeeOther || rec.Header().Get("Location") != loginPath {
-		t.Fatalf("RequireOwner without a session = %d → %q; want 303 /login", rec.Code, rec.Header().Get("Location"))
+		t.Fatalf("OwnerOnly without a session = %d → %q; want 303 /login", rec.Code, rec.Header().Get("Location"))
 	}
 
 	rec = httptest.NewRecorder()
 	owned := withSession(t.Context(), &session{Owner: true})
-	RequireOwner(reached).ServeHTTP(rec, httptest.NewRequestWithContext(owned, http.MethodGet, "/oauth", nil))
+	reached.ServeHTTP(rec, httptest.NewRequestWithContext(owned, http.MethodGet, "/oauth", nil))
 
 	if rec.Code != http.StatusTeapot {
-		t.Fatalf("RequireOwner for the owner = %d; want the route's 418", rec.Code)
+		t.Fatalf("OwnerOnly for the owner = %d; want the route's 418", rec.Code)
 	}
 }
 

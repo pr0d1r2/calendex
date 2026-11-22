@@ -4,6 +4,7 @@ import (
 	"calendex/internal/auth/queries"
 	"calendex/internal/mail"
 	"context"
+	"net/http"
 	"time"
 
 	"github.com/riverqueue/river"
@@ -29,6 +30,7 @@ type Auth struct {
 	mailer  Mailer
 	baseURL string
 	codec   codec
+	origins *http.CrossOriginProtection
 	now     func() time.Time
 }
 
@@ -40,6 +42,7 @@ func New(cfg Config, db queries.DBTX, mailer Mailer) *Auth {
 		mailer:  mailer,
 		baseURL: cfg.BaseURL,
 		codec:   codec{key: cfg.signingKey()},
+		origins: http.NewCrossOriginProtection(),
 		now:     time.Now,
 	}
 }

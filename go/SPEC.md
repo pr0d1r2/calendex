@@ -54,7 +54,7 @@ V5: ∀ route: chi & Fiber same status, Location, Content-Type & body; test repl
 id|status|task|cites
 T1|x|scaffold app & gate rows (C5)|V2,V3,V4
 T2|x|waves: mail → auth → availability, calendar → slots → booking → reminder|V1
-T3|.|Fiber stack (owner, 2026-11-22)|C7,V1,V5
+T3|x|Fiber stack (owner, 2026-11-22)|C7,V1,V5
 
 ## §B BUGS
 

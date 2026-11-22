@@ -136,6 +136,16 @@ teardown() {
   [ "$rails" -lt "$go" ]
 }
 
+@test "go-fiber is a build on 3104, listed after go" {
+  BENCH_BUILDS="go-fiber go" run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  grep -q '^run.sh go-fiber$' "$CALLS"
+  grep -q '^k6 slots TARGET=http://localhost:3104$' "$CALLS"
+  go=$(grep -n '^| go | 1 |' "$BENCH_OUT/summary.md" | head -n 1 | cut -d: -f1)
+  fiber=$(grep -n '^| go-fiber | 1 |' "$BENCH_OUT/summary.md" | head -n 1 | cut -d: -f1)
+  [ "$go" -lt "$fiber" ]
+}
+
 @test "booking rows are forgotten before each booking run and after the last" {
   BENCH_BUILDS=go run bash "$script" --smoke 2
   [ "$status" -eq 0 ]

@@ -107,7 +107,7 @@ T12|.|parity table Ruby → Elixir → Go, gaps & upstream issues|C12
 T13|x|verdict thresholds (open question 10) fixed before T11 results read|C17
 T14|x|test-suite comparison table ∀ build → `bench/results/<date>/tests.md`|V16
 T15|x|cross-language learnings → `bench/parity.md` after each build's waves; port back; file tool ideas|V17,C12
-T16|.|2nd Go web stack: Fiber, shared core, contract green on go-fiber (owner, 2026-11-22)|C1,V1
+T16|x|2nd Go web stack: Fiber, shared core, contract green on go-fiber (owner, 2026-11-22)|C1,V1
 
 ## §B BUGS
 

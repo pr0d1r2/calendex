@@ -5,7 +5,6 @@ import (
 	"context"
 	"io"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"regexp"
 	"strconv"
@@ -371,10 +370,9 @@ func TestRenderIs500WhenThePageFails(t *testing.T) {
 	t.Parallel()
 
 	broken := templ.ComponentFunc(func(context.Context, io.Writer) error { return errBoom })
-	rec := httptest.NewRecorder()
-	render(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), http.StatusOK, broken)
+	resp := page(http.StatusOK, broken).Resolve(t.Context(), http.MethodGet)
 
-	if rec.Code != http.StatusInternalServerError {
-		t.Fatalf("render(failing page) = %d; want 500", rec.Code)
+	if resp.Status != http.StatusInternalServerError || string(resp.Body) != "could not render the page\n" {
+		t.Fatalf("page(failing page) = %d %q; want 500", resp.Status, resp.Body)
 	}
 }

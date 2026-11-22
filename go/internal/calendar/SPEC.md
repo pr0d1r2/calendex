@@ -41,7 +41,7 @@ V4: `/oauth/callback` owner-only & state check same ∀ web stack.
 id|status|task|cites
 T1|x|OAuth connect & disconnect|V1
 T2|x|free/busy & event client|V2,V3
-T3|.|neutral handlers for chi & Fiber (owner, 2026-11-22)|V1,V4
+T3|x|neutral handlers for chi & Fiber (owner, 2026-11-22)|V1,V4
 
 ## §B BUGS
 

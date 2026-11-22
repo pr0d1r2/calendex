@@ -42,6 +42,12 @@ EOF
   grep -q "^run --quiet -e TARGET=http://localhost:3103 $race$" "$calls"
 }
 
+@test "go-fiber races on port 3104" {
+  run bash "$script" go-fiber 1
+  [ "$status" -eq 0 ]
+  grep -q "^run --quiet -e TARGET=http://localhost:3104 $race$" "$calls"
+}
+
 @test "the winner is cancelled after each run" {
   run bash "$script" rails 2
   [ "$status" -eq 0 ]

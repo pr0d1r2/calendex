@@ -2,8 +2,8 @@ package booking
 
 import (
 	"calendex/internal/availability"
+	"calendex/internal/web"
 	"encoding/json"
-	"net/http"
 	"net/url"
 	"regexp"
 	"strings"
@@ -48,9 +48,8 @@ type request struct {
 
 // readRequest is the POST's fields; a field sent twice takes its last
 // value, as Rack does.
-func readRequest(r *http.Request) request {
-	_ = r.ParseForm() // a body that does not parse leaves the fields blank, refused below.
-	form := r.PostForm
+func readRequest(in web.Request) request {
+	form := in.PostForm() // a body that does not parse leaves the fields blank, refused below.
 
 	req := request{
 		StartAt: last(form, "start_at"), TZ: last(form, "tz"),

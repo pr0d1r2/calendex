@@ -3,7 +3,6 @@ package availability
 import (
 	"calendex/internal/availability/queries"
 	"net/http"
-	"net/http/httptest"
 	"net/url"
 	"slices"
 	"strconv"
@@ -400,18 +399,18 @@ func TestSavedReadsARacedUniqueIndexAsTaken(t *testing.T) {
 
 	for _, err := range []error{pgx.ErrNoRows, &pgconn.PgError{Code: uniqueViolation}} {
 		var errs refusals
-		if rec := httptest.NewRecorder(); !saved(rec, err, &errs) ||
+		if !saved(err, &errs) ||
 			!slices.Equal(errs, refusals{"Slug has already been taken"}) {
 			t.Errorf("saved(%v) = %q; want has already been taken", err, errs)
 		}
 	}
 
 	var errs refusals
-	if rec := httptest.NewRecorder(); saved(rec, errBroken, &errs) || rec.Code != http.StatusInternalServerError {
-		t.Fatalf("saved(broken) = %d; want 500 and done", rec.Code)
+	if saved(errBroken, &errs) {
+		t.Fatal("saved(broken) = true; want false: the handler answers 500")
 	}
 
-	if rec := httptest.NewRecorder(); !saved(rec, nil, &errs) || len(errs) != 0 {
+	if !saved(nil, &errs) || len(errs) != 0 {
 		t.Fatalf("saved(nil) = %q; want fine", errs)
 	}
 }

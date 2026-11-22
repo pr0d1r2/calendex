@@ -21,7 +21,6 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 )
 
@@ -56,7 +55,7 @@ func newBrowser(t *testing.T, c *Calendar, tx pgx.Tx) *browser {
 	signIn := auth.New(auth.Config{BaseURL: "http://localhost:3103", SecretKey: "test-secret"}, tx, nil)
 	server := httptest.NewServer(web.NewRouter(web.Deps{
 		Middleware: []func(http.Handler) http.Handler{signIn.Middleware},
-		Routes:     []func(chi.Router){signIn.Routes(nil), c.Routes()},
+		Tables:     []web.Table{signIn.Routes(nil), c.Routes()},
 	}))
 	t.Cleanup(server.Close)
 
@@ -505,11 +504,10 @@ func TestRenderIs500WhenThePageFails(t *testing.T) {
 	t.Parallel()
 
 	failing := templ.ComponentFunc(func(context.Context, io.Writer) error { return errBoom })
-	w := httptest.NewRecorder()
-	render(w, httptest.NewRequestWithContext(t.Context(), http.MethodGet, calendarPath, nil), http.StatusOK, failing)
+	resp := render(http.StatusOK, failing).Resolve(t.Context(), http.MethodGet)
 
-	if w.Code != http.StatusInternalServerError {
-		t.Fatalf("render(failing) = %d; want 500", w.Code)
+	if resp.Status != http.StatusInternalServerError || string(resp.Body) != "could not render the page\n" {
+		t.Fatalf("render(failing) = %d %q; want 500", resp.Status, resp.Body)
 	}
 }
 

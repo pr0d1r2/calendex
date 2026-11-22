@@ -7,13 +7,13 @@
 # The steps are bench/connect_calendar.js; the fake Google must already
 # serve (bench/fake-google.sh start 50 for bench runs, root V13).
 #
-# usage: bench/connect-calendar.sh rails|phoenix|go
+# usage: bench/connect-calendar.sh rails|phoenix|go|go-fiber
 #
 # Exit 0 when connected, k6's status (non-zero) when a step failed, 2 on usage.
 set -euo pipefail
 
 usage() {
-  echo 'usage: bench/connect-calendar.sh rails|phoenix|go' >&2
+  echo 'usage: bench/connect-calendar.sh rails|phoenix|go|go-fiber' >&2
   exit 2
 }
 
@@ -22,6 +22,7 @@ case "$1" in
 rails) port=3101 ;;
 phoenix) port=3102 ;;
 go) port=3103 ;;
+go-fiber) port=3104 ;;
 *) usage ;;
 esac
 

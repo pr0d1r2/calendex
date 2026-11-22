@@ -31,7 +31,7 @@ setup() {
 }
 
 @test "each build connects on its own port with the default Mailpit and owner" {
-  for pair in rails:3101 phoenix:3102 go:3103; do
+  for pair in rails:3101 phoenix:3102 go:3103 go-fiber:3104; do
     run bash "$script" "${pair%%:*}"
     [ "$status" -eq 0 ]
     grep -q "^run --quiet -e TARGET=http://localhost:${pair##*:} -e MAILPIT=http://localhost:8025 -e OWNER_EMAIL=owner@example.com $js\$" "$CALLS"

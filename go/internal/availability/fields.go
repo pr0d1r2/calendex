@@ -1,9 +1,9 @@
 package availability
 
 import (
+	"calendex/internal/web"
 	"errors"
 	"math"
-	"net/http"
 	"slices"
 	"strconv"
 	"strings"
@@ -157,12 +157,11 @@ func (e *refusals) date(label, raw string) time.Time {
 // scoped is the request's form fields under scope, as Rails reads
 // scope[field]: the last value of each, as Rack keeps; false when the
 // form holds none, which Rails' params.expect answers with 400.
-func scoped(r *http.Request, scope string) (map[string]string, bool) {
-	_ = r.ParseForm() // a body that does not parse holds no fields: 400 below.
-
+func scoped(req web.Request, scope string) (map[string]string, bool) {
 	fields := map[string]string{}
 
-	for key, values := range r.PostForm {
+	// A body that does not parse holds no fields: 400.
+	for key, values := range req.PostForm() {
 		name, inScope := strings.CutPrefix(key, scope+"[")
 		if name, closed := strings.CutSuffix(name, "]"); inScope && closed && len(values) > 0 {
 			fields[name] = values[len(values)-1]

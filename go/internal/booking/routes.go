@@ -1,18 +1,17 @@
 package booking
 
 import (
-	"bytes"
+	"calendex/internal/web"
 	"errors"
 	"net/http"
 
 	"github.com/a-h/templ"
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgconn"
 )
 
 // slugPattern is the one path segment /:slug takes (rails booking
-// README); chi routes static paths (/up, /login, /admin) before it, and
-// two-segment ones never reach it.
+// README, booking:V5); either router routes static paths (/up, /login,
+// /admin) before it, and two-segment ones never reach it.
 const slugPattern = "{slug:[a-z0-9-]+}"
 
 // exclusionViolation is PostgreSQL's SQLSTATE for an EXCLUDE constraint
@@ -45,51 +44,37 @@ type site struct {
 	jobs Jobs
 }
 
-// Routes mounts root §I GET /, GET /:slug, POST /:slug/bookings, GET
+// Routes is root §I GET /, GET /:slug, POST /:slug/bookings, GET
 // /b/:token, POST /b/:token/cancel, GET | POST /b/:token/reschedule and
 // GET /admin, each change enqueueing its notice job through jobs. auth's
-// Middleware guards /admin and checks CSRF on every POST (.:V11).
-func (b *Booking) Routes(jobs Jobs) func(chi.Router) {
+// Gate guards /admin and checks CSRF on every POST (.:V11).
+func (b *Booking) Routes(jobs Jobs) web.Table {
 	s := &site{Booking: b, jobs: jobs}
 
-	return func(router chi.Router) {
-		router.Get("/", s.index)
-		router.Get("/admin", s.admin)
-		router.Get("/b/{token}", s.confirmation)
-		router.Post("/b/{token}/cancel", s.cancel)
-		router.Get("/b/{token}/reschedule", s.rescheduleForm)
-		router.Post("/b/{token}/reschedule", s.reschedule)
-		router.Get("/"+slugPattern, s.show)
-		router.Post("/"+slugPattern+"/bookings", s.create)
-	}
+	return web.Table{Routes: []web.Route{
+		{Method: http.MethodGet, Path: "/", Handle: s.index},
+		{Method: http.MethodGet, Path: "/admin", Handle: s.admin},
+		{Method: http.MethodGet, Path: "/b/{token}", Handle: s.confirmation},
+		{Method: http.MethodPost, Path: "/b/{token}/cancel", Handle: s.cancel},
+		{Method: http.MethodGet, Path: "/b/{token}/reschedule", Handle: s.rescheduleForm},
+		{Method: http.MethodPost, Path: "/b/{token}/reschedule", Handle: s.reschedule},
+		{Method: http.MethodGet, Path: "/" + slugPattern, Handle: s.show},
+		{Method: http.MethodPost, Path: "/" + slugPattern + "/bookings", Handle: s.create},
+	}}
 }
 
-// render writes page with status, rendered in full first so a failed
-// render is a 500, not half a page.
-func render(w http.ResponseWriter, r *http.Request, status int, page templ.Component) {
-	var body bytes.Buffer
+// failedText is the 500's text for an error the booker cannot fix.
+const failedText = "something went wrong"
 
-	err := page.Render(r.Context(), &body)
-	if err != nil {
-		failed(w)
-
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = w.Write(body.Bytes())
-}
+// render is page with status, rendered in full first so a failed render
+// is a 500, not half a page.
+func render(status int, page templ.Component) web.Reply { return web.Page(status, page, failedText) }
 
 // problem is the one refusal page, #problem, with that status.
-func problem(w http.ResponseWriter, r *http.Request, status int, message string) {
-	render(w, r, status, problemPage(message))
-}
+func problem(status int, message string) web.Reply { return render(status, problemPage(message)) }
 
 // failed answers 500 for an error the booker cannot fix.
-func failed(w http.ResponseWriter) {
-	http.Error(w, "something went wrong", http.StatusInternalServerError)
-}
+func failed() web.Reply { return web.Error(http.StatusInternalServerError, failedText) }
 
 // taken reports whether err is the exclusion constraint refusing a row,
 // or a deadlock still there after the retries: another booking took the

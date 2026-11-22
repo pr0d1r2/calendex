@@ -2,6 +2,7 @@ package booking
 
 import (
 	"calendex/internal/booking/queries"
+	"calendex/internal/web"
 	"context"
 	"net/http"
 	"time"
@@ -23,25 +24,20 @@ type listed struct {
 // (UTC, as Rails' Time.current) or later, by start, at most 500,
 // cancelled ones marked; times in the owner's zone. Owner only: auth's
 // Middleware guards /admin (.:V11).
-func (s *site) admin(w http.ResponseWriter, r *http.Request) {
+func (s *site) admin(req web.Request) web.Reply {
 	since := s.now().UTC().Truncate(day)
 
-	rows, err := queries.New(s.db).AdminBookings(r.Context(), since)
+	rows, err := queries.New(s.db).AdminBookings(req.Context(), since)
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
-	list, err := s.listed(r.Context(), rows)
+	list, err := s.listed(req.Context(), rows)
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, http.StatusOK, bookingsPage(list, s.hours.TimeZone()))
+	return render(http.StatusOK, bookingsPage(list, s.hours.TimeZone()))
 }
 
 // listed are the rows with their titles, each event type asked once.

@@ -41,7 +41,7 @@ id|status|task|cites
 T1|x|event types CRUD|V1
 T2|x|weekly rules & overrides|V1,V2
 T3|x|load `fixtures/questions/keys.json`; full I18n letter table from `fixtures/questions/transliterate.json`|V1
-T4|.|neutral handlers & route table for chi & Fiber (owner, 2026-11-22)|V3
+T4|x|neutral handlers & route table for chi & Fiber (owner, 2026-11-22)|V3
 
 ## §B BUGS
 

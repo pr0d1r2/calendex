@@ -8,6 +8,7 @@ bench:V1, root V1). It runs unchanged against any build: it reads only
 bench/run-contract.sh rails      # TARGET=http://localhost:3101
 bench/run-contract.sh phoenix    # TARGET=http://localhost:3102
 bench/run-contract.sh go         # TARGET=http://localhost:3103
+bench/run-contract.sh go-fiber   # TARGET=http://localhost:3104
 k6 run -e TARGET=http://localhost:3101 bench/contract/contract.js
 ```
 
