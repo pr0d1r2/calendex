@@ -1,0 +1,59 @@
+package booking
+
+import (
+	"calendex/internal/auth"
+	"calendex/internal/web"
+	"strconv"
+	"time"
+)
+
+// bookingsPage is GET /admin (rails booking README): #admin-nav,
+// #logout-form, the table #bookings with rows #booking-<id> (time in
+// the owner's zone, event type, name and email, Booked or Cancelled);
+// none: #no-bookings.
+templ bookingsPage(rows []listed, zone *time.Location) {
+	@web.Layout("Bookings - Calendex") {
+		<header>
+			<nav id="admin-nav" aria-label="Event types, availability, overrides and calendar">
+				<a href="/admin/event_types">Event types</a>
+				<a href="/admin/availability">Availability</a>
+				<a href="/admin/overrides">Overrides</a>
+				<a href="/admin/calendar">Calendar</a>
+			</nav>
+			@auth.LogoutForm()
+		</header>
+		<main>
+			<h1>Bookings</h1>
+			if len(rows) == 0 {
+				<p id="no-bookings">No bookings from today on.</p>
+			} else {
+				<table id="bookings">
+					<thead>
+						<tr>
+							<th>When ({ zone.String() })</th>
+							<th>What</th>
+							<th>Who</th>
+							<th>Status</th>
+						</tr>
+					</thead>
+					<tbody>
+						for _, row := range rows {
+							<tr id={ "booking-" + strconv.FormatInt(row.id, 10) }>
+								<td>{ when(row.startAt, row.endAt, zone) }</td>
+								<td>{ row.title }</td>
+								<td>{ row.name } &lt;<a href={ templ.SafeURL("mailto:" + row.email) }>{ row.email }</a>&gt;</td>
+								<td>
+									if row.cancelled {
+										Cancelled
+									} else {
+										Booked
+									}
+								</td>
+							</tr>
+						}
+					</tbody>
+				</table>
+			}
+		</main>
+	}
+}
