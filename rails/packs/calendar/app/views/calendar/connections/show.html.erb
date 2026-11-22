@@ -1,0 +1,16 @@
+<%# locals: (connected:) -%>
+<% content_for(:title, t('.title')) %>
+<main>
+  <h1><%= t('.heading') %></h1>
+  <% flash.each do |kind, message| %>
+    <p id="calendar-<%= kind %>"><%= message %></p>
+  <% end %>
+  <% if connected %>
+    <p id="calendar-status" data-connected="true"><%= t('.connected') %></p>
+    <%= button_to(t('.disconnect'), admin_calendar_disconnect_path, form: { id: 'calendar-disconnect-form' }) %>
+  <% else %>
+    <p id="calendar-status" data-connected="false"><%= t('.disconnected') %></p>
+    <%= link_to(t('.connect'), admin_calendar_connect_path, id: 'calendar-connect', data: { turbo: false }) %>
+  <% end %>
+  <%= render('auth/logout') %>
+</main>

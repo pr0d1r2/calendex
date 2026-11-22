@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_200200) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_200300) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -23,6 +23,14 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_200200) do
     t.index ["weekday", "start_time"], name: "index_availability_rules_on_weekday_and_start_time"
     t.check_constraint "start_time < end_time", name: "availability_rules_start_before_end"
     t.check_constraint "weekday >= 0 AND weekday <= 6", name: "availability_rules_weekday_range"
+  end
+
+  create_table "calendar_credentials", comment: "Owner Google OAuth tokens, one row while connected (.:V10)", force: :cascade do |t|
+    t.text "refresh_token", null: false, comment: "Active Record Encryption ciphertext of the refresh token (.:V10)"
+    t.text "access_token", null: false, comment: "Bearer token for the calendar API"
+    t.datetime "expires_at", null: false, comment: "When Google said the access token expires"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
   end
 
   create_table "date_overrides", comment: "Hours added or removed on one date (.:V3, .:V4)", force: :cascade do |t|
