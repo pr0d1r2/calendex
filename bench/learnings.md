@@ -44,3 +44,5 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | phoenix | slots | `DateTime.from_naive/3` names the DST outcome (`:ok`, `:ambiguous`, `:gap`); Rails infers it from `periods_for_local`, Go probes offsets | go, rails | open |
 | 2026-11-22 | phoenix | slots | strict Credo (no nested calls, one pipe per line) ~doubles line count of small arithmetic helpers | - | open |
 | 2026-11-22 | rails | availability | key transliteration = I18n default table; Phoenix & Go hand-copied partial tables ∴ rare letters diverge; candidate: generate one table into `fixtures/` for all builds | phoenix, go | open |
+| 2026-11-22 | all | availability | data tables shared as generated fixtures beat hand copies; changing a shared fixture must trigger every build's tests (gate globs) | rails, phoenix, go | ported |
+| 2026-11-22 | all | availability | pklith drops a check row no `## types` row names (silently) | pklith (upstream) | open |

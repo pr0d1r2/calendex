@@ -57,7 +57,7 @@ licenses|supply|-|rails/Gemfile.lock, rails/config/licenses.yml|cd rails && bund
 rails-schema|test|-|rails/db/**/*.rb|cd rails && rm -f tmp/schema-from-empty.rb && DATABASE_URL="postgres://postgres@localhost:5432/calendex_rails_schema_check${CALENDEX_WORKER:-}" bundle exec rails db:drop db:create db:migrate >/dev/null && diff -u db/schema.rb tmp/schema-from-empty.rb|-|SCHEMA=tmp/schema-from-empty.rb, SKIP_TEST_DATABASE=true|migrating an empty database does not reproduce db/schema.rb (rails C5, root V12)
 database-consistency|test|-|rails/**/*.rb|cd rails && export DATABASE_URL="postgres://postgres@localhost:5432/calendex_rails_consistency_check${CALENDEX_WORKER:-}" && bundle exec rails db:drop db:create db:schema:load >/dev/null && bundle exec database_consistency|-|SKIP_TEST_DATABASE=true|models and schema disagree (rails C5)
 eager-load|test|-|rails/**/*.rb, rails/config/**/*.yml, rails/Gemfile.lock, rails/packs/*/config/**/*.yml|cd rails && bundle exec rails runner 'Rails.application.eager_load!'|-|RAILS_ENV=production, BUNDLE_WITHOUT=development:test, CALENDEX_SECRET_KEY=eager-load-check|production does not eager-load without the development and test gems (rails C5)
-rspec|test|-|rails/**/*.rb, rails/**/*.erb, rails/**/*.yml, rails/.rspec, rails/Gemfile.lock|cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 spec packs/*/spec|-|-|a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)
+rspec|test|-|rails/**/*.rb, rails/**/*.erb, rails/**/*.yml, rails/.rspec, rails/Gemfile.lock, fixtures/slots/*.json, fixtures/questions/*.json|cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 spec packs/*/spec|-|-|a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)
 #
 # rails rows not yet honest (rails C5), each for its reason:
 # TODO gemset-nix: rails C1 vendors Gemfile.lock through gemset.nix, but the
@@ -97,7 +97,7 @@ hex-audit|supply|-|phoenix/mix.lock|cd phoenix && mix hex.audit|-|-|a dependency
 mix-licenses|supply|-|phoenix/mix.lock, phoenix/lib/mix/tasks/gate.licenses.ex|cd phoenix && mix gate.licenses|-|-|a dependency's licence is not on the allow-list in lib/mix/tasks/gate.licenses.ex (phoenix C5)
 phoenix-schema|test|-|phoenix/priv/repo/**/*.exs, phoenix/priv/repo/structure.sql|cd phoenix && export CALENDEX_DATABASE="calendex_phoenix_schema_check${CALENDEX_WORKER:-}" && rm -f tmp/structure-from-empty.sql && mix ecto.drop --quiet && mix ecto.create --quiet && mix ecto.migrate --quiet && mix ecto.dump --quiet -d tmp/structure-from-empty.sql && diff -u priv/repo/structure.sql tmp/structure-from-empty.sql|-|-|migrating an empty database does not reproduce priv/repo/structure.sql; regenerate it with `mix ecto.dump` (phoenix C5, root V12)
 prod-compile|test|-|phoenix/**/*.ex, phoenix/config/*.exs, phoenix/mix.exs, phoenix/mix.lock|cd phoenix && mix compile --warnings-as-errors|-|MIX_ENV=prod|production does not compile without the dev and test deps (phoenix C7)
-coveralls|test|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/coveralls.json, phoenix/mix.lock, phoenix/lib/SPEC.md|cd phoenix && rm -rf cover && mix coveralls|-|MIX_ENV=test|a test failed, or line coverage fell under 100% (phoenix V2)
+coveralls|test|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/coveralls.json, phoenix/mix.lock, phoenix/lib/SPEC.md, fixtures/slots/*.json, fixtures/questions/*.json|cd phoenix && rm -rf cover && mix coveralls|-|MIX_ENV=test|a test failed, or line coverage fell under 100% (phoenix V2)
 #
 # rails rows with no honest phoenix equivalent yet (phoenix C5), each for its
 # reason; bench/parity.md names the candidate tool:
@@ -139,7 +139,7 @@ govulncheck|supply|jq|go/go.mod, go/go.sum, go/**/*.go, go/govulncheck.ignore|cd
 go-licenses|supply|-|go/go.mod, go/go.sum|cd go && go-licenses check ./... --ignore calendex --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,MPL-2.0|-|-|a dependency's licence is not on the allow-list in this row (go C4; licenses in rails C5)
 go-build|test|-|go/**/*.go, go/**/*.sql, go/go.mod, go/go.sum|cd go && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE go build -trimpath -o /dev/null ./cmd/calendex|-|-|the release binary does not build (go C6; eager-load in rails C5)
 go-schema|test|-|go/db/**/*.sql|cd go && rm -f tmp/schema-from-empty.sql && mkdir -p tmp && dropdb --if-exists --force -h localhost -U postgres "calendex_go_schema_check${CALENDEX_WORKER:-}" && createdb -h localhost -U postgres "calendex_go_schema_check${CALENDEX_WORKER:-}" && goose -dir db/migrations postgres "postgres://postgres@localhost:5432/calendex_go_schema_check${CALENDEX_WORKER:-}" up >/dev/null && pg_dump --schema-only --no-owner --restrict-key=calendex "postgres://postgres@localhost:5432/calendex_go_schema_check${CALENDEX_WORKER:-}" \| sed '$d' > tmp/schema-from-empty.sql && diff -u db/schema.sql tmp/schema-from-empty.sql|-|-|goose migrating an empty database does not reproduce go/db/schema.sql, pg_dump output less its final blank line (go C4, root V12)
-go-test|test|-|go/**/*.go, go/**/*.templ, go/**/*.sql, go/**/*.js, go/go.mod, go/go.sum|cd go && rm -rf tmp/cover && mkdir -p tmp/cover && go test -race -count=1 -coverprofile=tmp/cover/all.out ./... && (grep -rlE --include='*.go' '^// Code generated .* DO NOT EDIT\.$' . \| sed 's\|^\./\|calendex/\|; s\|$\|:\|') > tmp/cover/generated.txt && grep -v -F -f tmp/cover/generated.txt tmp/cover/all.out > tmp/cover/own.out && go tool cover -func=tmp/cover/own.out > tmp/cover/func.txt && grep -qE '^total:.*[[:space:]]100\.0%$' tmp/cover/func.txt \|\| { grep -v '100\.0%$' tmp/cover/func.txt; exit 1; }|-|-|a Go test failed (race detector on), or statement coverage of hand-written code fell under 100%; the functions under it are listed (go V2)
+go-test|test|-|go/**/*.go, go/**/*.templ, go/**/*.sql, go/**/*.js, go/go.mod, go/go.sum, fixtures/slots/*.json, fixtures/questions/*.json|cd go && rm -rf tmp/cover && mkdir -p tmp/cover && go test -race -count=1 -coverprofile=tmp/cover/all.out ./... && (grep -rlE --include='*.go' '^// Code generated .* DO NOT EDIT\.$' . \| sed 's\|^\./\|calendex/\|; s\|$\|:\|') > tmp/cover/generated.txt && grep -v -F -f tmp/cover/generated.txt tmp/cover/all.out > tmp/cover/own.out && go tool cover -func=tmp/cover/own.out > tmp/cover/func.txt && grep -qE '^total:.*[[:space:]]100\.0%$' tmp/cover/func.txt \|\| { grep -v '100\.0%$' tmp/cover/func.txt; exit 1; }|-|-|a Go test failed (race detector on), or statement coverage of hand-written code fell under 100%; the functions under it are listed (go V2)
 #
 # go rows not yet honest (go C4), each for its reason:
 # TODO go-vendor-hash: go C1 vendors go.sum through buildGoModule's
@@ -212,7 +212,9 @@ editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
 gitignore|-|-|git configuration; hygiene steps only
 js|k6-inspect|-|-
-path:fixtures/questions/transliterate.json|json-parse, transliterate-copy|-|-
+path:fixtures/questions/transliterate.json|json-parse, transliterate-copy, rspec, coveralls, go-test|-|-
+path:fixtures/questions/keys.json|json-parse, rspec, coveralls, go-test|-|-
+path:fixtures/slots/*.json|json-parse, rspec, coveralls, go-test|-|-
 path:go/internal/availability/transliterate.json|json-parse, transliterate-copy|-|-
 json|json-parse|-|-
 lock|clippy, cargo-test, cargo-universal|-|-
