@@ -1,0 +1,50 @@
+# SPEC
+
+## §G GOAL
+
+measure 3 builds on same machine, same scripts, same seed (`.:V1`, D20, D32, D33); publish numbers & effort log.
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+self|bench|k6 scripts, shared contract suite, seed data, results & effort log
+sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
+sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
+sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
+
+## §C CONSTRAINTS
+
+- C1: k6 only; scripts read `TARGET` (base URL), ⊥ branch per build except `liveview_join.js` (Phoenix only).
+- C2: `seed.sql` loads same data into any build DB (`.:V12`): 3 event types, weekly rules Mon–Fri 09:00–17:00 `Europe/Warsaw`, 200 bookings.
+- C3: 1 build running at a time; others stopped; ≥ 5 runs per scenario; report median & spread (min, max).
+- C4: result dir `results/<date>/` holds k6 JSON summaries, `machine.md` (model, OS, cores, RAM), `versions.md`, each build's server config.
+
+## §I INTERFACES
+
+- file: `contract/*.js` HTTP contract suite (1 VU, every check ! pass).
+- file: `slots.js`, `booking.js`, `race.js` (50 VUs, 1 slot), `liveview_join.js`.
+- file: `seed.sql`, `run.sh <build>`, `effort.md`, `results/<date>/`.
+
+## §V INVARIANTS
+
+V1: contract suite green ∀ build before any load run.
+V2: `race.js` → exactly 1 × 303 & 49 × 409 ∀ build.
+V3: ∀ published number has date, machine & versions beside it.
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M1 | contract suite | T1 | suite runs; red against empty build |
+| M5 | benchmark | T2, T3, T4 | `results/<date>/` complete ∀ build |
+
+id|status|task|cites
+T1|.|contract suite from root §I|V1
+T2|.|seed & run script|C2,C3
+T3|.|load scenarios|V2
+T4|.|results layout & publish|V3
+
+## §B BUGS
+
+id|date|cause|fix
