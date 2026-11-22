@@ -37,12 +37,14 @@ V2: 1 PostgreSQL major ∀ build (`.:C2`).
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M1 | dev shell & services | T1, T2, T3 | V1 green; `process-compose up` → 3 services healthy |
+| M1 | dev shell & services | T1, T2, T3, T4, T5 | V1 green; `process-compose up` → 3 services healthy |
 
 id|status|task|cites
 T1|x|flake dev shell w/ C1 tools|V1,C1
 T2|x|process-compose services|C3,V2
 T3|.|`ruby_3_4` ≥ 3.4.13 when pin has it (CVE-2026-132825); drop brakeman ignore|C1
+T4|.|`go` ≥ 1.26.11 when pin has it (GO-2026-6859); drop `go/govulncheck.ignore` line|C1
+T5|.|keep tool caches in `.data/`: mix_audit advisory clone goes to system temp|C2
 
 ## §B BUGS
 
