@@ -17,4 +17,5 @@ catalog: [
   catalog.sherd
   catalog.statix
   catalog.typos
+  catalog.yamllint
 ]

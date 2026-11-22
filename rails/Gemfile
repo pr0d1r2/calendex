@@ -1,0 +1,97 @@
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: MIT
+source 'https://rubygems.org'
+
+ruby file: '.ruby-version'
+
+# Rails 8 (rails C1), only the frameworks the spec uses: no Action Cable,
+# Action Mailbox, Action Text or Active Storage.
+# Mail (root §I)
+gem 'actionmailer', '~> 8.1'
+# Controllers and routing
+gem 'actionpack', '~> 8.1'
+# Templates
+gem 'actionview', '~> 8.1'
+# Jobs (rails C4)
+gem 'activejob', '~> 8.1'
+# Validations and attributes
+gem 'activemodel', '~> 8.1'
+# Database (root C2)
+gem 'activerecord', '~> 8.1'
+# Core extensions
+gem 'activesupport', '~> 8.1'
+# Application, generators and the rails command
+gem 'railties', '~> 8.1'
+# Asset pipeline without a Node build (rails C3)
+gem 'propshaft', '~> 1.3'
+# PostgreSQL adapter (root C2)
+gem 'pg', '~> 1.7'
+# Web server (rails C7)
+gem 'puma', '~> 8.1'
+# JavaScript through import maps, no Node build (rails C3)
+gem 'importmap-rails', '~> 2.2'
+# Hotwire page accelerator (rails C3)
+gem 'turbo-rails', '~> 2.0'
+# Hotwire JavaScript framework (rails C3)
+gem 'stimulus-rails', '~> 1.3'
+# Active Job backend on the same PostgreSQL (rails C4)
+gem 'solid_queue', '~> 1.7'
+# Boot time cache, required in config/boot.rb
+gem 'bootsnap', '~> 1.26', require: false
+# Pack layout: autoload and spec paths per pack (rails C2)
+gem 'packs-rails', '~> 0.1'
+
+group :development, :test do
+  # Debugger
+  gem 'debug', '~> 1.11', require: 'debug/prelude'
+  # Pack boundary checker (rails C2, V4)
+  gem 'packwerk', '~> 3.3', require: false
+  # Privacy checker for packwerk (rails C2)
+  gem 'packwerk-extensions', '~> 0.4', require: false
+  # Test framework (rails C6)
+  gem 'rspec-rails', '~> 8.1'
+  # Factories per pack (rails C2, C6)
+  gem 'factory_bot_rails', '~> 6.5'
+  # A test database per worker (rails C6)
+  gem 'parallel_tests', '~> 5.9'
+  # Style and lint, every cop on (rails C5)
+  gem 'rubocop', '~> 1.92', require: false
+  # Capybara cops (rails C5)
+  gem 'rubocop-capybara', '~> 3.1', require: false
+  # FactoryBot cops (rails C5)
+  gem 'rubocop-factory_bot', '~> 2.28', require: false
+  # Performance cops (rails C5)
+  gem 'rubocop-performance', '~> 1.27', require: false
+  # Rails cops (rails C5)
+  gem 'rubocop-rails', '~> 2.38', require: false
+  # RSpec cops (rails C5)
+  gem 'rubocop-rspec', '~> 3.10', require: false
+  # RSpec Rails cops (rails C5)
+  gem 'rubocop-rspec_rails', '~> 2.33', require: false
+  # Code smells (rails C5)
+  gem 'reek', '~> 6.6', require: false
+  # Method complexity (rails C5)
+  gem 'flog', '~> 4.9', require: false
+  # Structural duplication (rails C5)
+  gem 'flay', '~> 2.14', require: false
+  # Security scan (rails C5)
+  gem 'brakeman', '~> 8.1', require: false
+  # Known vulnerable gems (rails C5)
+  gem 'bundler-audit', '~> 0.9', require: false
+  # ERB linter (rails C5)
+  gem 'erb_lint', '~> 0.9', require: false
+  # Schema against models (rails C5)
+  gem 'database_consistency', '~> 3.1', require: false
+end
+
+group :test do
+  # Browser-level feature specs (rails C6)
+  gem 'capybara', '~> 3.40'
+  # One-line model and controller matchers (rails C6)
+  gem 'shoulda-matchers', '~> 8.0'
+  # HTTP stubs serving fixtures/google bytes (rails C6, root C5)
+  gem 'webmock', '~> 3.41'
+  # Coverage: lines, branches, methods (rails V2)
+  gem 'simplecov', '~> 1.3', require: false
+end

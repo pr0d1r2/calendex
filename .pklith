@@ -15,6 +15,20 @@ gen-check|gate|-|-|pklith gen --check|-|-|a step in hk.pklith.pkl no longer matc
 pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith, or a row matches nothing
 names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
+#
+# rails build (rails:T1, rails:C5 = paradigm docs/RUBY.md gate map). Every
+# row runs inside rails/ through the Gemfile's own tools (nix `-`), on the
+# whole app, since each tool reads its config from rails/. Thresholds live
+# in rails/: .rubocop.yml, .reek.yml, .erb_lint.yml, lib/tasks/gate.rake,
+# config/licenses.yml, config/brakeman.ignore, .simplecov_baseline.yml.
+rubocop|lint|-|rails/**/*.rb, rails/**/*.rake, rails/Gemfile, rails/Rakefile, rails/config.ru, rails/bin/*, rails/.rubocop.yml|cd rails && bundle exec rubocop|-|-|Ruby style or lint offense; every cop is on (rails C5)
+erb-lint|lint|-|rails/**/*.erb, rails/.erb_lint.yml|cd rails && bundle exec erb_lint --lint-all|-|-|ERB finding; erb_lint names the linter (rails C5)
+brakeman|lint|-|rails/**/*.rb, rails/**/*.erb, rails/Gemfile.lock, rails/.ruby-version, rails/config/brakeman.ignore|cd rails && bundle exec brakeman --no-pager --quiet --confidence-level 1 --exit-on-warn --exit-on-error|-|-|security warning; an accepted one goes in config/brakeman.ignore with a note (rails C5)
+yamllint|lint|yamllint|rails/**/*.yml|yamllint -d relaxed {{files}}|-|-|YAML error; yamllint names the rule
+bundler-audit|supply|-|rails/Gemfile.lock|cd rails && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bundle exec bundler-audit check --update --database ../.data/ruby-advisory-db|-|-|a bundled gem has a known vulnerability (rails C5)
+rails-schema|test|-|rails/db/**/*.rb|cd rails && bundle exec rails db:drop db:create db:migrate >/dev/null && diff -u db/schema.rb tmp/schema-from-empty.rb|-|DATABASE_URL=postgres://postgres@localhost:5432/calendex_rails_schema_check, SCHEMA=tmp/schema-from-empty.rb, SKIP_TEST_DATABASE=true|migrating an empty database does not reproduce db/schema.rb (rails C5, root V12)
+database-consistency|test|-|rails/**/*.rb|cd rails && bundle exec rails db:prepare >/dev/null && bundle exec database_consistency|-|DATABASE_URL=postgres://postgres@localhost:5432/calendex_rails_consistency_check, SKIP_TEST_DATABASE=true|models and schema disagree (rails C5)
+eager-load|test|-|rails/**/*.rb, rails/config/**/*.yml, rails/Gemfile.lock|cd rails && bundle exec rails runner 'Rails.application.eager_load!'|-|RAILS_ENV=production, BUNDLE_WITHOUT=development:test, CALENDEX_SECRET_KEY=eager-load-check|production does not eager-load without the development and test gems (rails C5)
 
 ## rules
 id|kind|select|target|except
@@ -41,3 +55,24 @@ txt|-|-|data rows read by a script; names reads scripts/public-repos.txt
 yml|-|-|process-compose.yml, read by process-compose; validated when the services start (nix:V2)
 markdownlintignore|-|-|ignore patterns, no linter reads them
 yaml|-|-|.markdownlint.yaml only, read by markdownlint
+# rails build (rails:T1). A pack's app/ files fall to the rails/**/*.rb row
+# until the wave that adds the first one gives its pack a row like
+# path:rails/app/**/*.rb (a row matching no file is stale).
+path:rails/app/**/*.rb|rubocop, brakeman, eager-load|-|-
+path:rails/db/schema.rb|rails-schema, database-consistency|-|-
+path:rails/db/**/*.rb|rubocop, rails-schema|-|-
+path:rails/**/*.rb|rubocop|-|-
+path:rails/**/*.erb|erb-lint, brakeman|-|-
+path:rails/.rubocop.yml|yamllint, rubocop|-|-
+path:rails/.erb_lint.yml|yamllint, erb-lint|-|-
+path:rails/config/*.yml|yamllint, eager-load|-|-
+path:rails/bin/*|rubocop|-|-
+path:rails/Gemfile|rubocop|-|-
+path:rails/Gemfile.lock|bundler-audit, brakeman|-|-
+path:rails/Rakefile|rubocop|-|-
+path:rails/config.ru|rubocop|-|-
+path:rails/.ruby-version|brakeman|-|-
+path:rails/config/brakeman.ignore|brakeman|-|-
+path:rails/app/javascript/**/*.js|-|-|Stimulus and Turbo bootstrap from their installers; no JS linter or runner without a Node build (rails C3), recorded as a TODO row above
+path:rails/app/assets/**/*.css|-|-|one comment line served as is by Propshaft (rails C3); no CSS linter in the dev shell
+path:rails/public/*|-|-|static error pages and robots.txt Rails serves as is

@@ -1,0 +1,8 @@
+/.bundle
+/log/*
+/tmp/*
+/coverage/*
+/public/assets
+/config/master.key
+/config/credentials/*.key
+/.rspec_status
