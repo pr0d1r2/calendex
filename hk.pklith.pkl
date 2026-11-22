@@ -88,6 +88,18 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("**/*")
     check = "command -v editorconfig-checker >/dev/null 2>&1 || { echo 'editorconfig-checker: editorconfig-checker is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; editorconfig-checker {{files}} || { echo 'editorconfig-checker: file breaks its .editorconfig (indent, line ends, final newline)' >&2; exit 1; }"
   }
+  ["reek"] {
+    glob = List("rails/**/*.rb", "rails/.reek.yml")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'reek: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec reek app lib packs/*/app || { echo 'reek: code smell; reek names the smell (rails C5)' >&2; exit 1; }"
+  }
+  ["flog"] {
+    glob = List("rails/**/*.rb", "rails/lib/tasks/gate.rake")
+    check = #"command -v bundle >/dev/null 2>&1 || { echo 'flog: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rake gate:flog || { echo 'flog: a method'\''s flog score is above the threshold in lib/tasks/gate.rake (rails C5)' >&2; exit 1; }"#
+  }
+  ["flay"] {
+    glob = List("rails/**/*.rb", "rails/lib/tasks/gate.rake")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'flay: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rake gate:flay || { echo 'flay: structural duplication at or above the mass in lib/tasks/gate.rake (rails C5)' >&2; exit 1; }"
+  }
   ["erb-lint"] {
     glob = List("rails/**/*.erb", "rails/.erb_lint.yml")
     check = "command -v bundle >/dev/null 2>&1 || { echo 'erb-lint: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec erb_lint --lint-all || { echo 'erb-lint: ERB finding; erb_lint names the linter (rails C5)' >&2; exit 1; }"
@@ -137,6 +149,10 @@ steps: Mapping<String, Config.Step> = new {
   ["bundler-audit"] {
     glob = List("rails/Gemfile.lock")
     check = "command -v env >/dev/null 2>&1 || { echo 'bundler-audit: env is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bundle exec bundler-audit check --update --database ../.data/ruby-advisory-db || { echo 'bundler-audit: a bundled gem has a known vulnerability (rails C5)' >&2; exit 1; }"
+  }
+  ["licenses"] {
+    glob = List("rails/Gemfile.lock", "rails/config/licenses.yml")
+    check = #"command -v bundle >/dev/null 2>&1 || { echo 'licenses: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rake gate:licenses || { echo 'licenses: a bundled gem'\''s licence is not on config/licenses.yml (rails C5)' >&2; exit 1; }"#
   }
   ["no-stash"] {
     check = #"command -v grep >/dev/null 2>&1 || { echo 'no-stash: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; ! grep -nE 'stash *= *(true|"git"|"patch-file")' hk.pkl || { echo 'no-stash: hk.pkl stashes in a hook; parallel worktrees share git stash (paradigm/V15)' >&2; exit 1; }"#
