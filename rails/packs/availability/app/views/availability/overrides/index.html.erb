@@ -1,0 +1,34 @@
+<%# locals: (ranges:, range:) -%>
+<main>
+  <%= render('availability/header', heading: t('.heading')) %>
+  <p id="time-zone"><%= t('availability.ranges.zone', zone: ::Availability.time_zone) %></p>
+  <table id="overrides">
+    <tbody>
+      <% ranges.each do |override| %>
+        <tr id="override-<%= override.id %>">
+          <td><%= l(override.date, format: :long) %></td>
+          <td><%= t('availability.ranges.hours', from: override.start_clock, to: override.end_clock) %></td>
+          <td><%= t(override.kind, scope: 'availability.overrides.kinds') %></td>
+          <td>
+            <% delete_form = { id: "delete-override-#{override.id}" } %>
+            <% path = admin_override_path(override) %>
+            <%= button_to(t('availability.ranges.delete'), path, method: :delete, form: delete_form) %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <%= render('availability/errors', record: range) %>
+  <%= form_with(model: range, scope: :override, url: admin_overrides_path, id: 'override-form') do |form| %>
+    <%= form.label(:date) %>
+    <%= form.date_field(:date, required: true, autocomplete: 'off') %>
+    <%= form.label(:start_time) %>
+    <%= form.time_field(:start_time, required: true, autocomplete: 'off') %>
+    <%= form.label(:end_time) %>
+    <%= form.time_field(:end_time, required: true, autocomplete: 'off') %>
+    <%= form.label(:kind) %>
+    <% kinds = ::Availability::DateOverride::KINDS.map { |kind| [t(kind, scope: 'availability.overrides.kinds'), kind] } %>
+    <%= form.select(:kind, kinds, {}, autocomplete: 'off') %>
+    <%= form.submit(t('availability.ranges.add')) %>
+  <% end %>
+</main>

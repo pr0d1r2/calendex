@@ -1,0 +1,30 @@
+<%# locals: (ranges:, range:) -%>
+<% day_names = t('date.day_names') %>
+<main>
+  <%= render('availability/header', heading: t('.heading')) %>
+  <p id="time-zone"><%= t('availability.ranges.zone', zone: ::Availability.time_zone) %></p>
+  <table id="rules">
+    <tbody>
+      <% ranges.each do |rule| %>
+        <tr id="rule-<%= rule.id %>">
+          <td><%= day_names[rule.weekday] %></td>
+          <td><%= t('availability.ranges.hours', from: rule.start_clock, to: rule.end_clock) %></td>
+          <td>
+            <% delete_form = { id: "delete-rule-#{rule.id}" } %>
+            <%= button_to(t('availability.ranges.delete'), admin_rule_path(rule), method: :delete, form: delete_form) %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+  <%= render('availability/errors', record: range) %>
+  <%= form_with(model: range, scope: :rule, url: admin_rules_path, id: 'rule-form') do |form| %>
+    <%= form.label(:weekday) %>
+    <%= form.select(:weekday, [1, 2, 3, 4, 5, 6, 0].map { |day| [day_names[day], day] }, {}, autocomplete: 'off') %>
+    <%= form.label(:start_time) %>
+    <%= form.time_field(:start_time, required: true, autocomplete: 'off') %>
+    <%= form.label(:end_time) %>
+    <%= form.time_field(:end_time, required: true, autocomplete: 'off') %>
+    <%= form.submit(t('availability.ranges.add')) %>
+  <% end %>
+</main>
