@@ -11,11 +11,14 @@ use serde_json::json;
 
 use crate::{bytes_response, fixture, json_response};
 
-/// The one code authorize hands out and token accepts.
+/// The code authorize hands out and token accepts.
 pub const CODE: &str = "fake-code";
+/// The code for `login_hint=expired`: token gives it the access token
+/// `expired`, which the calendar endpoints refuse (fixtures C3, root V10).
+pub const CODE_EXPIRED: &str = "fake-code-expired";
 
 /// GET `/o/oauth2/v2/auth` → 302 `redirect_uri?code=fake-code&state=…`:
-/// the owner always consents.
+/// the owner always consents. `login_hint=expired` → `fake-code-expired`.
 pub async fn authorize(Query(q): Query<HashMap<String, String>>) -> Response {
     let (Some(_), Some(redirect)) = (q.get("client_id"), q.get("redirect_uri")) else {
         return Response::builder()
@@ -27,7 +30,11 @@ pub async fn authorize(Query(q): Query<HashMap<String, String>>) -> Response {
             .expect("400");
     };
     let sep = if redirect.contains('?') { '&' } else { '?' };
-    let mut location = format!("{redirect}{sep}code={CODE}");
+    let code = match q.get("login_hint").map(String::as_str) {
+        Some("expired") => CODE_EXPIRED,
+        _ => CODE,
+    };
+    let mut location = format!("{redirect}{sep}code={code}");
     if let Some(state) = q.get("state") {
         location.push_str("&state=");
         location.push_str(&encode(state));
@@ -39,13 +46,19 @@ pub async fn authorize(Query(q): Query<HashMap<String, String>>) -> Response {
         .expect("302")
 }
 
-/// POST `/token`: `token.json` for the fake code or any refresh token.
+/// POST `/token`: `token.json` for the fake code or any refresh token;
+/// for `fake-code-expired`, the same with `access_token` `expired`.
 pub async fn token(Form(f): Form<HashMap<String, String>>) -> Response {
     let get = |k: &str| f.get(k).map(String::as_str).filter(|v| !v.is_empty());
     match get("grant_type") {
         Some("authorization_code") if get("code") == Some(CODE) => {
             bytes_response(StatusCode::OK, fixture::TOKEN)
         }
+        Some("authorization_code") if get("code") == Some(CODE_EXPIRED) => Response::builder()
+            .status(StatusCode::OK)
+            .header(header::CONTENT_TYPE, crate::JSON)
+            .body(Body::from(expired_token()))
+            .expect("token"),
         Some("authorization_code") => oauth_error("invalid_grant", "Malformed auth code."),
         Some("refresh_token") if get("refresh_token").is_some() => {
             bytes_response(StatusCode::OK, fixture::TOKEN)
@@ -56,6 +69,19 @@ pub async fn token(Form(f): Form<HashMap<String, String>>) -> Response {
         ),
         _ => oauth_error("unsupported_grant_type", "Invalid grant_type: "),
     }
+}
+
+/// `token.json`'s bytes with the access token swapped for `expired`, so the
+/// rest of the file stays byte for byte as committed.
+fn expired_token() -> String {
+    let token = std::str::from_utf8(fixture::TOKEN).expect("token.json is UTF-8");
+    let access = fixture::token()["access_token"]
+        .as_str()
+        .expect("token.json access_token")
+        .to_string();
+    let from = format!("\"access_token\": \"{access}\"");
+    assert!(token.contains(&from), "token.json writes {from}");
+    token.replacen(&from, "\"access_token\": \"expired\"", 1)
 }
 
 /// POST `/revoke` → 200, empty body.
