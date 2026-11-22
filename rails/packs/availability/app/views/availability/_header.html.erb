@@ -1,0 +1,16 @@
+<%# locals: (heading:) -%>
+<% content_for(:title, t('.title', heading:)) %>
+<header>
+  <nav id="admin-nav">
+    <%= link_to(t('.bookings'), '/admin') %>
+    <%= link_to(t('.event_types'), admin_event_types_path) %>
+    <%= link_to(t('.availability'), '/admin/availability') %>
+    <%= link_to(t('.overrides'), '/admin/overrides') %>
+    <%= link_to(t('.calendar'), '/admin/calendar') %>
+  </nav>
+  <%= render('auth/logout') %>
+</header>
+<h1><%= heading %></h1>
+<% if flash[:notice] %>
+  <p id="notice"><%= flash[:notice] %></p>
+<% end %>

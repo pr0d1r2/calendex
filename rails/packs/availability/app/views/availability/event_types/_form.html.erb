@@ -1,0 +1,41 @@
+<%# locals: (event_type:, url:) -%>
+<%= render('availability/errors', record: event_type) %>
+<%= form_with(model: event_type, scope: :event_type, url:, id: 'event-type-form') do |form| %>
+  <p>
+    <%= form.label(:name) %>
+    <%= form.text_field(:name, required: true, autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.label(:slug) %>
+    <%= form.text_field(:slug, required: true, pattern: '[a-z0-9\-]+', autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.label(:duration_min) %>
+    <%= form.number_field(:duration_min, required: true, min: 5, max: 480, autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.label(:buffer_before_min) %>
+    <%= form.number_field(:buffer_before_min, required: true, min: 0, autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.label(:buffer_after_min) %>
+    <%= form.number_field(:buffer_after_min, required: true, min: 0, autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.label(:min_notice_min) %>
+    <%= form.number_field(:min_notice_min, required: true, min: 0, autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.label(:horizon_days) %>
+    <%= form.number_field(:horizon_days, required: true, min: 1, autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.label(:questions_text) %>
+    <%= form.text_area(:questions_text, rows: 4, autocomplete: 'off') %>
+  </p>
+  <p>
+    <%= form.check_box(:active, autocomplete: 'off') %>
+    <%= form.label(:active) %>
+  </p>
+  <%= form.submit(t('.save')) %>
+<% end %>

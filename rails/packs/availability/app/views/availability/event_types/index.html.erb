@@ -1,0 +1,30 @@
+<%# locals: (event_types:) -%>
+<main>
+  <%= render('availability/header', heading: t('.heading')) %>
+  <p><%= link_to(t('.new'), new_admin_event_type_path, id: 'new-event-type') %></p>
+  <table id="event-types">
+    <thead>
+      <tr>
+        <th><%= t('.name') %></th>
+        <th><%= t('.slug') %></th>
+        <th><%= t('.duration') %></th>
+        <th><%= t('.state') %></th>
+        <th></th>
+      </tr>
+    </thead>
+    <tbody>
+      <% event_types.each do |event_type| %>
+        <tr id="event-type-<%= event_type.id %>">
+          <td><%= link_to(event_type.name, edit_admin_event_type_path(event_type)) %></td>
+          <td><%= link_to(event_type.slug, "/#{event_type.slug}") %></td>
+          <td><%= t('.minutes', count: event_type.duration_min) %></td>
+          <td><%= event_type.active ? t('.active') : t('.inactive') %></td>
+          <td>
+            <% delete_form = { id: "delete-event-type-#{event_type.id}" } %>
+            <%= button_to(t('.delete'), admin_event_type_path(event_type), method: :delete, form: delete_form) %>
+          </td>
+        </tr>
+      <% end %>
+    </tbody>
+  </table>
+</main>

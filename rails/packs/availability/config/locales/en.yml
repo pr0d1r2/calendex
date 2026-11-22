@@ -1,0 +1,46 @@
+# Availability admin page text (root §I `/admin/*`); views hold no literal
+# text (erb_lint HardCodedString).
+en:
+  activerecord:
+    attributes:
+      availability/event_type:
+        name: "Name"
+        slug: "Slug"
+        duration_min: "Duration (minutes)"
+        buffer_before_min: "Buffer before (minutes)"
+        buffer_after_min: "Buffer after (minutes)"
+        min_notice_min: "Minimum notice (minutes)"
+        horizon_days: "Horizon (days)"
+        questions: "Questions"
+        questions_text: "Questions (one per line, end with * if required)"
+        active: "Active"
+  availability:
+    header:
+      title: "%{heading} - Calendex"
+      bookings: "Bookings"
+      event_types: "Event types"
+      availability: "Weekly availability"
+      overrides: "Date overrides"
+      calendar: "Calendar"
+    event_types:
+      saved: "Event type saved."
+      destroyed: "Event type deleted."
+      index:
+        heading: "Event types"
+        new: "New event type"
+        name: "Name"
+        slug: "Slug"
+        duration: "Duration"
+        state: "State"
+        minutes:
+          one: "%{count} minute"
+          other: "%{count} minutes"
+        active: "Active"
+        inactive: "Inactive"
+        delete: "Delete"
+      new:
+        heading: "New event type"
+      edit:
+        heading: "Edit %{name}"
+      form:
+        save: "Save"

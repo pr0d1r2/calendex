@@ -1,0 +1,5 @@
+<%# locals: (event_type:) -%>
+<main>
+  <%= render('availability/header', heading: t('.heading', name: event_type.name_was)) %>
+  <%= render('availability/event_types/form', event_type:, url: admin_event_type_path(event_type)) %>
+</main>
