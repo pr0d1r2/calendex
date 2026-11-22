@@ -14,6 +14,7 @@ self|go/internal/availability|event types, weekly rules, date overrides, their a
 sib|go/internal/mail|SMTP delivery, mail templates, `.ics` builder
 sib|go/internal/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
 sib|go/internal/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
+sib|go/internal/slots|pure slot computation
 
 ## §I INTERFACES
 
