@@ -24,7 +24,7 @@ self|phoenix/lib|hub: 7 product nodes
 
 ## §C CONSTRAINTS
 
-- C1: deps (node → may use): mail → -; auth → mail; availability → auth; calendar → auth; slots → availability; booking → availability, slots, calendar, mail; reminder → booking, mail
+- C1: deps (node → may use): mail → -; auth → mail; availability → auth; calendar → auth; slots → availability; booking → auth, availability, slots, calendar, mail; reminder → booking, mail
 - C2: graph acyclic; enforced by Boundary `deps`.
 
 ## §V INVARIANTS
@@ -44,3 +44,4 @@ T1|x|boundary config from C1|V1
 
 id|date|cause|fix
 B1|2026-11-22|graph lacked booking → availability; booking page must fetch event type & rules to call slots (rails wave 6)|V1
+B2|2026-11-22|graph lacked booking → auth; `/admin` bookings list subclasses the admin guard (rails wave 6)|V1

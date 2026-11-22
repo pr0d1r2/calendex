@@ -48,6 +48,6 @@ deps:
   slots:
     mayDependOn: [availability]
   booking:
-    mayDependOn: [availability, slots, calendar, mail]
+    mayDependOn: [auth, availability, slots, calendar, mail]
   reminder:
     mayDependOn: [booking, mail]

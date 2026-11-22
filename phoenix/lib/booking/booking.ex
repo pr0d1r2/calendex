@@ -7,6 +7,7 @@ defmodule Calendex.Booking do
   use Boundary,
     top_level?: true,
     deps: [
+      Calendex.Auth,
       Calendex.Availability,
       Calendex.Slots,
       Calendex.Calendar,
