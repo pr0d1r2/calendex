@@ -1,0 +1,21 @@
+{
+  "scenario": "booking",
+  "budget_ms": 200,
+  "rate": 5,
+  "p50": 58.66,
+  "p95": 60.7155,
+  "p99": 61.881499999999996,
+  "flow_p95": 118.67,
+  "page_p95": 57.282,
+  "throughput": 5.033333333333333,
+  "peak": null,
+  "booked": 151,
+  "error_rate": 0,
+  "build": "go",
+  "run": 1,
+  "status": 0,
+  "error_pct": 0,
+  "mem_before_mib": 45.421875,
+  "mem_max_mib": 45.421875,
+  "mem_mean_mib": 35.921875
+}

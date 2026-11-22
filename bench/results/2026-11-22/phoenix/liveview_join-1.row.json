@@ -1,0 +1,20 @@
+{
+  "scenario": "liveview_join",
+  "p50": 155,
+  "p95": 269,
+  "p99": 310.06,
+  "render_p95": 263.93899999999985,
+  "throughput": null,
+  "peak": null,
+  "vus": 200,
+  "joined": 200,
+  "error_rate": 0,
+  "build": "phoenix",
+  "run": 1,
+  "status": 0,
+  "error_pct": 0,
+  "mem_before_mib": 295.0634765625,
+  "mem_max_mib": 375.6728515625,
+  "mem_mean_mib": 347.6533203125,
+  "kib_per_booker": 412.72
+}

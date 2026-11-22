@@ -62,3 +62,5 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | rails | booking | deadlock needs real request parallelism: 1 Puma process never deadlocked in 15 runs, 2 workers did in 1/10 ∴ race only meaningful with ≥ 2 processes | rails, phoenix, go | ported |
 | 2026-11-22 | rails | booking | a real 40P01 is reproducible in a spec: two transactions each hold an uncommitted row, then insert over the other's | phoenix, go | open |
 | 2026-11-22 | rails | gate | eval coverage of a template resets when it recompiles (stubs, missing strict locals) ∴ order-dependent coverage; guard raises on a 2nd compile | phoenix, go | open |
+| 2026-11-22 | phoenix | slots | slot page keeps a ~250–300 ms tail at a roughly fixed count per second (p95 ~268 ms at 100/s, 105 ms at 800/s, every run); Rails and Go pay the same 50 ms fake Google call without it; cause not investigated | phoenix | open |
+| 2026-11-22 | bench | gate | macOS `footprint` bills a shared copy-on-write page to one process, so a forked server tree sums without double counting; summed RSS counted Puma workers' shared pages once per worker | - | ported (bench T7) |
