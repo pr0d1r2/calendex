@@ -43,7 +43,7 @@ V3: ∀ published number has date, machine & versions beside it.
 | M5 | benchmark | T2, T3, T4 | `results/<date>/` complete ∀ build |
 
 id|status|task|cites
-T1|.|contract suite from root §I|V1
+T1|x|contract suite from root §I|V1
 T2|.|seed & run script|C2,C3
 T3|.|load scenarios|V2
 T4|.|results layout & publish|V3
