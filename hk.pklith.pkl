@@ -193,4 +193,8 @@ push: Mapping<String, Config.Step> = new {
       ["CALENDEX_SECRET_KEY"] = "eager-load-check"
     }
   }
+  ["rspec"] {
+    glob = List("rails/**/*.rb", "rails/**/*.erb", "rails/**/*.yml", "rails/.rspec", "rails/Gemfile.lock")
+    check = "command -v rm >/dev/null 2>&1 || { echo 'rspec: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v bundle >/dev/null 2>&1 || { echo 'rspec: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 || { echo 'rspec: a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)' >&2; exit 1; }"
+  }
 }
