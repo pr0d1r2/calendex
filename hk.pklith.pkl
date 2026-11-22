@@ -64,6 +64,16 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v mix >/dev/null 2>&1 || { echo 'mix-format: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix format --check-formatted || { echo 'mix-format: Elixir or HEEx not formatted (phoenix C5)' >&2; exit 1; }"
     fix = "cd phoenix && mix format"
   }
+  ["gofmt"] {
+    glob = List("go/**/*.go")
+    check = "command -v gofmt >/dev/null 2>&1 || { echo 'gofmt: gofmt is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v grep >/dev/null 2>&1 || { echo 'gofmt: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && gofmt -l . | (! grep .) || { echo 'gofmt: Go file not gofmt-formatted; gofmt -l names it (go C4)' >&2; exit 1; }"
+    fix = "cd go && gofmt -w ."
+  }
+  ["templ-fmt"] {
+    glob = List("go/**/*.templ")
+    check = #"command -v find >/dev/null 2>&1 || { echo 'templ-fmt: find is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v templ >/dev/null 2>&1 || { echo 'templ-fmt: templ is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'templ-fmt: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && for f in $(find . -name '*.templ'); do templ fmt -stdout "$f" | diff -u "$f" - || exit 1; done || { echo 'templ-fmt: a .templ view is not templ fmt-formatted (go C4; erb_lint in rails C5)' >&2; exit 1; }"#
+    fix = "cd go && templ fmt ."
+  }
   ["typos"] {
     glob = List("**/*")
     check = "command -v typos >/dev/null 2>&1 || { echo 'typos: typos is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; typos --force-exclude {{files}} || { echo 'typos: misspelling; fix it or teach .typos.toml' >&2; exit 1; }"
@@ -170,6 +180,32 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("phoenix/priv/repo/migrations/*.exs")
     check = "command -v mix >/dev/null 2>&1 || { echo 'excellent-migrations: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix excellent_migrations.check_safety || { echo 'excellent-migrations: a migration step is unsafe on a live table (phoenix C5)' >&2; exit 1; }"
   }
+  ["go-yamllint"] {
+    glob = List("go/**/*.yml", "go/**/*.yaml")
+    check = "command -v yamllint >/dev/null 2>&1 || { echo 'go-yamllint: yamllint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; yamllint -d relaxed {{files}} || { echo 'go-yamllint: YAML error; yamllint names the rule (go C4)' >&2; exit 1; }"
+  }
+  ["go-vet"] {
+    glob = List("go/**/*.go", "go/go.mod", "go/go.sum")
+    check = "command -v go >/dev/null 2>&1 || { echo 'go-vet: go is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && go vet ./... || { echo 'go-vet: go vet finding (go C4)' >&2; exit 1; }"
+  }
+  ["golangci-lint"] {
+    glob = List("go/**/*.go", "go/go.mod", "go/go.sum", "go/.golangci.yml")
+    check = "command -v golangci-lint >/dev/null 2>&1 || { echo 'golangci-lint: golangci-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && golangci-lint run ./... || { echo 'golangci-lint: Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)' >&2; exit 1; }"
+    fix = "cd go && golangci-lint fmt ./..."
+  }
+  ["go-arch-lint"] {
+    glob = List("go/**/*.go", "go/.go-arch-lint.yml")
+    check = "command -v go-arch-lint >/dev/null 2>&1 || { echo 'go-arch-lint: go-arch-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && go-arch-lint check --project-path . || { echo 'go-arch-lint: a package imports a node its component does not list in go/.go-arch-lint.yml, which is the go/internal C1 graph (go V4, go/internal V1; packwerk validate and check in rails C5)' >&2; exit 1; }"
+  }
+  ["sqlc-diff"] {
+    glob = List("go/sqlc.yaml", "go/db/migrations/*.sql", "go/internal/**/queries/*.sql", "go/internal/**/queries/*.go")
+    check = "command -v sqlc >/dev/null 2>&1 || { echo 'sqlc-diff: sqlc is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && sqlc diff || { echo 'sqlc-diff: a committed sqlc package differs from what sqlc generates, or a query does not type-check against the migrations (go C4; database_consistency in rails C5)' >&2; exit 1; }"
+    fix = "cd go && sqlc generate"
+  }
+  ["templ-generate"] {
+    glob = List("go/**/*.templ", "go/**/*_templ.go")
+    check = #"command -v find >/dev/null 2>&1 || { echo 'templ-generate: find is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v templ >/dev/null 2>&1 || { echo 'templ-generate: templ is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'templ-generate: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && for f in $(find . -name '*.templ'); do templ generate -stdout -f "$f" | diff -u "${f%.templ}_templ.go" - || exit 1; done || { echo 'templ-generate: a committed _templ.go differs from what templ generate writes from its .templ; run templ generate in go/ (go C4)' >&2; exit 1; }"#
+  }
   ["mth-fmt"] {
     glob = List("**/SPEC.md")
     check = #"command -v mth >/dev/null 2>&1 || { echo 'mth-fmt: mth is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (for f in {{files}}; do mth fmt --check "$f" || exit 1; done) || { echo 'mth-fmt: SPEC.md is hard-wrapped or over the line cap' >&2; exit 1; }"#
@@ -219,6 +255,18 @@ steps: Mapping<String, Config.Step> = new {
   ["mix-licenses"] {
     glob = List("phoenix/mix.lock", "phoenix/lib/mix/tasks/gate.licenses.ex")
     check = #"command -v mix >/dev/null 2>&1 || { echo 'mix-licenses: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix gate.licenses || { echo 'mix-licenses: a dependency'\''s licence is not on the allow-list in lib/mix/tasks/gate.licenses.ex (phoenix C5)' >&2; exit 1; }"#
+  }
+  ["go-mod-tidy"] {
+    glob = List("go/go.mod", "go/go.sum", "go/**/*.go")
+    check = "command -v go >/dev/null 2>&1 || { echo 'go-mod-tidy: go is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && go mod tidy -diff && go mod verify || { echo 'go-mod-tidy: go.mod or go.sum is not tidy, or a downloaded module differs from go.sum (go C1, C4)' >&2; exit 1; }"
+  }
+  ["govulncheck"] {
+    glob = List("go/go.mod", "go/go.sum", "go/**/*.go", "go/govulncheck.ignore")
+    check = #"command -v govulncheck >/dev/null 2>&1 || { echo 'govulncheck: govulncheck is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v jq >/dev/null 2>&1 || { echo 'govulncheck: jq is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v grep >/dev/null 2>&1 || { echo 'govulncheck: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && govulncheck -format json ./... | jq -rs --rawfile ignore govulncheck.ignore '[.[] | .finding? | select(. != null and .trace[0].function? != null) | .osv] | unique - ($ignore | split("\n") | map(select(startswith("GO-")) | split(" ")[0])) | .[]' | (! grep .) || { echo 'govulncheck: code reaches a known vulnerability (govulncheck names it); an accepted one goes in go/govulncheck.ignore with its reason (go C4; bundler-audit in rails C5)' >&2; exit 1; }"#
+  }
+  ["go-licenses"] {
+    glob = List("go/go.mod", "go/go.sum")
+    check = #"command -v go-licenses >/dev/null 2>&1 || { echo 'go-licenses: go-licenses is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && go-licenses check ./... --ignore calendex --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,MPL-2.0 || { echo 'go-licenses: a dependency'\''s licence is not on the allow-list in this row (go C4; licenses in rails C5)' >&2; exit 1; }"#
   }
   ["no-stash"] {
     check = #"command -v grep >/dev/null 2>&1 || { echo 'no-stash: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; ! grep -nE 'stash *= *(true|"git"|"patch-file")' hk.pkl || { echo 'no-stash: hk.pkl stashes in a hook; parallel worktrees share git stash (paradigm/V15)' >&2; exit 1; }"#
@@ -302,5 +350,17 @@ push: Mapping<String, Config.Step> = new {
     env {
       ["MIX_ENV"] = "test"
     }
+  }
+  ["go-build"] {
+    glob = List("go/**/*.go", "go/**/*.sql", "go/go.mod", "go/go.sum")
+    check = "command -v env >/dev/null 2>&1 || { echo 'go-build: env is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE go build -trimpath -o /dev/null ./cmd/calendex || { echo 'go-build: the release binary does not build (go C6; eager-load in rails C5)' >&2; exit 1; }"
+  }
+  ["go-schema"] {
+    glob = List("go/db/**/*.sql")
+    check = #"command -v rm >/dev/null 2>&1 || { echo 'go-schema: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v mkdir >/dev/null 2>&1 || { echo 'go-schema: mkdir is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v dropdb >/dev/null 2>&1 || { echo 'go-schema: dropdb is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v createdb >/dev/null 2>&1 || { echo 'go-schema: createdb is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v goose >/dev/null 2>&1 || { echo 'go-schema: goose is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v pg_dump >/dev/null 2>&1 || { echo 'go-schema: pg_dump is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v sed >/dev/null 2>&1 || { echo 'go-schema: sed is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'go-schema: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && rm -f tmp/schema-from-empty.sql && mkdir -p tmp && dropdb --if-exists --force -h localhost -U postgres "calendex_go_schema_check${CALENDEX_WORKER:-}" && createdb -h localhost -U postgres "calendex_go_schema_check${CALENDEX_WORKER:-}" && goose -dir db/migrations postgres "postgres://postgres@localhost:5432/calendex_go_schema_check${CALENDEX_WORKER:-}" up >/dev/null && pg_dump --schema-only --no-owner --restrict-key=calendex "postgres://postgres@localhost:5432/calendex_go_schema_check${CALENDEX_WORKER:-}" | sed '$d' > tmp/schema-from-empty.sql && diff -u db/schema.sql tmp/schema-from-empty.sql || { echo 'go-schema: goose migrating an empty database does not reproduce go/db/schema.sql, pg_dump output less its final blank line (go C4, root V12)' >&2; exit 1; }"#
+  }
+  ["go-test"] {
+    glob = List("go/**/*.go", "go/**/*.templ", "go/**/*.sql", "go/go.mod", "go/go.sum")
+    check = #"command -v rm >/dev/null 2>&1 || { echo 'go-test: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v mkdir >/dev/null 2>&1 || { echo 'go-test: mkdir is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v go >/dev/null 2>&1 || { echo 'go-test: go is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v grep >/dev/null 2>&1 || { echo 'go-test: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v sed >/dev/null 2>&1 || { echo 'go-test: sed is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && rm -rf tmp/cover && mkdir -p tmp/cover && go test -race -count=1 -coverprofile=tmp/cover/all.out ./... && (grep -rlE --include='*.go' '^// Code generated .* DO NOT EDIT\.$' . | sed 's|^\./|calendex/|; s|$|:|') > tmp/cover/generated.txt && grep -v -F -f tmp/cover/generated.txt tmp/cover/all.out > tmp/cover/own.out && go tool cover -func=tmp/cover/own.out > tmp/cover/func.txt && grep -qE '^total:.*[[:space:]]100\.0%$' tmp/cover/func.txt || { grep -v '100\.0%$' tmp/cover/func.txt; exit 1; } || { echo 'go-test: a Go test failed (race detector on), or statement coverage of hand-written code fell under 100%; the functions under it are listed (go V2)' >&2; exit 1; }"#
   }
 }

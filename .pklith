@@ -117,6 +117,36 @@ coveralls|test|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/coveralls.json, phoe
 #   first worker.
 # TODO js-lint-and-mirror: priv/static/assets/app.js only connects LiveView;
 #   no JS linter or test runner without a Node build (rails C3 likewise).
+# go build (go:T1, go C4 = the rails rows above, mapped row by row; the
+# map and every gap is in bench/parity.md). Every row runs inside go/
+# through the dev shell's Go tools (nix `-`), on the whole module, since
+# each tool reads its config from go/: .golangci.yml, .go-arch-lint.yml,
+# sqlc.yaml, govulncheck.ignore. Steps read tracked files only and write
+# under go/tmp/ (gitignored), so hk can run them side by side (rails B3).
+gofmt|format|-|go/**/*.go|cd go && gofmt -l . \| (! grep .)|cd go && gofmt -w .|-|Go file not gofmt-formatted; gofmt -l names it (go C4)
+go-yamllint|lint|yamllint|go/**/*.yml, go/**/*.yaml|yamllint -d relaxed {{files}}|-|-|YAML error; yamllint names the rule (go C4)
+go-vet|lint|-|go/**/*.go, go/go.mod, go/go.sum|cd go && go vet ./...|-|-|go vet finding (go C4)
+golangci-lint|lint|-|go/**/*.go, go/go.mod, go/go.sum, go/.golangci.yml|cd go && golangci-lint run ./...|cd go && golangci-lint fmt ./...|-|Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)
+go-arch-lint|lint|-|go/**/*.go, go/.go-arch-lint.yml|cd go && go-arch-lint check --project-path .|-|-|a package imports a node its component does not list in go/.go-arch-lint.yml, which is the go/internal C1 graph (go V4, go/internal V1; packwerk validate and check in rails C5)
+templ-fmt|format|-|go/**/*.templ|cd go && for f in $(find . -name '*.templ'); do templ fmt -stdout "$f" \| diff -u "$f" - \|\| exit 1; done|cd go && templ fmt .|-|a .templ view is not templ fmt-formatted (go C4; erb_lint in rails C5)
+sqlc-diff|lint|-|go/sqlc.yaml, go/db/migrations/*.sql, go/internal/**/queries/*.sql, go/internal/**/queries/*.go|cd go && sqlc diff|cd go && sqlc generate|-|a committed sqlc package differs from what sqlc generates, or a query does not type-check against the migrations (go C4; database_consistency in rails C5)
+templ-generate|lint|-|go/**/*.templ, go/**/*_templ.go|cd go && for f in $(find . -name '*.templ'); do templ generate -stdout -f "$f" \| diff -u "${f%.templ}_templ.go" - \|\| exit 1; done|-|-|a committed _templ.go differs from what templ generate writes from its .templ; run templ generate in go/ (go C4)
+go-mod-tidy|supply|-|go/go.mod, go/go.sum, go/**/*.go|cd go && go mod tidy -diff && go mod verify|-|-|go.mod or go.sum is not tidy, or a downloaded module differs from go.sum (go C1, C4)
+govulncheck|supply|jq|go/go.mod, go/go.sum, go/**/*.go, go/govulncheck.ignore|cd go && govulncheck -format json ./... \| jq -rs --rawfile ignore govulncheck.ignore '[.[] \| .finding? \| select(. != null and .trace[0].function? != null) \| .osv] \| unique - ($ignore \| split("\n") \| map(select(startswith("GO-")) \| split(" ")[0])) \| .[]' \| (! grep .)|-|-|code reaches a known vulnerability (govulncheck names it); an accepted one goes in go/govulncheck.ignore with its reason (go C4; bundler-audit in rails C5)
+go-licenses|supply|-|go/go.mod, go/go.sum|cd go && go-licenses check ./... --ignore calendex --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,MPL-2.0|-|-|a dependency's licence is not on the allow-list in this row (go C4; licenses in rails C5)
+go-build|test|-|go/**/*.go, go/**/*.sql, go/go.mod, go/go.sum|cd go && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE go build -trimpath -o /dev/null ./cmd/calendex|-|-|the release binary does not build (go C6; eager-load in rails C5)
+go-schema|test|-|go/db/**/*.sql|cd go && rm -f tmp/schema-from-empty.sql && mkdir -p tmp && dropdb --if-exists --force -h localhost -U postgres "calendex_go_schema_check${CALENDEX_WORKER:-}" && createdb -h localhost -U postgres "calendex_go_schema_check${CALENDEX_WORKER:-}" && goose -dir db/migrations postgres "postgres://postgres@localhost:5432/calendex_go_schema_check${CALENDEX_WORKER:-}" up >/dev/null && pg_dump --schema-only --no-owner --restrict-key=calendex "postgres://postgres@localhost:5432/calendex_go_schema_check${CALENDEX_WORKER:-}" \| sed '$d' > tmp/schema-from-empty.sql && diff -u db/schema.sql tmp/schema-from-empty.sql|-|-|goose migrating an empty database does not reproduce go/db/schema.sql, pg_dump output less its final blank line (go C4, root V12)
+go-test|test|-|go/**/*.go, go/**/*.templ, go/**/*.sql, go/go.mod, go/go.sum|cd go && rm -rf tmp/cover && mkdir -p tmp/cover && go test -race -count=1 -coverprofile=tmp/cover/all.out ./... && (grep -rlE --include='*.go' '^// Code generated .* DO NOT EDIT\.$' . \| sed 's\|^\./\|calendex/\|; s\|$\|:\|') > tmp/cover/generated.txt && grep -v -F -f tmp/cover/generated.txt tmp/cover/all.out > tmp/cover/own.out && go tool cover -func=tmp/cover/own.out > tmp/cover/func.txt && grep -qE '^total:.*[[:space:]]100\.0%$' tmp/cover/func.txt \|\| { grep -v '100\.0%$' tmp/cover/func.txt; exit 1; }|-|-|a Go test failed (race detector on), or statement coverage of hand-written code fell under 100%; the functions under it are listed (go V2)
+#
+# go rows not yet honest (go C4), each for its reason:
+# TODO go-vendor-hash: go C1 vendors go.sum through buildGoModule's
+#   vendorHash, but the flake has no package for the Go app yet; a row
+#   that rebuilds it lands with that package (as rails gemset-nix).
+# TODO go-job-queue: one River queue per job kind (go C3) needs a check
+#   over the workers main registers; no job exists yet. Land with the
+#   first job (booking event insert), as rails job-queue-cop.
+# TODO go-branch-coverage: Go measures statements only; branch and
+#   method coverage (rails V2) have no Go tool. Gap in bench/parity.md.
 
 ## rules
 id|kind|select|target|except
@@ -161,6 +191,15 @@ rails-reminder-view-orphan|orphan|rails/packs/reminder/spec/**/*.erb_spec.rb|rai
 # lives in ~H inside .ex files, so no view rule is needed.
 phoenix-lib-test|exists|phoenix/lib/**/*.ex|phoenix/test/{dir\|strip:phoenix/lib}/{stem}_test.exs|-
 phoenix-lib-orphan|orphan|phoenix/test/**/*_test.exs|phoenix/lib/{dir\|strip:phoenix/test}/{stem\|chop:_test}.ex|phoenix/test/support/**
+
+# go mirror tests, both ways (go V3): x.go beside x_test.go, x.templ
+# beside x_templ_test.go. Generated code is exempt: templ's _templ.go is
+# tested through its .templ, sqlc's queries/ through the code calling it;
+# doc.go holds only a package comment.
+go-test-exists|exists|go/**/*.go|{dir}/{stem}_test.go|go/**/*_test.go, go/**/*_templ.go, go/**/doc.go, go/internal/**/queries/*.go
+go-test-orphan|orphan|go/**/*_test.go|{dir}/{stem\|chop:_test}.go|go/**/*_templ_test.go
+go-templ-test|exists|go/**/*.templ|{dir}/{stem}_templ_test.go|-
+go-templ-orphan|orphan|go/**/*_templ_test.go|{dir}/{stem\|chop:_templ_test}.templ|-
 
 ## types
 type|checks|min|exempt
@@ -248,3 +287,18 @@ path:phoenix/lib/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-na
 path:phoenix/priv/static/assets/app.js|-|-|connects LiveView only; no JS linter or runner without a Node build, recorded as a TODO row above
 path:phoenix/priv/static/assets/app.css|-|-|plain CSS served as is (no asset build); no CSS linter in the dev shell
 path:phoenix/priv/static/robots.txt|-|-|static file Plug.Static serves as is
+# go build (go:T1). Specific rows first: a file takes the first row
+# its path matches.
+path:go/**/*_templ.go|templ-generate, gofmt, go-vet, golangci-lint, go-arch-lint, go-build, go-test|-|-
+path:go/internal/**/queries/*.go|sqlc-diff, gofmt, go-vet, golangci-lint, go-arch-lint, go-build, go-test|-|-
+path:go/**/*.go|gofmt, go-vet, golangci-lint, go-arch-lint, go-mod-tidy, govulncheck, go-build, go-test|-|-
+path:go/**/*.templ|templ-fmt, templ-generate, go-test|-|-
+path:go/go.mod|go-mod-tidy, govulncheck, go-licenses, go-build, go-test|-|-
+path:go/go.sum|go-mod-tidy, govulncheck, go-licenses, go-build, go-test|-|-
+path:go/db/migrations/*.sql|go-schema, sqlc-diff, go-build, go-test|-|-
+path:go/internal/**/queries/*.sql|sqlc-diff, go-build, go-test|-|-
+path:go/sqlc.yaml|go-yamllint, sqlc-diff|-|-
+path:go/db/schema.sql|go-schema|-|-
+path:go/.golangci.yml|go-yamllint, golangci-lint|-|-
+path:go/.go-arch-lint.yml|go-yamllint, go-arch-lint|-|-
+path:go/govulncheck.ignore|govulncheck|-|-

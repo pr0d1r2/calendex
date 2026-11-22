@@ -1,0 +1,12 @@
+# sqlc (go C3): queries type-checked against the goose migrations, one
+# generated package per node, beside its .sql files in queries/.
+version: "2"
+sql:
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/web/queries
+    gen:
+      go:
+        package: queries
+        out: internal/web/queries
+        sql_package: pgx/v5
