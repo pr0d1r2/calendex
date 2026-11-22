@@ -15,6 +15,7 @@ require 'rails_helper'
   end
 
   it 'is the base of both range pages' do
-    expect(described_class.subclasses.map(&:name)).to(match_array(%w[Availability::RulesController Availability::OverridesController]))
+    pages = [::Availability::RulesController, ::Availability::OverridesController]
+    expect(pages.map(&:superclass)).to(all(eq(described_class)))
   end
 end
