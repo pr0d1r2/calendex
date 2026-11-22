@@ -14,7 +14,7 @@ class CreateDateOverrides < ::ActiveRecord::Migration[8.1]
       t.string('kind', null: false, comment: 'add | remove')
       t.timestamps
       t.index(%w[date start_time])
-      t.check_constraint("kind IN ('add', 'remove')", name: 'date_overrides_kind')
+      t.check_constraint("kind = 'add' OR kind = 'remove'", name: 'date_overrides_kind')
       t.check_constraint('start_time < end_time', name: 'date_overrides_start_before_end')
     end
   end

@@ -33,7 +33,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_200200) do
     t.datetime "created_at", null: false
     t.datetime "updated_at", null: false
     t.index ["date", "start_time"], name: "index_date_overrides_on_date_and_start_time"
-    t.check_constraint "kind::text = ANY (ARRAY['add'::character varying, 'remove'::character varying]::text[])", name: "date_overrides_kind"
+    t.check_constraint "kind::text = 'add'::text OR kind::text = 'remove'::text", name: "date_overrides_kind"
     t.check_constraint "start_time < end_time", name: "date_overrides_start_before_end"
   end
 
