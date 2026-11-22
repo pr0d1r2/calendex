@@ -12,3 +12,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-1 | - | fixtures (T3 follow-up) | 43 | 0 | 0 | 8 min | spec amendment over token ceiling; trimmed, notes moved to `fixtures/README.md` (ceiling not raised) |
 | 2026-11-22 | scaffold | rails | rails (T1) | 220 | 4 | 2 | 34 min | refusals: names on a github URL comment, brakeman on Ruby 3.4.12 CVE (ignored until pin ships 3.4.13), bundler-audit rubyzip via license_finder, bundler-audit git pull inside hook; defects: orphan-rule trailing slash, rubocop autocorrect reordered `boot.rb` |
 | 2026-11-22 | wave-2 | rails | mail | 123 | 1 | 1 | 20 min | refusal: pklith-check, eager-load glob misses pack `config/*.yml`; defect: gate `rspec` row skips `packs/*/spec` (scaffold), fix pending owner |
+| 2026-11-22 | wave-3 | rails | auth | 118 | 1 | 0 | 17 min | refusal: pklith-check read working-tree `.pklith` vs tracked files; flaky: fixtures `revoke_is_200` connection reset once |

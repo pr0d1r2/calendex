@@ -1,0 +1,24 @@
+# auth pack: choices the other builds copy
+
+The node spec (`SPEC.md`) is the law; these are the readings the Rails build
+chose where it was silent.
+
+- POST `/login` answers `303 /login` with one notice, whatever the email.
+- POST `/login` enqueues a job for every address; only the job compares the
+  address with the owner's (trimmed, case-insensitive), issues the token
+  and sends the mail. Request timing never reveals the owner address, and
+  the raw token never sits in the job table.
+- The link is `http://localhost:$PORT/login/:token`, from config at boot,
+  never from the request Host header.
+- A used, expired or unknown token answers `410` with the login form and a
+  notice. Valid while `expires_at > now`: expired at exactly 15 minutes.
+  Redeem takes a row lock, so two concurrent redeems cannot both win.
+- Session: the stack's signed cookie holding only the owner flag; no
+  session table. Login and logout both reset the session; POST `/logout`
+  answers `303 /login` with or without a session.
+- CSRF refusal is the stack default (Rails 422). The `<meta
+  name="csrf-token">` value sent as `X-CSRF-Token` must be accepted.
+- Element ids: `login-form`, field `email`, `logout-form` (on every admin
+  page).
+- Table `login_tokens`: the spec columns plus `id`, `created_at`,
+  `updated_at` (root V12).

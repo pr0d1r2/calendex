@@ -43,12 +43,13 @@ V4: busy ⊥ depends on window.
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M1 | fake Google | T1, T2, T3 | ∀ §I path green |
+| M1 | fake Google | T1, T2, T3, T4 | ∀ §I path green |
 
 id|status|task|cites
 T1|x|forged JSON fixtures|V1
 T2|x|axum server & tests|V1,V2,V3
 T3|x|weekly busy, 401s, expired code|C2,C3,V4
+T4|.|flaky: `revoke_is_200` connection reset once in `hk check --all`|V2
 
 ## §B BUGS
 
