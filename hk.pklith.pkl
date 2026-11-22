@@ -233,7 +233,7 @@ push: Mapping<String, Config.Step> = new {
     }
   }
   ["eager-load"] {
-    glob = List("rails/**/*.rb", "rails/config/**/*.yml", "rails/Gemfile.lock")
+    glob = List("rails/**/*.rb", "rails/config/**/*.yml", "rails/Gemfile.lock", "rails/packs/*/config/**/*.yml")
     check = "command -v bundle >/dev/null 2>&1 || { echo 'eager-load: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rails runner 'Rails.application.eager_load!' || { echo 'eager-load: production does not eager-load without the development and test gems (rails C5)' >&2; exit 1; }"
     env {
       ["RAILS_ENV"] = "production"
@@ -243,6 +243,6 @@ push: Mapping<String, Config.Step> = new {
   }
   ["rspec"] {
     glob = List("rails/**/*.rb", "rails/**/*.erb", "rails/**/*.yml", "rails/.rspec", "rails/Gemfile.lock")
-    check = "command -v rm >/dev/null 2>&1 || { echo 'rspec: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v bundle >/dev/null 2>&1 || { echo 'rspec: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 || { echo 'rspec: a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)' >&2; exit 1; }"
+    check = "command -v rm >/dev/null 2>&1 || { echo 'rspec: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v bundle >/dev/null 2>&1 || { echo 'rspec: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 spec packs/*/spec || { echo 'rspec: a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)' >&2; exit 1; }"
   }
 }

@@ -56,3 +56,4 @@ T2|.|waves: mail → auth → availability, calendar → slots → booking → r
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|gate `rspec` row ran `parallel_rspec` w/o `packs/*/spec` ∴ pack specs never ran in gate; coverage read 37%|V2
