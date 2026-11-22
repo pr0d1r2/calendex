@@ -10,7 +10,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
-use axum::routing::post;
+use axum::routing::{patch, post};
 use serde_json::{Value, json};
 
 /// The forged responses, compiled in from `fixtures/google/` as committed.
@@ -18,10 +18,16 @@ pub mod fixture {
     use serde_json::Value;
 
     pub const FREEBUSY: &[u8] = include_bytes!("../google/freebusy.json");
+    pub const EVENT: &[u8] = include_bytes!("../google/event.json");
     pub const ERROR_401: &[u8] = include_bytes!("../google/error-401.json");
+    pub const ERROR_500: &[u8] = include_bytes!("../google/error-500.json");
 
     pub fn freebusy() -> Value {
         serde_json::from_slice(FREEBUSY).expect("freebusy.json parses")
+    }
+
+    pub fn event() -> Value {
+        serde_json::from_slice(EVENT).expect("event.json parses")
     }
 }
 
@@ -122,5 +128,14 @@ impl Settings {
 
 /// The fake Google router.
 pub fn app(_config: Config) -> Router {
-    Router::new().route("/calendar/v3/freeBusy", post(calendar::free_busy))
+    Router::new()
+        .route("/calendar/v3/freeBusy", post(calendar::free_busy))
+        .route(
+            "/calendar/v3/calendars/primary/events",
+            post(calendar::insert),
+        )
+        .route(
+            "/calendar/v3/calendars/primary/events/{id}",
+            patch(calendar::patch).delete(calendar::delete),
+        )
 }
