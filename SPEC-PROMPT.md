@@ -220,7 +220,8 @@ Environment only, the same names in both builds:
     Per wave and build, recorded for the comparison (decision 22):
     agent turns, gate refusals, defects found after green, wall time.
     Every wave ends in reconciliation, so a Phoenix deviation from the
-    Rails model is recorded, not drifted into. Local.
+    Rails model is recorded, not drifted into. Local. Amended by
+    decision 27: Phoenix and Go waves run in parallel.
 
 26. A third build in Go, in `go/`, from the same root spec, nodes and
     benchmark: chi for routing, templ with htmx for server-rendered
@@ -231,6 +232,14 @@ Environment only, the same names in both builds:
     (a paradigm Go page, a pklith Go fragment, mutation in the fleet's mutation tool;
     `go test -cover` has no branch coverage either). Amends decisions
     11 and 22. Local.
+
+27. Waves run in parallel across builds: the Rails waves come first,
+    since Rails is the model, then the Phoenix and Go waves run side by
+    side from the same root spec, one worker per node per build. Each
+    build has its own nodes, so three builds of about 7 nodes each,
+    plus `bench/` and `fixtures/`, test sherd at a scale and language
+    mix it has not seen; that is a goal, not a risk. Amends decision 25.
+    Local.
 
 # Non-goals
 
