@@ -216,6 +216,10 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("phoenix/mix.lock")
     check = "command -v mix >/dev/null 2>&1 || { echo 'hex-audit: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix hex.audit || { echo 'hex-audit: a dependency is retired by its maintainers (phoenix C5)' >&2; exit 1; }"
   }
+  ["mix-licenses"] {
+    glob = List("phoenix/mix.lock", "phoenix/lib/mix/tasks/gate.licenses.ex")
+    check = #"command -v mix >/dev/null 2>&1 || { echo 'mix-licenses: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix gate.licenses || { echo 'mix-licenses: a dependency'\''s licence is not on the allow-list in lib/mix/tasks/gate.licenses.ex (phoenix C5)' >&2; exit 1; }"#
+  }
   ["no-stash"] {
     check = #"command -v grep >/dev/null 2>&1 || { echo 'no-stash: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; ! grep -nE 'stash *= *(true|"git"|"patch-file")' hk.pkl || { echo 'no-stash: hk.pkl stashes in a hook; parallel worktrees share git stash (paradigm/V15)' >&2; exit 1; }"#
   }
