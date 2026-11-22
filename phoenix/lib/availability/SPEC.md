@@ -13,6 +13,7 @@ up|phoenix/lib|hub: 7 product nodes
 self|phoenix/lib/availability|event types, weekly rules, date overrides, their admin pages
 sib|phoenix/lib/mail|SMTP delivery, mail templates, `.ics` builder
 sib|phoenix/lib/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
+sib|phoenix/lib/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
 
 ## §I INTERFACES
 
