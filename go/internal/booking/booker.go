@@ -168,10 +168,7 @@ func (s *site) book(
 	var id int64
 
 	err := s.inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		err := lock(ctx, tx)
-		if err != nil {
-			return err
-		}
+		var err error
 
 		id, err = queries.New(tx).InsertBooking(ctx, queries.InsertBookingParams{
 			EventTypeID: offering.ID, StartAt: start,
@@ -202,22 +199,10 @@ func (s *site) enqueue(ctx context.Context, tx pgx.Tx, id int64, kind mail.Kind,
 	return nil
 }
 
-// lock queues this transaction behind any other adding or moving a
-// booking, until it ends: overlapping inserts that run at once deadlock
-// in the exclusion check (40P01) instead of one meeting the other's
-// committed row (23P01, booking:V1).
-func lock(ctx context.Context, tx pgx.Tx) error {
-	err := queries.New(tx).LockBookings(ctx)
-	if err != nil {
-		return fmt.Errorf("booking: lock: %w", err)
-	}
-
-	return nil
-}
-
-// inTx runs fn in a transaction, committed when fn succeeds. A deadlock
-// (40P01) runs it again, at most deadlockTries times in all; behind
-// lock none is expected, and a last one reads as taken (409, never 500).
+// inTx runs fn in a transaction, committed when fn succeeds. Overlapping
+// inserts racing each other can deadlock in the exclusion check (40P01,
+// booking B1): it runs again, at most deadlockTries times in all, and a
+// last one reads as taken (409, never 500; .:V2).
 func (b *Booking) inTx(ctx context.Context, fn func(context.Context, pgx.Tx) error) error {
 	var err error
 

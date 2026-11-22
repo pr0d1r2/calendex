@@ -25,15 +25,18 @@ neither said, and the places it reads Rails differently.
   queues nothing and a committed one always has its job. Rails commits
   first and enqueues after; the job still runs only after the commit
   (root V6).
-- Race (root V2, booking V1): every insert or move first takes
-  `pg_advisory_xact_lock(hashtext('bookings'))`. Without it two
-  overlapping inserts each wait on the other's uncommitted row in the
-  exclusion check and PostgreSQL aborts one with a deadlock (40P01) after
-  `deadlock_timeout`: a real 50-way race gave 1 × 303 and 49 × 500 in
-  ~45 s (booking B1). Behind the lock the second insert meets the first
-  committed and is 23P01 at once. As a second guard a 40P01 reruns the
-  transaction (3 runs in all), and one left after that answers 409, never
-  500. The exclusion constraint stays the guard; the lock only orders.
+- Race (root V2, booking V1): two overlapping inserts can each wait on
+  the other's uncommitted row in the exclusion check, and PostgreSQL
+  aborts one as a deadlock (40P01) after `deadlock_timeout`, not 23P01:
+  a real 50-way race first gave 1 × 303 and 49 × 500 (booking B1). A
+  booking change that deadlocks runs again, 3 runs in all, and one still
+  deadlocked answers 409, never 500, as Phoenix does and root V2 says.
+  The exclusion constraint alone guards. A global advisory lock that
+  queued every booking write (wave 12) is gone (booking:T5): no other
+  build has it (root C4), and it would skew the benchmark. Without it a
+  deadlock chain can hold a racing POST for seconds (one in-process run
+  of 8 took 19 s); the HTTP race answered 1 × 303 / 49 × 409 in ≤ 1 s
+  in 10 runs of 10.
 - Notice job: River `MaxAttempts` 5 and `NextRetry` 2^attempt s (2, 4,
   8, 16). Only a `calendar.ErrGoogle` on the last attempt sends the mail
   anyway; any other error retries and, on the last attempt, fails without

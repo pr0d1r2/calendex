@@ -223,21 +223,6 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (i
 	return id, err
 }
 
-const lockBookings = `-- name: LockBookings :exec
-SELECT pg_advisory_xact_lock(hashtext('bookings'))
-`
-
-// Queues the transactions that add or move a booking one behind the
-// other until commit (go booking README). Concurrent inserts of
-// overlapping rows each wait on the other's exclusion check, which
-// PostgreSQL ends after deadlock_timeout as 40P01, not 23P01; behind this
-// lock the second insert meets the first one committed and is 23P01 at
-// once (.:V2, booking:V1).
-func (q *Queries) LockBookings(ctx context.Context) error {
-	_, err := q.db.Exec(ctx, lockBookings)
-	return err
-}
-
 const moveBooking = `-- name: MoveBooking :execrows
 UPDATE bookings
 SET start_at = $1::timestamp,

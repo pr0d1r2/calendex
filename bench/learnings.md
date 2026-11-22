@@ -56,3 +56,4 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | rails | reminder | `ActiveSupport::Notifications` keeps a raising subscriber; `:telemetry` silently detaches it ∴ Phoenix subscribers rescue & log; Go's hook should guard too | phoenix, go | ported |
 | 2026-11-22 | phoenix | reminder | Oban test helpers JSON-round-trip job args before `perform_job`; Rails `perform_now` skips serialisation | rails | open |
 | 2026-11-22 | phoenix | booking | `EventsTest` announces an id without a DB connection; should use `DataCase` (log noise in suite) | phoenix | open |
+| 2026-11-22 | go | booking | exclusion-only + 40P01 retry has a latency tail: chained deadlocks wait `deadlock_timeout` (1 s) each; watch the race scenario's p99 in every build | rails, phoenix, go | open |

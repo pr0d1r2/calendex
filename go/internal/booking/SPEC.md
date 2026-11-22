@@ -42,9 +42,10 @@ T1|x|slot page & booking POST|V1,V2
 T2|x|event-insert job & confirmation|V3
 T3|x|cancel & reschedule|V4
 T4|x|admin bookings list|-
-T5|.|drop the global advisory lock (root C4: no mechanism other builds lack); keep 40P01 retry ≤ 3 → 409; HTTP race still 1/49|V1
+T5|x|drop the global advisory lock (root C4: no mechanism other builds lack); keep 40P01 retry ≤ 3 → 409; HTTP race still 1/49|V1
 
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|50-way race: overlapping inserts wait on each other in the `.:V2` exclusion check ∴ PG deadlock 40P01 → 49 × 500; ∴ advisory xact lock before insert \| move, 40P01 rerun ≤ 3 then 409|V1
+B1|2026-11-22|racing inserts deadlock (40P01) in `.:V2` check → 500; ∴ rerun ≤ 3, then 409|V1
+B2|2026-11-22|B1 global advisory lock ⊥ other builds (`.:C4`); dropped (T5)|V1

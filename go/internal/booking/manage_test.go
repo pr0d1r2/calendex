@@ -341,11 +341,9 @@ func TestRescheduleAnswers500WhenItCannotMove(t *testing.T) {
 
 	w.jobs.err = nil
 
-	for _, failing := range []string{"pg_advisory_xact_lock", "UPDATE bookings"} {
-		w.b.db = failingExec{DB: w.db, match: failing}
+	w.b.db = failingExec{DB: w.db, match: "UPDATE bookings"}
 
-		if resp := b.post("/b/"+token+"/reschedule", form); resp.code != http.StatusInternalServerError {
-			t.Errorf("POST reschedule with %s failing = %d; want 500", failing, resp.code)
-		}
+	if resp := b.post("/b/"+token+"/reschedule", form); resp.code != http.StatusInternalServerError {
+		t.Errorf("POST reschedule with the update failing = %d; want 500", resp.code)
 	}
 }

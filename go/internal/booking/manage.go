@@ -195,11 +195,6 @@ func (s *site) move(ctx context.Context, id int64, start time.Time, token string
 	moved := false
 
 	err := s.inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		err := lock(ctx, tx)
-		if err != nil {
-			return err
-		}
-
 		rows, err := queries.New(tx).MoveBooking(ctx, queries.MoveBookingParams{
 			StartAt: start, Now: s.now().UTC(), ID: id,
 		})

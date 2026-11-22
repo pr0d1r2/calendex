@@ -439,13 +439,6 @@ func TestInTxReportsBeginInsertAndCommitFailures(t *testing.T) {
 		t.Errorf("book refused by a check = %v; want a plain error", err)
 	}
 
-	w.b.db = failingExec{DB: w.db, match: "pg_advisory_xact_lock"}
-
-	_, _, err = s.book(t.Context(), w.offering, req, at(9, 0), warsaw(t))
-	if !errors.Is(err, errBoom) {
-		t.Errorf("book whose lock fails = %v; want errBoom", err)
-	}
-
 	w.b.db = commitFailing{w.db}
 
 	_, _, err = s.book(t.Context(), w.offering, req, at(9, 0), warsaw(t))
@@ -553,5 +546,23 @@ func TestInTxRunsADeadlockedChangeAgainAtMostThreeTimes(t *testing.T) {
 
 	if !taken(err) || runs != 3 {
 		t.Fatalf("inTx always deadlocked = %v in %d runs; want taken after 3", err, runs)
+	}
+}
+
+// Root C4 and V2: the builds settle a race with the exclusion constraint
+// and a deadlock retry alone, no lock other builds lack (booking:T5).
+func TestBookingWritesTakeNoAdvisoryLock(t *testing.T) {
+	w := newWorld(t)
+	s := &site{Booking: w.b, jobs: w.jobs}
+	w.b.db = failingExec{DB: w.db, match: "pg_advisory"}
+
+	_, id, err := s.book(t.Context(), w.offering, valid(), at(9, 0), warsaw(t))
+	if err != nil {
+		t.Fatalf("book = %v; want no advisory lock asked", err)
+	}
+
+	moved, err := s.move(t.Context(), id, at(10, 0), "tok")
+	if err != nil || !moved {
+		t.Fatalf("move = %v, %v; want no advisory lock asked", moved, err)
 	}
 }
