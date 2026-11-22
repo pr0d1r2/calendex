@@ -91,13 +91,13 @@ V17: `bench/parity.md` row ∀ check & test technique ∈ any build: per build p
 | M5 | benchmark, parity, verdict | T10, T11, T12, T13, T14, T15 | `bench/results/<date>/` published w/ verdict |
 
 id|status|task|cites
-T1|.|nix dev shell: Ruby + Rails, Elixir + OTP, Go, Rust, PostgreSQL, Mailpit, k6, sherd, microlith, itok, hk|C1,C2,C3
-T2|.|gate: `.pklith` → `hk.pkl`, name guard, mirror tests per build|V14,C12
-T3|.|`fixtures`: fake Google server & forged JSON|C5,C6,V13
-T4|.|`bench/contract`: shared HTTP contract suite from §I|V1
-T5|.|`rails` scaffold: app shell, packwerk, gate rows from `docs/RUBY.md`|C1,C10
-T6|.|`rails` waves: mail → auth → availability, calendar → slots → booking → reminder|C11
-T7|.|reconcile root spec w/ Rails; freeze|C9,C11
+T1|x|nix dev shell: Ruby + Rails, Elixir + OTP, Go, Rust, PostgreSQL, Mailpit, k6, sherd, microlith, itok, hk|C1,C2,C3
+T2|x|gate: `.pklith` → `hk.pkl`, name guard, mirror tests per build|V14,C12
+T3|x|`fixtures`: fake Google server & forged JSON|C5,C6,V13
+T4|x|`bench/contract`: shared HTTP contract suite from §I|V1
+T5|x|`rails` scaffold: app shell, packwerk, gate rows from `docs/RUBY.md`|C1,C10
+T6|x|`rails` waves: mail → auth → availability, calendar → slots → booking → reminder|C11
+T7|x|reconcile root spec w/ Rails; freeze|C9,C11
 T8|.|`phoenix` scaffold & waves, same order as T6|C1,C10,C11
 T9|.|`go` scaffold & waves, same order as T6|C1,C10,C11
 T10|.|k6 scenarios: slot page, single booking, 50-way race; LiveView join row|V1,V2
