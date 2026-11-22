@@ -1,13 +1,17 @@
 defmodule Calendex.Application do
   @moduledoc """
   Starts the Repo, Oban on the same database (phoenix C4), PubSub for
-  LiveView, and the endpoint on 3102 (phoenix C7).
+  LiveView, and the endpoint on 3102 (phoenix C7); first it attaches the
+  reminder node to booking's change events (reminder §I), as the Rails
+  reminder pack's initializer does.
   """
-  use Boundary, top_level?: true, deps: [Calendex, CalendexWeb]
+  use Boundary, top_level?: true, deps: [Calendex.Reminder, Calendex, CalendexWeb]
   use Application
 
   @impl Application
   def start(_type, _args) do
+    :ok = Calendex.Reminder.follow()
+
     children = [
       Calendex.Repo,
       {Oban, Application.fetch_env!(:calendex, Oban)},
