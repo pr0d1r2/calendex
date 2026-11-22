@@ -35,8 +35,8 @@ V2: ∀ mail kind has test asserting recipient, subject & body tokens.
 | M4 | mail node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|templates: magic link, confirmation, cancel, reschedule, reminder|V2
-T2|.|`.ics` builder|V1
+T1|x|templates: magic link, confirmation, cancel, reschedule, reminder|V2
+T2|x|`.ics` builder|V1
 
 ## §B BUGS
 

@@ -22,3 +22,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-6 | rails | booking | 250 | 0 | 0 | 90 min | 5 pre-commit gate catches (packwerk edges, advisory DB clone, CHECK for numericality, seeds in test DBs, `Rails/Env`); contract 50/50; root V2 `tstzrange` not IMMUTABLE ∴ `tsrange` on UTC timestamps; 2 missing graph edges (hub B1, B2) |
 | 2026-11-22 | wave-7 | rails | reminder | 57 | 1 | 0 | 10 min | refusal: reek (ControlParameter, UtilityFunction, NestedIterators); stale reminder detected by SEQUENCE, not start (A → B → A) |
 | 2026-11-22 | wave-8 | go | mail | 45 | 0 | 0 | 30 min | ~45 golangci-lint findings fixed pre-commit; own RFC 5545 reader and fake SMTP server in tests; wording matches Rails byte for byte |
+| 2026-11-22 | wave-8 | phoenix | mail | 78 | 0 | 0 | 17 min | ~30 Credo strict findings and 1 Dialyzer underspec fixed pre-commit; Credo's 10-dependency cap forced facade + internals; real SMTP round trip via Mailpit API in tests |
