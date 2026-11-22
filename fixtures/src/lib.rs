@@ -9,7 +9,9 @@ use std::time::Duration;
 
 use axum::Router;
 use axum::body::Body;
+use axum::extract::Request;
 use axum::http::{HeaderMap, StatusCode, header};
+use axum::middleware::{self, Next};
 use axum::response::Response;
 use axum::routing::{get, patch, post};
 use serde_json::{Value, json};
@@ -129,7 +131,8 @@ impl Settings {
 }
 
 /// The fake Google router.
-pub fn app(_config: Config) -> Router {
+pub fn app(config: Config) -> Router {
+    let latency = config.latency;
     Router::new()
         .route("/calendar/v3/freeBusy", post(calendar::free_busy))
         .route(
@@ -143,4 +146,17 @@ pub fn app(_config: Config) -> Router {
         .route("/o/oauth2/v2/auth", get(oauth::authorize))
         .route("/token", post(oauth::token))
         .route("/revoke", post(oauth::revoke))
+        .layer(middleware::from_fn(
+            move |req: Request, next: Next| async move {
+                delay(latency).await;
+                next.run(req).await
+            },
+        ))
+}
+
+/// The fixed delay before every response, errors and 404 included (V3).
+async fn delay(latency: Duration) {
+    if !latency.is_zero() {
+        tokio::time::sleep(latency).await;
+    }
 }
