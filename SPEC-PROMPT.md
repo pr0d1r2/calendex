@@ -241,6 +241,13 @@ Environment only, the same names in both builds:
     mix it has not seen; that is a goal, not a risk. Amends decision 25.
     Local.
 
+28. Upstream asks from this repository (sherd, pklith, xenolith,
+    the fleet's mutation tool, paradigm and any other Rust tool) are filed when a build
+    hits the gap, with a repro from this public repository. They name
+    no employer, offer or private repository: a stack is justified only
+    as a common web stack under comparison. They are filed from the
+    owner's account, which cannot be anonymous. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
