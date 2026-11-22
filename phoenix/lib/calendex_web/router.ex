@@ -14,7 +14,11 @@ defmodule CalendexWeb.Router do
   # routes). Only references INTO the router go unchecked: the endpoint and
   # verified routes in the web shell must reach it, and a node's job may reach
   # the endpoint, so checking them would close a cycle (phoenix B1).
-  use Boundary, top_level?: true, deps: [CalendexWeb, Calendex.Auth], check: [in: false]
+  use Boundary,
+    top_level?: true,
+    deps: [CalendexWeb, Calendex.Auth, Calendex.Availability],
+    check: [in: false]
+
   use CalendexWeb, :router
 
   # Every HTML page: the signed session cookie, flash, the root layout
@@ -40,5 +44,20 @@ defmodule CalendexWeb.Router do
     post "/login", Calendex.Auth.SessionController, :create
     get "/login/:token", Calendex.Auth.SessionController, :show
     post "/logout", Calendex.Auth.SessionController, :delete
+  end
+
+  # availability node (availability §I, README): event types CRUD, weekly
+  # ranges at /admin/availability, date overrides; each controller plugs
+  # the admin guard itself.
+  scope "/admin" do
+    pipe_through :browser
+
+    resources "/event_types", Calendex.Availability.Web.EventTypeController, except: [:show]
+
+    resources "/availability", Calendex.Availability.Web.RuleController,
+      only: [:index, :create, :delete]
+
+    resources "/overrides", Calendex.Availability.Web.OverrideController,
+      only: [:index, :create, :delete]
   end
 end
