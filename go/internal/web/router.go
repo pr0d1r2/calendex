@@ -1,9 +1,10 @@
 // Package web is the app shell (go C2): the chi router every node mounts
-// on and the layout. It names no product node yet.
+// on, the layout and the vendored htmx. It names no product node yet.
 package web
 
 import (
 	"calendex/internal/web/queries"
+	"embed"
 	"io"
 	"net/http"
 
@@ -12,6 +13,12 @@ import (
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 )
+
+// static holds the vendored htmx (go C3), served from the app itself;
+// static/README.md records its source and hash and is not embedded.
+//
+//go:embed static/*.js
+var static embed.FS
 
 // Deps is what the shell hands every node: the one pool and River on it.
 type Deps struct {
@@ -23,6 +30,7 @@ type Deps struct {
 func NewRouter(deps Deps) http.Handler {
 	router := chi.NewRouter()
 	router.Get("/up", up(deps.DB))
+	router.Handle("/static/*", http.FileServerFS(static))
 
 	return router
 }
