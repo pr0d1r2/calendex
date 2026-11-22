@@ -19,34 +19,38 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 ## §C CONSTRAINTS
 
 - C1: Rust crate `fake-google`, axum + tokio + serde_json; ⊥ other deps w/o §R row.
-- C2: busy intervals in fixture = offsets from request `timeMin` ∴ valid any date.
-- C3: failure modes chosen by request, ⊥ by randomness: access token `expired` → 401; event summary containing `[fail]` → 500; env `FAKE_GOOGLE_LATENCY_MS` adds fixed delay.
+- C2: busy = `freebusy.json` week (UTC Mon 00:00) repeated, clipped to window.
+- C3: failure by request, ⊥ random: token missing \| bad \| `expired` → 401; summary ∋ `[fail]` → 500; `FAKE_GOOGLE_LATENCY_MS` delay.
+- C4: known differences from Google: `fixtures/README.md`.
 
 ## §I INTERFACES
 
 - http: POST `/calendar/v3/freeBusy` → busy list (`freebusy.json`).
-- http: POST `/calendar/v3/calendars/primary/events?conferenceDataVersion=1` → event w/ `hangoutLink` (`event.json`).
+- http: POST `/calendar/v3/calendars/primary/events?conferenceDataVersion=1` → `event.json` w/ `hangoutLink`.
 - http: PATCH \| DELETE `/calendar/v3/calendars/primary/events/:id` → updated event \| 204.
-- http: GET `/o/oauth2/v2/auth?client_id&redirect_uri&state` → 302 `redirect_uri?code=fake-code&state`.
-- http: POST `/token` grant `authorization_code` \| `refresh_token` → `token.json`; POST `/revoke` → 200.
+- http: GET `/o/oauth2/v2/auth` → 302 `redirect_uri?code=fake-code&state`; `login_hint=expired` → `fake-code-expired`.
+- http: POST `/token` (code \| refresh) → `token.json`; `fake-code-expired` → token `expired`; POST `/revoke` → 200.
 - file: `fixtures/google/{freebusy,event,token,error-401,error-500}.json`.
 
 ## §V INVARIANTS
 
-V1: same request → same response bytes (fixed ids, fixed timestamps derived from request).
-V2: ∀ §I path has test w/ fixture bytes; 401 & 500 paths tested.
+V1: same request → same bytes (ids, timestamps from request).
+V2: ∀ §I path tested w/ fixture bytes, incl. 401 & 500.
 V3: latency = `FAKE_GOOGLE_LATENCY_MS` ± 5 ms.
+V4: busy ⊥ depends on window.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M1 | fake Google | T1, T2 | ∀ §I path green |
+| M1 | fake Google | T1, T2, T3 | ∀ §I path green |
 
 id|status|task|cites
 T1|x|forged JSON fixtures|V1
 T2|x|axum server & tests|V1,V2,V3
+T3|x|weekly busy, 401s, expired code|C2,C3,V4
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|busy from `timeMin` ∴ window-dependent|V4

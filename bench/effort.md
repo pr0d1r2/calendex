@@ -9,3 +9,4 @@ Phoenix and Go waves follow the hub graph.
 |---|---|---|---|---|---|---|---|---|
 | 2026-11-22 | wave-1 | - | bench (T1) | 51 | 1 | 2 | 10 min | refusal: name guard had no denylist in worktree (B2); defects: k6 html `.each` TypeError, a throw ended the run green after 12 checks |
 | 2026-11-22 | wave-1 | - | fixtures (T1, T2) | 86 | 2 | 0 | 17 min | refusals: name guard without denylist in worktree (B2), dotted repo name misread (B3); gaps: pklith rust rows assume root workspace, no `cargo test` row |
+| 2026-11-22 | wave-1 | - | fixtures (T3 follow-up) | 43 | 0 | 0 | 8 min | spec amendment over token ceiling; trimmed, notes moved to `fixtures/README.md` (ceiling not raised) |
