@@ -43,14 +43,24 @@ defmodule Calendex.Calendar.Google do
     |> resp(status, body)
   end
 
-  @doc "A Bypass both calendar bases of this process point at."
+  @doc "A Bypass both calendar bases of this process point at, with the real 2 s timeout."
   @spec open() :: Bypass.t()
   def open do
     bypass = Bypass.open()
-    base = "http://localhost:#{bypass.port}"
-    Settings.override(api_base: base, oauth_base: base, timeout: timeout())
+    point(bypass, [])
     bypass
   end
+
+  @doc "Points this process's calendar bases at the Bypass, with these other settings."
+  @spec point(Bypass.t(), keyword()) :: :ok
+  def point(bypass, settings) do
+    base = "http://localhost:#{bypass.port}"
+    Settings.override([api_base: base, oauth_base: base] ++ settings)
+  end
+
+  @doc "Shortens this process's timeout to `timeout/0`, for a test that waits one out."
+  @spec impatient(Bypass.t()) :: :ok
+  def impatient(bypass), do: point(bypass, timeout: timeout())
 
   @doc "The request body, read whole."
   @spec body(Plug.Conn.t()) :: {String.t(), Plug.Conn.t()}

@@ -59,6 +59,7 @@ defmodule Calendex.Calendar.CallTest do
     bypass: bypass,
     credential: credential
   } do
+    Google.impatient(bypass)
     Bypass.stub(bypass, "POST", @path, &slow/1)
     assert {:error, %Error{reason: :timeout}} = ask(credential)
     Bypass.pass(bypass)
@@ -120,6 +121,8 @@ defmodule Calendex.Calendar.CallTest do
     end
 
     test "gives the retry its own timeout", %{bypass: bypass, credential: credential} do
+      Google.impatient(bypass)
+
       Bypass.expect(bypass, "POST", @path, fn conn ->
         case Google.bearer(conn) do
           "ya29.good" -> Google.reply(conn, "error-401", 401)
