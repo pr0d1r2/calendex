@@ -4,8 +4,12 @@ import (
 	"bytes"
 	"calendex/internal/testdb"
 	"context"
+	"html"
 	"net"
 	"net/http"
+	"net/http/httptest"
+	"net/url"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -235,5 +239,96 @@ func TestRunServesTheAvailabilityPagesBehindTheGuard(t *testing.T) {
 
 	if status := <-done; status != 0 {
 		t.Fatalf("run() = %d after cancel; want 0", status)
+	}
+}
+
+// csrfMeta finds the CSRF token a page carries (auth §I).
+var csrfMeta = regexp.MustCompile(`<meta name="csrf-token" content="([^"]+)">`)
+
+// nextMonday is 10:00 in Warsaw on the Monday at least a week ahead: a
+// free slot more than 24 h away.
+func nextMonday(t *testing.T) time.Time {
+	t.Helper()
+
+	warsaw, err := time.LoadLocation("Europe/Warsaw")
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	day := time.Now().In(warsaw).AddDate(0, 0, 7)
+	for day.Weekday() != time.Monday {
+		day = day.AddDate(0, 0, 1)
+	}
+
+	return time.Date(day.Year(), day.Month(), day.Day(), 10, 0, 0, 0, warsaw)
+}
+
+func TestWireQueuesTheReminderWhenABookingCommits(t *testing.T) {
+	t.Parallel()
+
+	pool, _ := testdb.Pool(t)
+	ctx := t.Context()
+	clean := func() {
+		for _, sql := range []string{
+			`DELETE FROM river_job WHERE kind IN ('reminder', 'booking_notice')`,
+			`DELETE FROM bookings`, `DELETE FROM event_types WHERE slug = 'reminder-wiring'`,
+			`DELETE FROM availability_rules WHERE weekday = 1 AND start_time = '09:00'`,
+		} {
+			_, _ = pool.Exec(context.Background(), sql)
+		}
+	}
+
+	clean()
+	t.Cleanup(clean)
+
+	_, err := pool.Exec(ctx, `INSERT INTO event_types (slug, name, duration_min, created_at, updated_at)
+		VALUES ('reminder-wiring', 'Reminder wiring', 30, now(), now())`)
+	if err == nil {
+		_, err = pool.Exec(ctx, `INSERT INTO availability_rules (weekday, start_time, end_time, created_at, updated_at)
+			VALUES (1, '09:00', '17:00', now(), now())`)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	built, err := wire(pool, env(map[string]string{}))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	handler := router(pool, built)
+
+	// The booker's session and its CSRF token, as a browser gets them.
+	page := httptest.NewRecorder()
+	handler.ServeHTTP(page, httptest.NewRequestWithContext(ctx, http.MethodGet, "/", nil))
+
+	token := csrfMeta.FindStringSubmatch(page.Body.String())
+	if token == nil {
+		t.Fatalf("GET / = %d without a CSRF token", page.Code)
+	}
+
+	start := nextMonday(t)
+	form := url.Values{
+		"start_at": {start.Format(time.RFC3339)}, "tz": {"Europe/Warsaw"}, "name": {"Ada Lovelace"},
+		"email": {"ada@example.com"}, "authenticity_token": {html.UnescapeString(token[1])},
+	}
+	req := httptest.NewRequestWithContext(ctx, http.MethodPost, "/reminder-wiring/bookings",
+		strings.NewReader(form.Encode()))
+	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+
+	for _, cookie := range page.Result().Cookies() {
+		req.AddCookie(cookie)
+	}
+
+	resp := httptest.NewRecorder()
+	handler.ServeHTTP(resp, req)
+
+	var at time.Time
+
+	err = pool.QueryRow(ctx, `SELECT scheduled_at FROM river_job WHERE kind = 'reminder'`).Scan(&at)
+	if resp.Code != http.StatusSeeOther || err != nil || !at.Equal(start.Add(-24*time.Hour)) {
+		t.Fatalf("POST = %d %q; reminder at %v (%v); want 303 and one at start - 24 h (.:V8)",
+			resp.Code, resp.Body.String(), at, err)
 	}
 }
