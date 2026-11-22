@@ -63,7 +63,9 @@ SELECT
 id, event_type_id, start_at, end_at, name, email, answers, tz,
 coalesce(google_event_id, '')::text AS google_event_id,
 coalesce(meet_url, '')::text AS meet_url,
-cancelled_at, sequence, created_at
+cancelled_at, sequence, created_at,
+(start_at - buffer_before)::timestamp AS padded_start,
+(end_at + buffer_after)::timestamp AS padded_end
 FROM bookings
 WHERE id = $1
 `
@@ -82,6 +84,8 @@ type BookingByIDRow struct {
 	CancelledAt   *time.Time
 	Sequence      int32
 	CreatedAt     time.Time
+	PaddedStart   time.Time
+	PaddedEnd     time.Time
 }
 
 // The booking with that id, as BookingByToken.
@@ -102,6 +106,8 @@ func (q *Queries) BookingByID(ctx context.Context, id int64) (BookingByIDRow, er
 		&i.CancelledAt,
 		&i.Sequence,
 		&i.CreatedAt,
+		&i.PaddedStart,
+		&i.PaddedEnd,
 	)
 	return i, err
 }
@@ -111,7 +117,9 @@ SELECT
 id, event_type_id, start_at, end_at, name, email, answers, tz,
 coalesce(google_event_id, '')::text AS google_event_id,
 coalesce(meet_url, '')::text AS meet_url,
-cancelled_at, sequence, created_at
+cancelled_at, sequence, created_at,
+(start_at - buffer_before)::timestamp AS padded_start,
+(end_at + buffer_after)::timestamp AS padded_end
 FROM bookings
 WHERE token_sha256 = $1
 `
@@ -130,9 +138,11 @@ type BookingByTokenRow struct {
 	CancelledAt   *time.Time
 	Sequence      int32
 	CreatedAt     time.Time
+	PaddedStart   time.Time
+	PaddedEnd     time.Time
 }
 
-// The booking of a token's SHA-256 (.:V9).
+// The booking of a token's SHA-256 (.:V9), with its padded range.
 func (q *Queries) BookingByToken(ctx context.Context, tokenSha256 string) (BookingByTokenRow, error) {
 	row := q.db.QueryRow(ctx, bookingByToken, tokenSha256)
 	var i BookingByTokenRow
@@ -150,6 +160,8 @@ func (q *Queries) BookingByToken(ctx context.Context, tokenSha256 string) (Booki
 		&i.CancelledAt,
 		&i.Sequence,
 		&i.CreatedAt,
+		&i.PaddedStart,
+		&i.PaddedEnd,
 	)
 	return i, err
 }
@@ -221,6 +233,19 @@ func (q *Queries) InsertBooking(ctx context.Context, arg InsertBookingParams) (i
 	var id int64
 	err := row.Scan(&id)
 	return id, err
+}
+
+const lockBookingDay = `-- name: LockBookingDay :exec
+SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))
+`
+
+// Takes the transaction's advisory lock of one UTC date ('YYYY-MM-DD')
+// a write's padded range touches, the same SQL in every build (root V2,
+// root B8, booking B3): an insert or a move runs it first, once per
+// date, ascending.
+func (q *Queries) LockBookingDay(ctx context.Context, day string) error {
+	_, err := q.db.Exec(ctx, lockBookingDay, day)
+	return err
 }
 
 const moveBooking = `-- name: MoveBooking :execrows

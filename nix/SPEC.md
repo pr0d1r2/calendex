@@ -50,3 +50,4 @@ T5|.|keep tool caches in `.data/`: mix_audit advisory clone goes to system temp|
 
 id|date|cause|fix
 B1|2026-11-22|workers shared test DB names on 1 server; ∴ `CALENDEX_WORKER` suffix (root B4)|`.:C11`
+B2|2026-11-22|golangci-lint cache shared across worktrees ∴ stale `nolintlint` finding; `GOLANGCI_LINT_CACHE` in `.data/`|C2

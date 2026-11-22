@@ -12,6 +12,13 @@ module Booking
     TRIES = 3
     public_constant :TRIES
 
+    # One statement per UTC date a write's padded range touches, taken
+    # ascending as the transaction's first statements, the same SQL in
+    # every build (root V2, root B8, B3): overlapping writes queue on a
+    # shared date instead of waiting on each other in the exclusion check.
+    LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))"
+    public_constant :LOCK_SQL
+
     validates :event_type_id, :start_at, :end_at, :buffer_before, :buffer_after, presence: true
     validates :name, :email, :tz, presence: true, length: { maximum: 255 }
     validates :token_sha256, presence: true, uniqueness: true, length: { is: 64 }
@@ -29,7 +36,29 @@ module Booking
     def self.book!(offering, request)
       token = ::Booking::Token.generate
       fields = { **times(offering, request.start_time), **request.to_attributes, event_type_id: offering.id }
-      [retrying { create!(**fields, token_sha256: ::Booking::Token.digest(token)) }, token]
+      range = (fields[:start_at] - fields[:buffer_before])...(fields[:end_at] + fields[:buffer_after])
+      [locked(range) { create!(**fields, token_sha256: ::Booking::Token.digest(token)) }, token]
+    end
+
+    # Runs the write in a transaction whose first statements take the
+    # advisory lock of every date the ranges touch (LOCK_SQL), retried as
+    # #retrying says. The block gets the dates locked.
+    def self.locked(*ranges)
+      retrying { transaction { yield(lock_days(days(*ranges))) } }
+    end
+
+    # Takes the advisory lock of each date, in the order given: the dates.
+    def self.lock_days(dates)
+      dates.each { |day| connection.select_value(::Booking::Booking::LOCK_SQL, 'Booking Lock', [day.iso8601]) }
+    end
+
+    # The UTC dates the end-exclusive time ranges touch, ascending, each
+    # once.
+    def self.days(*ranges)
+      dates = ranges.flat_map { |range| (range.begin.utc.to_date..(range.end.utc - 0.000_001).to_date).to_a }
+      dates.uniq!
+      dates.sort!
+      dates
     end
 
     # Runs the write again when PostgreSQL broke a deadlock (40P01): two
@@ -69,7 +98,8 @@ module Booking
     # (.:V7). Raises ActiveRecord::ExclusionViolation when taken.
     def move_to(start_at)
       fields = { start_at:, end_at: start_at + (end_at - self.start_at), sequence: sequence + 1 }
-      self.class.retrying { update!(**fields) }
+      moved = (start_at - buffer_before)...(fields[:end_at] + buffer_after)
+      self.class.locked(padded, moved) { update!(**fields) }
     end
   end
 end

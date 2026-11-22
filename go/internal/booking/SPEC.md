@@ -20,8 +20,8 @@ sib|go/internal/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES
 
-- http: GET `/`, GET `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel & reschedule, `/admin` list (`.:§I`).
-- table: `bookings` (event_type_id, start_at, end_at, buffer_before, buffer_after, name, email, answers jsonb, tz, token_sha256, google_event_id, meet_url, cancelled_at, sequence) + `.:V2` exclusion constraint.
+- http: GET `/` & `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel & reschedule, `/admin` list (`.:§I`).
+- table: `bookings` (event_type_id, start/end_at, buffer_before/after, name, email, answers jsonb, tz, token_sha256, google_event_id, meet_url, cancelled_at, sequence) + `.:V2` exclusion constraint.
 - job: insert event then confirm (`.:V6`).
 
 ## §V INVARIANTS
@@ -35,7 +35,7 @@ V4: token after start → 410 (`.:V9`).
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M4 | booking node | T1, T2, T3, T4, T5 | ∀ V green, coverage floor held |
+| M4 | booking node | T1-T5 | ∀ V green, coverage floor held |
 
 id|status|task|cites
 T1|x|slot page & booking POST|V1,V2
@@ -49,3 +49,4 @@ T5|x|drop the global advisory lock (root C4: no mechanism other builds lack); ke
 id|date|cause|fix
 B1|2026-11-22|racing inserts deadlock (40P01) in `.:V2` check → 500; ∴ rerun ≤ 3, then 409|V1
 B2|2026-11-22|B1 global advisory lock ⊥ other builds (`.:C4`); dropped (T5)|V1
+B3|2026-11-22|root B8|day locks

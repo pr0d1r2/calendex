@@ -31,12 +31,25 @@ neither said, and the places it reads Rails differently.
   a real 50-way race first gave 1 × 303 and 49 × 500 (booking B1). A
   booking change that deadlocks runs again, 3 runs in all, and one still
   deadlocked answers 409, never 500, as Phoenix does and root V2 says.
-  The exclusion constraint alone guards. A global advisory lock that
-  queued every booking write (wave 12) is gone (booking:T5): no other
-  build has it (root C4), and it would skew the benchmark. Without it a
-  deadlock chain can hold a racing POST for seconds (one in-process run
-  of 8 took 19 s); the HTTP race answered 1 × 303 / 49 × 409 in ≤ 1 s
-  in 10 runs of 10.
+  A global advisory lock that queued every booking write (wave 12) went
+  (booking:T5, B2): no other build had it (root C4). Without any lock,
+  deadlock chains cost `deadlock_timeout` (1 s) each and exhausted the
+  pool (0 wins and 60 s timeouts in 2 of 7 HTTP races, root B8). Now
+  every build takes the same per-day lock (B3): the insert's and the
+  move's transaction first run, for every UTC calendar date d that the
+  padded range `[start_at - buffer_before, end_at + buffer_after)`
+  touches, ascending (a move: the old and the new range's dates
+  together, each once; the old one read with the booking, before the
+  transaction), sqlc's `LockBookingDay`:
+
+  ```sql
+  SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))
+  -- $1 = d as 'YYYY-MM-DD'
+  ```
+
+  Overlapping writes queue on a shared date and the later one meets the
+  committed row as 23P01 (409). The exclusion constraint still guards;
+  the 40P01 retry stays. Cancel takes no lock.
 - Notice job: River `MaxAttempts` 5 and `NextRetry` 2^attempt s (2, 4,
   8, 16). Only a `calendar.ErrGoogle` on the last attempt sends the mail
   anyway; any other error retries and, on the last attempt, fails without

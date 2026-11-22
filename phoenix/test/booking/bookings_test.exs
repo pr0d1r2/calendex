@@ -13,6 +13,41 @@ defmodule Calendex.Booking.BookingsTest do
     %{offering: offering, start: first()}
   end
 
+  describe "days/1 and lock_days/1 (root B8, booking B3)" do
+    test "the lock is the same SQL in every build" do
+      assert Bookings.lock_sql() ==
+               "SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))"
+    end
+
+    test "days are every UTC date a padded interval touches, ascending, each once" do
+      late = {~U[2026-12-06 23:45:00Z], ~U[2026-12-08 00:15:00Z]}
+      early = {~U[2026-12-06 08:00:00Z], ~U[2026-12-06 08:30:00Z]}
+
+      assert Bookings.days([late, early]) == [~D[2026-12-06], ~D[2026-12-07], ~D[2026-12-08]]
+    end
+
+    test "an interval ending at midnight leaves the next date out" do
+      assert Bookings.days([{~U[2026-12-07 23:30:00Z], ~U[2026-12-08 00:00:00Z]}]) ==
+               [~D[2026-12-07]]
+    end
+
+    test "the transaction holds the lock of each date (pg_locks)", %{start: start} do
+      day = DateTime.to_date(start)
+      assert Bookings.lock_days([{start, DateTime.add(start, 30, :minute)}]) == [day]
+
+      %{rows: [[key]]} =
+        Repo.query!("SELECT hashtext($1)::bigint", ["calendex:booking:#{Date.to_iso8601(day)}"])
+
+      %{rows: held} =
+        Repo.query!("""
+        SELECT (classid::bigint << 32) | objid::bigint FROM pg_locks
+        WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND objsubid = 1
+        """)
+
+      assert [key] in held
+    end
+  end
+
   describe "with_token/1 and find/1" do
     test "find the booking of a raw token or an id", %{offering: offering, start: start} do
       booking = book(offering, start, token: "secret")

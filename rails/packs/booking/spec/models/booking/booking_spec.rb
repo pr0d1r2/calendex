@@ -147,6 +147,77 @@ require_relative '../../support/booking'
     end
   end
 
+  # Root V2, B8, booking B3: a write's transaction first takes the advisory
+  # lock of every UTC date its padded range touches, ascending.
+  describe 'the day locks (root B8, B3)' do
+    let(:form) { ::Booking::Request.new(start_at: start.iso8601, tz: 'UTC', name: 'Ada', email: 'ada@example.com') }
+
+    # The statements the block sent, transaction control left out: [sql, binds].
+    def statements(&)
+      sent = []
+      ::ActiveSupport::Notifications.subscribed(recorder(sent), 'sql.active_record', &)
+      sent.reject { |sql, _| sql.match?(/\A(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/) }
+    end
+
+    # A sql.active_record listener adding [sql, binds] to sent.
+    def recorder(sent)
+      lambda do |*, payload|
+        binds = payload[:type_casted_binds]
+        sent << [payload[:sql], binds.respond_to?(:call) ? binds.call : binds]
+      end
+    end
+
+    # The dates the leading lock statements name, in order.
+    def locked_days(sent)
+      locks = sent.take_while { |sql, _| sql == described_class::LOCK_SQL }
+      locks.map { |_, binds| binds.first }
+    end
+
+    # The advisory lock keys this session holds, as bigints.
+    def held_keys
+      ::ApplicationRecord.connection.select_values(<<~SQL.squish)
+        SELECT (classid::bigint << 32) | objid::bigint FROM pg_locks
+        WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND objsubid = 1
+      SQL
+    end
+
+    it 'is the same SQL in every build' do
+      expect(described_class::LOCK_SQL)
+        .to(eq("SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))"))
+    end
+
+    it 'locks the date of the insert first, then inserts' do
+      sent = statements { described_class.book!(offering, form) }
+      expect([locked_days(sent), sent.map(&:first)])
+        .to(match([['2026-12-07'], include(start_with('INSERT INTO "bookings"'))]))
+    end
+
+    it 'locks every date a padded range touches, ascending' do
+      late = ::Booking::Request.new(start_at: '2026-12-07T23:45:00Z', tz: 'UTC', name: 'Ada', email: 'ada@example.com')
+      padded = ::BookingSpec.offering(buffer_before_min: 24 * 60, buffer_after_min: 15)
+      expect(locked_days(statements { described_class.book!(padded, late) }))
+        .to(eq(%w[2026-12-06 2026-12-07 2026-12-08]))
+    end
+
+    it 'leaves out the date a range ends on at midnight' do
+      expect(described_class.days(::Time.utc(2026, 12, 7, 23, 30)...::Time.utc(2026, 12, 8)))
+        .to(eq([::Date.new(2026, 12, 7)]))
+    end
+
+    it 'locks the old and the new dates of a move once each, ascending, then updates' do
+      booking = ::BookingSpec.book(offering, start + 2.days)
+      sent = statements { booking.move_to(start) }
+      expect([locked_days(sent), sent.map(&:first)])
+        .to(match([%w[2026-12-07 2026-12-09], include(start_with('UPDATE "bookings"'))]))
+    end
+
+    it 'holds the lock of the date until the transaction ends (pg_locks)' do
+      key = ::ApplicationRecord.connection.select_value("SELECT hashtext('calendex:booking:2026-12-07')::bigint")
+      held = described_class.locked(start...(start + 30.minutes)) { held_keys }
+      expect(held).to(include(key))
+    end
+  end
+
   # Two racing writes of overlapping ranges can each wait on the other's
   # uncommitted row in the exclusion check; PostgreSQL then aborts one with
   # 40P01 (.:V2, booking B2). The write runs again, 3 tries in all.

@@ -101,7 +101,15 @@ defmodule Calendex.Booking.Booker do
   end
 
   defp book(offering, start_at, fields) do
+    padded =
+      offering
+      |> Record.times(start_at)
+      |> then(&struct(Record, &1))
+      |> Bookings.padded()
+
     Commit.run(fn ->
+      Bookings.lock_days([padded])
+
       with {:ok, booking, token} <- Record.book(offering, start_at, fields),
            {:ok, _job} <- Oban.insert(NoticeJob.job(booking.id, "confirmation", token)) do
         {:ok, {booking, token}}
@@ -110,7 +118,13 @@ defmodule Calendex.Booking.Booker do
   end
 
   defp move(booking, start_at, token) do
+    length = DateTime.diff(booking.end_at, booking.start_at, :second)
+    moved = %{booking | start_at: start_at, end_at: DateTime.add(start_at, length, :second)}
+    ranges = [Bookings.padded(booking), Bookings.padded(moved)]
+
     Commit.run(fn ->
+      Bookings.lock_days(ranges)
+
       with {:ok, moved} <- Record.move(booking, start_at),
            {:ok, _job} <- Oban.insert(NoticeJob.job(moved.id, "reschedule", token)) do
         {:ok, moved}

@@ -5,6 +5,7 @@ defmodule Calendex.Booking.BookerTest do
   import Calendex.Booking.Factory
 
   alias Calendex.Booking.Booker
+  alias Calendex.Booking.Bookings
   alias Calendex.Booking.NoticeJob
   alias Calendex.Booking.Record
   alias Calendex.Booking.Request
@@ -108,6 +109,76 @@ defmodule Calendex.Booking.BookerTest do
 
     test "refuses a start that is not ISO 8601", %{offering: offering, booking: booking, now: now} do
       assert Booker.reschedule(booking, offering, "soon", "t", now) == {:error, :start_at}
+    end
+  end
+
+  # Root B8, booking B3: the insert's and the move's transaction first
+  # take the advisory lock of every UTC date their padded ranges touch.
+  describe "day locks (root B8)" do
+    defp capture(fun) do
+      test = self()
+      id = {__MODULE__, make_ref()}
+
+      :telemetry.attach(
+        id,
+        [:calendex, :repo, :query],
+        fn _event, _measure, meta, _config ->
+          if self() == test, do: send(test, {:sql, meta.query, meta.params})
+        end,
+        nil
+      )
+
+      fun.()
+      :telemetry.detach(id)
+      drain([])
+    end
+
+    defp drain(sent) do
+      receive do
+        {:sql, sql, params} -> drain([{sql, params} | sent])
+      after
+        0 -> Enum.reverse(sent)
+      end
+    end
+
+    # The statements after the transaction's begin, as `{sql, params}`.
+    defp in_transaction(sent) do
+      sent
+      |> Enum.drop_while(fn {sql, _params} -> not String.starts_with?(sql, "begin") end)
+      |> Enum.drop(1)
+    end
+
+    defp locked(sent) do
+      sent
+      |> Enum.take_while(fn {sql, _params} -> sql == Bookings.lock_sql() end)
+      |> Enum.map(fn {_sql, [day]} -> day end)
+    end
+
+    test "a booking locks its date first, then inserts", %{offering: offering, now: now} do
+      sent =
+        in_transaction(capture(fn -> {:ok, _token} = Booker.place(offering, request(), now) end))
+
+      assert locked(sent) == [Date.to_iso8601(first())]
+      assert {"INSERT INTO \"bookings\"" <> _rest, _params} = Enum.at(sent, 1)
+    end
+
+    test "a move locks the old and the new dates, ascending, then updates", %{
+      offering: offering,
+      now: now
+    } do
+      # 70 days ahead: no other test process's day (the factory's are 2 to 6 weeks).
+      away = DateTime.add(first(), 70, :day)
+      booking = book(offering, away)
+      start = DateTime.to_iso8601(first())
+
+      sent =
+        in_transaction(
+          capture(fn -> :ok = Booker.reschedule(booking, offering, start, "t", now) end)
+        )
+
+      days = [first(), away]
+      assert locked(sent) == Enum.map(days, &Date.to_iso8601(DateTime.to_date(&1)))
+      assert {"UPDATE \"bookings\"" <> _rest, _params} = Enum.at(sent, 2)
     end
   end
 
