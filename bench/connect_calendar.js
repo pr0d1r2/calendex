@@ -13,7 +13,17 @@
 import http from "k6/http";
 import { check, fail } from "k6";
 import { parseHTML } from "k6/html";
-import { formState, get, isRedirect, locationPath, magicLinkPath, mailTo, post, TARGET } from "./contract/lib.js";
+import {
+  formState,
+  get,
+  isRedirect,
+  locationPath,
+  magicLinkPath,
+  magicLinksNow,
+  mailTo,
+  post,
+  TARGET,
+} from "./contract/lib.js";
 
 const OWNER = __ENV.OWNER_EMAIL || "owner@example.com";
 
@@ -30,9 +40,11 @@ function step(res, name, ok) {
 export default function () {
   const since = Date.now();
   const loginPage = step(get("/login"), "GET /login → 200", (r) => r.status === 200);
+  const seen = magicLinksNow(OWNER, since);
+  const fresh = (l) => l !== null && !seen.has(l);
   step(post("/login", { email: OWNER }, formState(loginPage, "/login")), "POST /login answers", (r) => r.status < 400);
-  const mail = mailTo(OWNER, since, 20, (m) => magicLinkPath(m) !== null);
-  const link = mail.map(magicLinkPath).find((l) => l !== null);
+  const mail = mailTo(OWNER, since, 20, (m) => fresh(magicLinkPath(m)));
+  const link = mail.map(magicLinkPath).find(fresh);
   if (!check(link, { "magic link mailed to owner (Mailpit)": (l) => !!l })) fail("no magic link in Mailpit");
   step(get(link), "magic link → 303 /admin", (r) => isRedirect(r) && locationPath(r) === "/admin");
 
