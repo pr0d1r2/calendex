@@ -1,0 +1,19 @@
+# Local services for dev, tests and the benchmark (nix C3, root §I ports).
+version: "0.5"
+processes:
+  postgres:
+    command: >
+      sh -c 'test -s "$PGDATA/PG_VERSION" || initdb -U postgres --auth=trust -D "$PGDATA";
+      exec postgres -D "$PGDATA" -k "$PGHOST" -c listen_addresses=localhost -p 5432'
+    readiness_probe:
+      exec:
+        command: pg_isready -h localhost -p 5432 -U postgres
+  mailpit:
+    command: mailpit --smtp 127.0.0.1:1025 --listen 127.0.0.1:8025
+  fake-google:
+    command: cargo run --release --quiet --manifest-path fixtures/Cargo.toml
+    environment:
+      - "FAKE_GOOGLE_PORT=3110"
+    depends_on:
+      postgres:
+        condition: process_started
