@@ -2,10 +2,12 @@ package booking
 
 import (
 	"calendex/internal/mail"
+	"calendex/internal/slots"
 	"context"
 	"errors"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -549,20 +551,160 @@ func TestInTxRunsADeadlockedChangeAgainAtMostThreeTimes(t *testing.T) {
 	}
 }
 
-// Root C4 and V2: the builds settle a race with the exclusion constraint
-// and a deadlock retry alone, no lock other builds lack (booking:T5).
-func TestBookingWritesTakeNoAdvisoryLock(t *testing.T) {
-	w := newWorld(t)
-	s := &site{Booking: w.b, jobs: w.jobs}
-	w.b.db = failingExec{DB: w.db, match: "pg_advisory"}
+// specDate is the spec Monday, the date at() is on.
+const specDate = "2026-12-07"
 
-	_, id, err := s.book(t.Context(), w.offering, valid(), at(9, 0), warsaw(t))
-	if err != nil {
-		t.Fatalf("book = %v; want no advisory lock asked", err)
+// lockSQL is the day lock, the same SQL in every build (root V2, root B8).
+const lockSQL = "SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))"
+
+// statement is one SQL statement a transaction sent, with its arguments.
+type statement struct {
+	sql  string
+	args []any
+}
+
+// recordingDB is a database recording what its transactions send.
+type recordingDB struct {
+	DB
+
+	sent *[]statement
+}
+
+//nolint:ireturn // pgx.Tx is pgx's own transaction type, an interface.
+func (r recordingDB) Begin(ctx context.Context) (pgx.Tx, error) {
+	tx, err := r.DB.Begin(ctx)
+
+	return recordingTx{Tx: tx, sent: r.sent}, err //nolint:wrapcheck // a pass-through fake.
+}
+
+type recordingTx struct {
+	pgx.Tx
+
+	sent *[]statement
+}
+
+func (r recordingTx) Exec(ctx context.Context, sql string, args ...any) (pgconn.CommandTag, error) {
+	*r.sent = append(*r.sent, statement{sql, args})
+
+	return r.Tx.Exec(ctx, sql, args...) //nolint:wrapcheck // a pass-through fake.
+}
+
+//nolint:ireturn // pgx.Row is pgx's own row type, an interface.
+func (r recordingTx) QueryRow(ctx context.Context, sql string, args ...any) pgx.Row {
+	*r.sent = append(*r.sent, statement{sql, args})
+
+	return r.Tx.QueryRow(ctx, sql, args...)
+}
+
+// lockedDays are the dates of the leading day locks sent, in order.
+func lockedDays(sent []statement) []string {
+	var dates []string
+
+	for _, st := range sent {
+		if !strings.Contains(st.sql, lockSQL) {
+			break
+		}
+
+		dates = append(dates, st.args[0].(string)) //nolint:forcetypeassert // LockBookingDay takes a string.
 	}
 
-	moved, err := s.move(t.Context(), id, at(10, 0), "tok")
+	return dates
+}
+
+// Root V2, root B8, booking B3: the insert's transaction first locks the
+// UTC date of its padded range, then inserts.
+func TestABookingLocksItsDateFirstThenInserts(t *testing.T) {
+	w := newWorld(t)
+	s := &site{Booking: w.b, jobs: w.jobs}
+
+	var sent []statement
+
+	w.b.db = recordingDB{DB: w.db, sent: &sent}
+
+	_, _, err := s.book(t.Context(), w.offering, valid(), at(9, 0), warsaw(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if got := lockedDays(sent); !slices.Equal(got, []string{specDate}) || len(sent) < 2 ||
+		!strings.Contains(sent[1].sql, "INSERT INTO bookings") {
+		t.Fatalf("book locked %v then sent %d statements; want 2026-12-07, then the insert", got, len(sent))
+	}
+}
+
+// A move locks the dates of its old and new padded ranges, ascending,
+// each once, then updates.
+func TestAMoveLocksTheOldAndNewDatesAscendingThenUpdates(t *testing.T) {
+	w := newWorld(t)
+	s := &site{Booking: w.b, jobs: w.jobs}
+
+	_, id, err := s.book(t.Context(), w.offering, valid(), at(9, 0).AddDate(0, 0, 2), warsaw(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var sent []statement
+
+	w.b.db = recordingDB{DB: w.db, sent: &sent}
+
+	moved, err := s.move(t.Context(), w.record(id), at(9, 0), "tok")
 	if err != nil || !moved {
-		t.Fatalf("move = %v, %v; want no advisory lock asked", moved, err)
+		t.Fatalf("move = %v, %v", moved, err)
+	}
+
+	if got := lockedDays(sent); !slices.Equal(got, []string{specDate, "2026-12-09"}) || len(sent) < 3 ||
+		!strings.Contains(sent[2].sql, "UPDATE bookings") {
+		t.Fatalf("move locked %v; want 2026-12-07, 2026-12-09, then the update", got)
+	}
+}
+
+func TestLockDatesAreTheUTCDatesAPaddedRangeTouchesAscendingOnce(t *testing.T) {
+	t.Parallel()
+
+	late := slots.Interval{
+		Start: time.Date(2026, 12, 6, 23, 45, 0, 0, time.UTC), End: time.Date(2026, 12, 8, 0, 15, 0, 0, time.UTC),
+	}
+	early := slots.Interval{Start: at(9, 0).AddDate(0, 0, -1), End: at(9, 30).AddDate(0, 0, -1)}
+	midnight := slots.Interval{
+		Start: time.Date(2026, 12, 9, 23, 30, 0, 0, time.UTC), End: time.Date(2026, 12, 10, 0, 0, 0, 0, time.UTC),
+	}
+
+	got := lockDates(late, early, midnight)
+	if want := []string{"2026-12-06", specDate, "2026-12-08", "2026-12-09"}; !slices.Equal(got, want) {
+		t.Fatalf("lockDates = %v; want %v (a range ending at midnight leaves the next date out)", got, want)
+	}
+}
+
+// The lock is held in pg_locks under hashtext of its key until the
+// transaction ends.
+func TestTheTransactionHoldsTheDayLock(t *testing.T) {
+	w := newWorld(t)
+
+	tx, err := w.db.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = tx.Rollback(t.Context()) }()
+
+	err = lockDays(t.Context(), tx, slots.Interval{Start: at(9, 0), End: at(9, 30)})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var held bool
+
+	err = tx.QueryRow(t.Context(), `SELECT EXISTS (
+		SELECT 1 FROM pg_locks WHERE locktype = 'advisory' AND pid = pg_backend_pid() AND objsubid = 1
+		AND ((classid::bigint << 32) | objid::bigint) = hashtext('calendex:booking:2026-12-07')::bigint)`).Scan(&held)
+	if err != nil || !held {
+		t.Fatalf("day lock held = %v, %v; want true", held, err)
+	}
+
+	failing := execFailingTx{Tx: tx, match: "pg_advisory"}
+
+	err = lockDays(t.Context(), failing, slots.Interval{Start: at(9, 0), End: at(9, 30)})
+	if !errors.Is(err, errBoom) {
+		t.Errorf("lockDays with the lock failing = %v; want errBoom", err)
 	}
 }

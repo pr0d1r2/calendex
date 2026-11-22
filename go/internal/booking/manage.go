@@ -4,6 +4,7 @@ import (
 	"calendex/internal/availability"
 	"calendex/internal/booking/queries"
 	"calendex/internal/mail"
+	"calendex/internal/slots"
 	"context"
 	"fmt"
 	"net/http"
@@ -178,7 +179,7 @@ func (s *site) reschedule(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	moved, err := s.move(r.Context(), rec.ID, start, token)
+	moved, err := s.move(r.Context(), rec, start, token)
 	if err == nil && !moved {
 		back(w, r, token)
 
@@ -188,13 +189,22 @@ func (s *site) reschedule(w http.ResponseWriter, r *http.Request) {
 	s.changed(w, r, err, Rescheduled, rec.ID, token)
 }
 
-// move moves the booking with that id to start, with its reschedule job,
-// in one transaction; false when it was cancelled meanwhile and nothing
-// moved.
-func (s *site) move(ctx context.Context, id int64, start time.Time, token string) (bool, error) {
+// move moves the booking to start, with its reschedule job, in one
+// transaction whose first statements lock the dates of its old and new
+// padded ranges (root B8); false when it was cancelled meanwhile and
+// nothing moved.
+func (s *site) move(ctx context.Context, rec record, start time.Time, token string) (bool, error) {
 	moved := false
+	id := rec.ID
+	shift := start.Sub(rec.StartAt)
+	to := slots.Interval{Start: rec.Padded.Start.Add(shift), End: rec.Padded.End.Add(shift)}
 
 	err := s.inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
+		err := lockDays(ctx, tx, rec.Padded, to)
+		if err != nil {
+			return err
+		}
+
 		rows, err := queries.New(tx).MoveBooking(ctx, queries.MoveBookingParams{
 			StartAt: start, Now: s.now().UTC(), ID: id,
 		})

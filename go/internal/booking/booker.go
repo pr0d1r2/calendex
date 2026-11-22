@@ -5,10 +5,12 @@ import (
 	"calendex/internal/booking/queries"
 	"calendex/internal/calendar"
 	"calendex/internal/mail"
+	"calendex/internal/slots"
 	"context"
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -167,12 +169,21 @@ func (s *site) book(
 
 	var id int64
 
+	end := start.Add(time.Duration(offering.DurationMin) * time.Minute)
+	padded := slots.Interval{
+		Start: start.Add(-time.Duration(offering.BufferBeforeMin) * time.Minute),
+		End:   end.Add(time.Duration(offering.BufferAfterMin) * time.Minute),
+	}
+
 	err := s.inTx(ctx, func(ctx context.Context, tx pgx.Tx) error {
-		var err error
+		err := lockDays(ctx, tx, padded)
+		if err != nil {
+			return err
+		}
 
 		id, err = queries.New(tx).InsertBooking(ctx, queries.InsertBookingParams{
 			EventTypeID: offering.ID, StartAt: start,
-			EndAt:           start.Add(time.Duration(offering.DurationMin) * time.Minute),
+			EndAt:           end,
 			BufferBeforeMin: int32(offering.BufferBeforeMin), //nolint:gosec // availability keeps minutes in int32.
 			BufferAfterMin:  int32(offering.BufferAfterMin),  //nolint:gosec // as above.
 			Name:            trim(req.Name), Email: trim(req.Email),
@@ -187,6 +198,44 @@ func (s *site) book(
 	})
 
 	return token, id, err
+}
+
+// lockDays takes the transaction's advisory lock of every UTC date the
+// padded ranges touch, ascending, as its first statements (root V2, root
+// B8, booking B3): overlapping writes queue on a shared date instead of
+// waiting on each other in the exclusion check until PostgreSQL breaks
+// the cycle after deadlock_timeout. The locks end with the transaction.
+func lockDays(ctx context.Context, tx pgx.Tx, ranges ...slots.Interval) error {
+	q := queries.New(tx)
+
+	for _, day := range lockDates(ranges...) {
+		err := q.LockBookingDay(ctx, day)
+		if err != nil {
+			return fmt.Errorf("booking: lock %s: %w", day, err)
+		}
+	}
+
+	return nil
+}
+
+// lockDates are the UTC dates ("YYYY-MM-DD") the end-exclusive ranges touch,
+// ascending, each once.
+func lockDates(ranges ...slots.Interval) []string {
+	var dates []string
+
+	for _, r := range ranges {
+		last := r.End.UTC().Add(-time.Microsecond)
+		from := r.Start.UTC()
+		first := time.Date(from.Year(), from.Month(), from.Day(), 0, 0, 0, 0, time.UTC)
+
+		for day := first; !day.After(last); day = day.AddDate(0, 0, 1) {
+			dates = append(dates, day.Format(time.DateOnly))
+		}
+	}
+
+	slices.Sort(dates) // "YYYY-MM-DD" sorts as the dates do.
+
+	return slices.Compact(dates)
 }
 
 // enqueue adds the notice job of a change inside its transaction.

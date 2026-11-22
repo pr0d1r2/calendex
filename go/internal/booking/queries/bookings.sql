@@ -13,13 +13,22 @@ make_interval(mins => sqlc.arg(buffer_after_min)::integer),
 )
 RETURNING id;
 
+-- name: LockBookingDay :exec
+-- Takes the transaction's advisory lock of one UTC date ('YYYY-MM-DD')
+-- a write's padded range touches, the same SQL in every build (root V2,
+-- root B8, booking B3): an insert or a move runs it first, once per
+-- date, ascending.
+SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || sqlc.arg(day)::text));
+
 -- name: BookingByToken :one
--- The booking of a token's SHA-256 (.:V9).
+-- The booking of a token's SHA-256 (.:V9), with its padded range.
 SELECT
 id, event_type_id, start_at, end_at, name, email, answers, tz,
 coalesce(google_event_id, '')::text AS google_event_id,
 coalesce(meet_url, '')::text AS meet_url,
-cancelled_at, sequence, created_at
+cancelled_at, sequence, created_at,
+(start_at - buffer_before)::timestamp AS padded_start,
+(end_at + buffer_after)::timestamp AS padded_end
 FROM bookings
 WHERE token_sha256 = @token_sha256;
 
@@ -29,7 +38,9 @@ SELECT
 id, event_type_id, start_at, end_at, name, email, answers, tz,
 coalesce(google_event_id, '')::text AS google_event_id,
 coalesce(meet_url, '')::text AS meet_url,
-cancelled_at, sequence, created_at
+cancelled_at, sequence, created_at,
+(start_at - buffer_before)::timestamp AS padded_start,
+(end_at + buffer_after)::timestamp AS padded_end
 FROM bookings
 WHERE id = @id;
 

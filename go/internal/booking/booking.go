@@ -5,6 +5,7 @@ import (
 	"calendex/internal/booking/queries"
 	"calendex/internal/calendar"
 	"calendex/internal/mail"
+	"calendex/internal/slots"
 	"context"
 	"errors"
 	"fmt"
@@ -196,6 +197,9 @@ type record struct {
 	CancelledAt   *time.Time
 	Sequence      int32
 	CreatedAt     time.Time
+	// Padded is the range the exclusion constraint guards: buffers
+	// included (.:V2).
+	Padded slots.Interval
 }
 
 // cancelled reports whether the booker cancelled it.
@@ -234,6 +238,7 @@ func found(row queries.BookingByIDRow, err error) (record, bool, error) {
 		Name: row.Name, Email: row.Email, Answers: row.Answers, TZ: row.Tz,
 		GoogleEventID: row.GoogleEventID, MeetURL: row.MeetUrl, CancelledAt: row.CancelledAt,
 		Sequence: row.Sequence, CreatedAt: row.CreatedAt,
+		Padded: slots.Interval{Start: row.PaddedStart, End: row.PaddedEnd},
 	}, true, nil
 }
 
