@@ -9,7 +9,10 @@ defmodule Calendex.Auth do
   `<Calendex.Auth.Components.logout_form />`. Any page may ask
   `owner?/1` of its session.
   """
-  use Boundary, top_level?: true, deps: [Calendex.Mail, Calendex, CalendexWeb]
+  use Boundary,
+    top_level?: true,
+    deps: [Calendex.Mail, Calendex, CalendexWeb],
+    exports: [Components, RequireOwner]
 
   @session_key "owner"
 
