@@ -39,6 +39,253 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: availability_rules; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.availability_rules (
+    id bigint NOT NULL,
+    weekday integer NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL,
+    CONSTRAINT availability_rules_start_before_end CHECK ((start_time < end_time)),
+    CONSTRAINT availability_rules_weekday_range CHECK (((weekday >= 0) AND (weekday <= 6)))
+);
+
+
+--
+-- Name: TABLE availability_rules; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.availability_rules IS 'Weekly hours, wall-clock in CALENDEX_TIME_ZONE (.:V4)';
+
+
+--
+-- Name: COLUMN availability_rules.weekday; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.availability_rules.weekday IS '0 Sunday .. 6 Saturday';
+
+
+--
+-- Name: COLUMN availability_rules.start_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.availability_rules.start_time IS 'Local wall-clock start, inclusive';
+
+
+--
+-- Name: COLUMN availability_rules.end_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.availability_rules.end_time IS 'Local wall-clock end, exclusive';
+
+
+--
+-- Name: availability_rules_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.availability_rules_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: availability_rules_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.availability_rules_id_seq OWNED BY public.availability_rules.id;
+
+
+--
+-- Name: date_overrides; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.date_overrides (
+    id bigint NOT NULL,
+    date date NOT NULL,
+    start_time time without time zone NOT NULL,
+    end_time time without time zone NOT NULL,
+    kind character varying NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL,
+    CONSTRAINT date_overrides_kind CHECK ((((kind)::text = 'add'::text) OR ((kind)::text = 'remove'::text))),
+    CONSTRAINT date_overrides_start_before_end CHECK ((start_time < end_time))
+);
+
+
+--
+-- Name: TABLE date_overrides; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.date_overrides IS 'Hours added or removed on one date (.:V3, .:V4)';
+
+
+--
+-- Name: COLUMN date_overrides.date; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.date_overrides.date IS 'Local date in CALENDEX_TIME_ZONE';
+
+
+--
+-- Name: COLUMN date_overrides.start_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.date_overrides.start_time IS 'Local wall-clock start, inclusive';
+
+
+--
+-- Name: COLUMN date_overrides.end_time; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.date_overrides.end_time IS 'Local wall-clock end, exclusive';
+
+
+--
+-- Name: COLUMN date_overrides.kind; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.date_overrides.kind IS 'add | remove';
+
+
+--
+-- Name: date_overrides_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.date_overrides_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: date_overrides_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.date_overrides_id_seq OWNED BY public.date_overrides.id;
+
+
+--
+-- Name: event_types; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.event_types (
+    id bigint NOT NULL,
+    slug character varying NOT NULL,
+    name character varying NOT NULL,
+    duration_min integer NOT NULL,
+    buffer_before_min integer DEFAULT 0 NOT NULL,
+    buffer_after_min integer DEFAULT 0 NOT NULL,
+    min_notice_min integer DEFAULT 0 NOT NULL,
+    horizon_days integer DEFAULT 60 NOT NULL,
+    questions jsonb DEFAULT '[]'::jsonb NOT NULL,
+    active boolean DEFAULT true NOT NULL,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL,
+    CONSTRAINT event_types_duration_range CHECK (((duration_min >= 5) AND (duration_min <= 480))),
+    CONSTRAINT event_types_horizon_positive CHECK ((horizon_days >= 1)),
+    CONSTRAINT event_types_minutes_not_negative CHECK (((buffer_before_min >= 0) AND (buffer_after_min >= 0) AND (min_notice_min >= 0))),
+    CONSTRAINT event_types_slug_format CHECK (((slug)::text ~ '^[a-z0-9-]+$'::text))
+);
+
+
+--
+-- Name: TABLE event_types; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.event_types IS 'What the owner offers to book (availability §I)';
+
+
+--
+-- Name: COLUMN event_types.slug; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.slug IS 'Booker path /:slug, [a-z0-9-]+, unique';
+
+
+--
+-- Name: COLUMN event_types.name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.name IS 'Title shown to the booker';
+
+
+--
+-- Name: COLUMN event_types.duration_min; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.duration_min IS 'Meeting length in minutes, 5..480';
+
+
+--
+-- Name: COLUMN event_types.buffer_before_min; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.buffer_before_min IS 'Free minutes kept before';
+
+
+--
+-- Name: COLUMN event_types.buffer_after_min; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.buffer_after_min IS 'Free minutes kept after';
+
+
+--
+-- Name: COLUMN event_types.min_notice_min; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.min_notice_min IS 'Earliest start, minutes from now';
+
+
+--
+-- Name: COLUMN event_types.horizon_days; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.horizon_days IS 'Latest start, days from today';
+
+
+--
+-- Name: COLUMN event_types.questions; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.questions IS 'Booker questions: [{key, label, required}]';
+
+
+--
+-- Name: COLUMN event_types.active; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.event_types.active IS 'Listed on / and bookable';
+
+
+--
+-- Name: event_types_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.event_types_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: event_types_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.event_types_id_seq OWNED BY public.event_types.id;
+
+
+--
 -- Name: login_tokens; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -178,6 +425,27 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: availability_rules id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.availability_rules ALTER COLUMN id SET DEFAULT nextval('public.availability_rules_id_seq'::regclass);
+
+
+--
+-- Name: date_overrides id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.date_overrides ALTER COLUMN id SET DEFAULT nextval('public.date_overrides_id_seq'::regclass);
+
+
+--
+-- Name: event_types id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.event_types ALTER COLUMN id SET DEFAULT nextval('public.event_types_id_seq'::regclass);
+
+
+--
 -- Name: login_tokens id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -189,6 +457,30 @@ ALTER TABLE ONLY public.login_tokens ALTER COLUMN id SET DEFAULT nextval('public
 --
 
 ALTER TABLE ONLY public.oban_jobs ALTER COLUMN id SET DEFAULT nextval('public.oban_jobs_id_seq'::regclass);
+
+
+--
+-- Name: availability_rules availability_rules_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.availability_rules
+    ADD CONSTRAINT availability_rules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: date_overrides date_overrides_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.date_overrides
+    ADD CONSTRAINT date_overrides_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: event_types event_types_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.event_types
+    ADD CONSTRAINT event_types_pkey PRIMARY KEY (id);
 
 
 --
@@ -229,6 +521,27 @@ ALTER TABLE ONLY public.oban_peers
 
 ALTER TABLE ONLY public.schema_migrations
     ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
+
+
+--
+-- Name: index_availability_rules_on_weekday_and_start_time; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_availability_rules_on_weekday_and_start_time ON public.availability_rules USING btree (weekday, start_time);
+
+
+--
+-- Name: index_date_overrides_on_date_and_start_time; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_date_overrides_on_date_and_start_time ON public.date_overrides USING btree (date, start_time);
+
+
+--
+-- Name: index_event_types_on_slug; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_event_types_on_slug ON public.event_types USING btree (slug);
 
 
 --
@@ -280,3 +593,6 @@ CREATE INDEX oban_jobs_state_queue_priority_scheduled_at_id_index ON public.oban
 
 INSERT INTO public."schema_migrations" (version) VALUES (20261125000000);
 INSERT INTO public."schema_migrations" (version) VALUES (20261125200000);
+INSERT INTO public."schema_migrations" (version) VALUES (20261125211000);
+INSERT INTO public."schema_migrations" (version) VALUES (20261125211100);
+INSERT INTO public."schema_migrations" (version) VALUES (20261125211200);

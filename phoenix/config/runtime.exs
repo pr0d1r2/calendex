@@ -26,6 +26,18 @@ config :calendex, Calendex.Mail,
   owner_email: System.get_env("CALENDEX_OWNER_EMAIL", "owner@example.com"),
   smtp_url: System.get_env("SMTP_URL", "smtp://localhost:1025")
 
+# The availability node's zone (root §I CALENDEX_TIME_ZONE, .:V4); the
+# default is the contract suite's. An unknown zone stops the boot rather
+# than every slot page (availability README).
+time_zone = System.get_env("CALENDEX_TIME_ZONE", "Europe/Warsaw")
+
+case DateTime.now(time_zone, Tz.TimeZoneDatabase) do
+  {:ok, _now} -> :ok
+  {:error, reason} -> raise "CALENDEX_TIME_ZONE #{inspect(time_zone)}: #{reason}"
+end
+
+config :calendex, Calendex.Availability, time_zone: time_zone
+
 if database do
   database_url =
     server_url
