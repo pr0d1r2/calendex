@@ -151,6 +151,7 @@ Environment only, the same names in both builds:
     hardware. Neither build adds a cache, a search engine or any service
     the other lacks; framework defaults only. A feature that one stack
     makes much harder than the other is cut, not worked around. Local.
+    Amended by decision 33: production guidance, not raw defaults.
 
 18. Google responses are forged, not recorded: no live Google account
     is used. One set of hand-written JSON fixtures in `fixtures/google/`
@@ -274,6 +275,16 @@ Environment only, the same names in both builds:
     builds. For Phoenix, k6 also opens the LiveView websocket and joins
     (`phx_join`), and that time is reported on its own row, with
     memory per connected booker. Amends decision 20. Local.
+
+33. Tuning: each build follows its framework's documented production
+    guidance, sized to the machine's cores. Rails: production
+    environment, YJIT on, Puma workers equal to cores, Rails 8 default
+    threads. Phoenix: a `MIX_ENV=prod` release, default BEAM
+    schedulers. Go: release build, `GOMAXPROCS` equal to cores. One
+    PostgreSQL configuration for all three, database pools sized from
+    the same rule. The benchmark machine is the owner's macOS machine,
+    and the results say so. Every configuration is published with the
+    numbers. Amends decision 17. Local.
 
 # Non-goals
 
