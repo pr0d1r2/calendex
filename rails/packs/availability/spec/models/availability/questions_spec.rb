@@ -50,6 +50,12 @@ require 'rails_helper'
         end
       end
     end
+
+    # The letter table the Phoenix and Go builds embed: I18n's own, as is.
+    it 'has fixtures/questions/transliterate.json equal to I18n\'s default table' do
+      table = ::JSON.parse(::Rails.root.join('../fixtures/questions/transliterate.json').read)
+      expect(table).to(eq(::I18n::Backend::Transliterator::HashTransliterator::DEFAULT_APPROXIMATIONS))
+    end
   end
 
   describe '.text' do

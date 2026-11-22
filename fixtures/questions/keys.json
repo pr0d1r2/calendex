@@ -13,5 +13,14 @@
   { "label": "Æsop's Œuvre", "key": "aesop_s_oeuvre" },
   { "label": "Þór Ðað", "key": "thor_dad" },
   { "label": "中文 name", "key": "name" },
-  { "label": "??", "key": "" }
+  { "label": "??", "key": "" },
+  { "label": "Ħamrun ħ", "key": "hamrun_h" },
+  { "label": "Ŧest ŧ", "key": "test_t" },
+  { "label": "STRAẞE", "key": "strasse" },
+  { "label": "Ĳssel ĳs", "key": "ijssel_ijs" },
+  { "label": "Kĸ", "key": "kk" },
+  { "label": "Ŀlŀ", "key": "lll" },
+  { "label": "Ŋaŋ", "key": "ngang" },
+  { "label": "ŉ dag", "key": "n_dag" },
+  { "label": "2×3", "key": "2x3" }
 ]

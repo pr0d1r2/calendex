@@ -1,6 +1,7 @@
 package availability
 
 import (
+	_ "embed" // transliterationsJSON
 	"encoding/json"
 	"strings"
 	"unicode"
@@ -20,15 +21,21 @@ type Question struct {
 	Required bool   `json:"required"`
 }
 
-// transliterations are the letters NFD does not take apart into an ASCII
-// letter and marks, as Rails' I18n.transliterate writes them.
+// transliterationsJSON is Rails' I18n default letter table (availability
+// T3): a copy of fixtures/questions/transliterate.json, which is generated
+// from the i18n gem. go generate refreshes the copy; the gate's
+// transliterate-copy row and TestTransliterationsAreTheSharedTable refuse
+// a stale one.
+//
+//go:generate cp ../../../fixtures/questions/transliterate.json transliterate.json
+//go:embed transliterate.json
+var transliterationsJSON []byte
+
+// transliterations is the ASCII the table writes for each character it
+// names.
 //
 //nolint:gochecknoglobals // a fixed table, read only.
-var transliterations = map[rune]string{
-	'Æ': "AE", 'æ': "ae", 'Ð': "D", 'ð': "d", 'Ø': "O", 'ø': "o", 'Þ': "TH", 'þ': "th",
-	'ß': "ss", 'Đ': "D", 'đ': "d", 'Ħ': "H", 'ħ': "h", 'ı': "i", 'Ł': "L", 'ł': "l",
-	'Œ': "OE", 'œ': "oe", 'Ŧ': "T", 'ŧ': "t",
-}
+var transliterations = decodeTransliterations(transliterationsJSON)
 
 // parseQuestions reads the admin form's text (rails availability README):
 // one label per line, a trailing `*` marks it required; blank lines and
@@ -74,7 +81,7 @@ func questionKey(label string) string {
 
 	gap := false
 
-	for _, r := range norm.NFD.String(label) {
+	for _, r := range norm.NFD.String(strings.ToLower(label)) {
 		if unicode.Is(unicode.Mn, r) {
 			continue
 		}
@@ -98,13 +105,23 @@ func questionKey(label string) string {
 	return key.String()
 }
 
-// transliterate is r as lowercase ASCII, or r itself when there is none.
+// transliterate is r as the table writes it, or r itself when it names
+// none; questionKey applies it after lowercasing and NFD, as Rails does.
 func transliterate(r rune) string {
-	if ascii, ok := transliterations[r]; ok {
-		return strings.ToLower(ascii)
+	if ascii, ok := transliterations[string(r)]; ok {
+		return ascii
 	}
 
-	return string(unicode.ToLower(r))
+	return string(r)
+}
+
+// decodeTransliterations reads the embedded table; it always decodes, as
+// TestTransliterationsAreTheSharedTable holds it to the shared JSON.
+func decodeTransliterations(raw []byte) map[string]string {
+	table := map[string]string{}
+	_ = json.Unmarshal(raw, &table)
+
+	return table
 }
 
 // questionsValid reports whether every question has a key and no two

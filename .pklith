@@ -24,6 +24,9 @@ names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlis
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
 k6-inspect|lint|k6|bench/**/*.js|(for f in {{files}}; do k6 inspect "$f" >/dev/null \|\| exit 1; done)|-|-|a k6 script does not parse or an import does not resolve (bench:T1)
 json-parse|lint|jq|**/*.json|jq empty {{files}}|-|-|JSON does not parse (fixtures/google forged responses, fixtures:T1)
+# The Go build embeds a copy of the shared letter table (go:embed cannot
+# reach outside the module); the copy must stay byte-equal (availability T3).
+transliterate-copy|lint|diffutils|fixtures/questions/transliterate.json, go/internal/availability/transliterate.json|cmp fixtures/questions/transliterate.json go/internal/availability/transliterate.json|cd go && go generate ./internal/availability|-|go/internal/availability/transliterate.json is not a copy of fixtures/questions/transliterate.json; run `go generate ./internal/availability` in go/ (availability T3)
 # Rust rows (fixtures:C1): the one crate is fixtures/Cargo.toml and there is
 # no root workspace (fixtures owns the crate, the root owns none), so the
 # rust fragment's rows, which run at the root, run in fixtures/ here: cargo
@@ -209,6 +212,8 @@ editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
 gitignore|-|-|git configuration; hygiene steps only
 js|k6-inspect|-|-
+path:fixtures/questions/transliterate.json|json-parse, transliterate-copy|-|-
+path:go/internal/availability/transliterate.json|json-parse, transliterate-copy|-|-
 json|json-parse|-|-
 lock|clippy, cargo-test, cargo-universal|-|-
 rs|rustfmt, clippy, cargo-test, cargo-universal|-|-

@@ -51,9 +51,14 @@ where neither said, and the places it reads Rails differently.
 - Question keys follow the reading, not Rails' `parameterize`: every run
   of characters outside `[a-z0-9]` is one `_`, a hyphen too (`Follow-up` →
   `follow_up`). Rails' `parameterize(separator: '_')` keeps `-`, then
-  refuses the key against `[a-z0-9_]+`. Transliteration is NFD with marks
-  dropped plus I18n's table for letters NFD keeps whole (`ł`, `ß`, `æ`, `ø`
-  ..); a letter with no ASCII form leaves a gap, as Rails' `?` does.
+  refuses the key against `[a-z0-9_]+`. Transliteration is lowercase, NFD
+  with marks dropped, then I18n's default table, embedded from
+  `transliterate.json`: a copy of `fixtures/questions/transliterate.json`
+  (generated from the i18n gem) that `go generate ./internal/availability`
+  refreshes, since `go:embed` cannot reach outside the module; the gate's
+  `transliterate-copy` row and a test refuse a stale copy. A letter with no
+  ASCII form leaves a gap, as Rails' `?` does. `questions_test.go` runs
+  every case of `fixtures/questions/keys.json`.
 - Dates on `/admin/overrides` use Rails' en `:long` format,
   `December 04, 2026` (zero-padded day).
 - CSRF refusal is auth's 403; an unknown `/admin/...` path without the

@@ -12,19 +12,13 @@ defmodule Calendex.Availability.Questions do
   @required "*"
   @fields ["key", "label", "required"]
 
-  # Latin letters NFD leaves whole; the rest of I18n's approximations
-  # Rails' parameterize applies are a base letter and a combining mark.
-  @letters %{
-    "ß" => "ss",
-    "æ" => "ae",
-    "œ" => "oe",
-    "ø" => "o",
-    "ł" => "l",
-    "đ" => "d",
-    "ð" => "d",
-    "þ" => "th",
-    "ı" => "i"
-  }
+  # Rails' I18n default letter table (availability T3), read when this
+  # module compiles: fixtures/questions/transliterate.json, generated from
+  # the i18n gem, applied after NFD to every character outside ASCII.
+  @letters_file Path.expand("../../../fixtures/questions/transliterate.json", __DIR__)
+  @external_resource @letters_file
+  @letters_json File.read!(@letters_file)
+  @letters Jason.decode!(@letters_json)
 
   @type question :: %{required(String.t()) => String.t() | boolean()}
 
@@ -59,9 +53,9 @@ defmodule Calendex.Availability.Questions do
   def key(label) do
     label
     |> String.downcase()
-    |> String.replace(Map.keys(@letters), &Map.fetch!(@letters, &1))
     |> :unicode.characters_to_nfd_binary()
     |> String.replace(~r/\p{Mn}/u, "")
+    |> String.replace(~r/[^\x00-\x7f]/u, &Map.get(@letters, &1, &1))
     |> String.replace(~r/[^a-z0-9]+/, "_")
     |> String.trim("_")
   end

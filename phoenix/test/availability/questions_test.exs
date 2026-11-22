@@ -48,6 +48,19 @@ defmodule Calendex.Availability.QuestionsTest do
     end
   end
 
+  # The shared cases (availability T3), as Rails computes them.
+  describe "key/1 with fixtures/questions/keys.json" do
+    for %{"label" => label, "key" => key} <-
+          "../../../fixtures/questions/keys.json"
+          |> Path.expand(__DIR__)
+          |> File.read!()
+          |> Jason.decode!() do
+      test "reads #{inspect(label)} as #{inspect(key)}" do
+        assert Questions.key(unquote(label)) == unquote(key)
+      end
+    end
+  end
+
   describe "text/1" do
     test "writes what parse reads" do
       assert Questions.text([@company, @topic]) == "Company\nWhat to discuss? *"

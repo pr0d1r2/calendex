@@ -8,6 +8,7 @@ catalog: [
   catalog.cargo-universal
   catalog.clippy
   catalog.deadnix
+  catalog.diffutils
   catalog.editorconfig-checker
   catalog.git
   catalog.gnugrep

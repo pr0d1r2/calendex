@@ -1,6 +1,10 @@
 package availability
 
 import (
+	"bytes"
+	"encoding/json"
+	"os"
+	"path/filepath"
 	"slices"
 	"testing"
 )
@@ -63,6 +67,53 @@ func TestQuestionKey(t *testing.T) {
 		if got := questionKey(label); got != want {
 			t.Errorf("questionKey(%q) = %q; want %q", label, got, want)
 		}
+	}
+}
+
+// fixture reads fixtures/questions/<name> from the repository root.
+func fixture(t *testing.T, name string) []byte {
+	t.Helper()
+
+	//nolint:gosec // G304: a fixture name from this package's own tests.
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "fixtures", "questions", name))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return raw
+}
+
+// The shared cases (availability T3), as Rails computes them.
+func TestQuestionKeySharedCases(t *testing.T) {
+	t.Parallel()
+
+	var cases []struct {
+		Label string `json:"label"`
+		Key   string `json:"key"`
+	}
+
+	err := json.Unmarshal(fixture(t, "keys.json"), &cases)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(cases) == 0 {
+		t.Fatal("fixtures/questions/keys.json holds no case")
+	}
+
+	for _, c := range cases {
+		if got := questionKey(c.Label); got != c.Key {
+			t.Errorf("questionKey(%q) = %q; want %q", c.Label, got, c.Key)
+		}
+	}
+}
+
+// The embedded table is the copy `go generate` makes of the shared one.
+func TestTransliterationsAreTheSharedTable(t *testing.T) {
+	t.Parallel()
+
+	if !bytes.Equal(transliterationsJSON, fixture(t, "transliterate.json")) {
+		t.Error("transliterate.json is not fixtures/questions/transliterate.json; run go generate")
 	}
 }
 

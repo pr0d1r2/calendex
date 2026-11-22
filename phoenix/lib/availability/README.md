@@ -38,8 +38,11 @@ what the Phoenix build had to choose where Rails did not already fix it.
   than `a-z0-9` becomes `_`, `-` included (`Follow-up` → `follow_up`).
   Rails' `parameterize(separator: '_')` keeps `-`, so Rails refuses that
   label as an invalid key. Transliteration is Unicode NFD with combining
-  marks dropped, plus `ß æ œ ø ł đ ð þ ı` (the letters NFD leaves whole);
-  any other non-ASCII letter becomes `_`, as Rails' `?` does.
+  marks dropped, then I18n's default table, read at compile time from
+  `fixtures/questions/transliterate.json` (`@external_resource`, generated
+  from the i18n gem); any other non-ASCII letter becomes `_`, as Rails'
+  `?` does. `questions_test.exs` runs every case of
+  `fixtures/questions/keys.json`.
 - Overlap: checked in the changeset against the database (the reading:
   "checked by the model"); the database holds only the per-row checks.
 - Pages: plain controllers, no LiveView; templates are `~H` in the HTML

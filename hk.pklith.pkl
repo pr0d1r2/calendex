@@ -129,6 +129,11 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("**/*.json")
     check = "command -v jq >/dev/null 2>&1 || { echo 'json-parse: jq is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; jq empty {{files}} || { echo 'json-parse: JSON does not parse (fixtures/google forged responses, fixtures:T1)' >&2; exit 1; }"
   }
+  ["transliterate-copy"] {
+    glob = List("fixtures/questions/transliterate.json", "go/internal/availability/transliterate.json")
+    check = "command -v cmp >/dev/null 2>&1 || { echo 'transliterate-copy: cmp is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cmp fixtures/questions/transliterate.json go/internal/availability/transliterate.json || { echo 'transliterate-copy: go/internal/availability/transliterate.json is not a copy of fixtures/questions/transliterate.json; run `go generate ./internal/availability` in go/ (availability T3)' >&2; exit 1; }"
+    fix = "cd go && go generate ./internal/availability"
+  }
   ["reek"] {
     glob = List("rails/**/*.rb", "rails/.reek.yml")
     check = "command -v bundle >/dev/null 2>&1 || { echo 'reek: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec reek app lib packs/*/app || { echo 'reek: code smell; reek names the smell (rails C5)' >&2; exit 1; }"

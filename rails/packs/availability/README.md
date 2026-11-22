@@ -82,7 +82,12 @@ again with 422 and the reasons in `#errors`.
   `ł`→`l`, `đ ð`→`d`, `þ`→`th`, `ı`→`i`, `ħ`→`h`, `ŧ`→`t`, `ĳ`→`ij`,
   `ĸ`→`k`, `ŀ`→`l`, `ŋ`→`ng`, `ŉ`→`'n`, `×`→`x`); any other non-ASCII
   character is a gap like any other character (`中文 name` → `name`).
-  The shared cases are `fixtures/questions/keys.json`. Blank lines are
+  The shared cases are `fixtures/questions/keys.json`; the table itself,
+  as the i18n gem holds it, is `fixtures/questions/transliterate.json`,
+  which Phoenix and Go embed and a Rails spec holds equal to I18n's (to
+  regenerate: dump
+  `I18n::Backend::Transliterator::HashTransliterator::DEFAULT_APPROXIMATIONS`
+  as JSON, one entry per line, by code point). Blank lines are
   skipped; a label that leaves no key, or two labels with one key, is
   refused.
 - `/admin/availability`: weekly ranges `#rules`, rows `#rule-<id>`
