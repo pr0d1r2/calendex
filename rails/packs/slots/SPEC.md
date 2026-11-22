@@ -18,6 +18,10 @@ sib|rails/packs/calendar|OAuth connect, encrypted credentials, free/busy & event
 sib|rails/packs/booking|`bookings` table, booker pages, booking create \| cancel \| reschedule, admin bookings list, event-insert job
 sib|rails/packs/reminder|24 h reminder scheduling & job
 
+## §C CONSTRAINTS
+
+- C1: range = booker-tz dates, both ends in; rules ∪ add merged, grid & fit & remove wall-clock in owner zone; busy UTC, caller pads bookings by own buffers (`.:V2`); horizon = owner date ≤ today + days. rest: README.
+
 ## §I INTERFACES
 
 - fn: compute(event_type, rules, overrides, busy, now, range, tz) → [slot start UTC].
@@ -35,8 +39,8 @@ V3: same inputs → same output ∀ build: shared cases in `fixtures/slots/*.jso
 | M2 | slots node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|compute & table tests|V1,V3
-T2|.|DST cases|V2
+T1|x|compute & table tests|V1,V3
+T2|x|DST cases|V2
 
 ## §B BUGS
 
