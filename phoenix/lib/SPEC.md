@@ -8,6 +8,7 @@ hub of phoenix product nodes; dependency graph below = wave order (`.:C10`, `.:C
 
 dir|owns|⊥owns|tokens
 mail|SMTP delivery, mail templates, `.ics` builder|other nodes' tables & pages|-
+auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard|other nodes' tables & pages|-
 
 ## §N NAV
 

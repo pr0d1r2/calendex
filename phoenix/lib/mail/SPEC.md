@@ -11,6 +11,7 @@ up|.|-
 up|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
 up|phoenix/lib|hub: 7 product nodes
 self|phoenix/lib/mail|SMTP delivery, mail templates, `.ics` builder
+sib|phoenix/lib/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
 
 ## §I INTERFACES
 
