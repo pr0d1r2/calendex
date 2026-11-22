@@ -20,7 +20,7 @@ config :calendex, CalendexWeb.Endpoint,
 config :calendex, Oban,
   engine: Oban.Engines.Basic,
   repo: Calendex.Repo,
-  queues: [auth_magic_link: 3, booking_notice: 3]
+  queues: [auth_magic_link: 3, booking_notice: 3, reminder: 3]
 
 # Mail over SMTP (root C7); Calendex.Mail passes the relay read from
 # SMTP_URL (config/runtime.exs) on every delivery. gen_smtp settles TLS and

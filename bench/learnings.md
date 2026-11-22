@@ -53,3 +53,6 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | go | booking | River `InsertTx`: job in the same transaction as the change ∴ a refused insert leaves no job (Phoenix does the same; Rails enqueues after commit) | rails | open |
 | 2026-11-22 | go | booking | no `db:seed` in Go ∴ contract seed via psql; candidate: one `bench/seed.sql` for all builds | go, bench | open |
 | 2026-11-22 | go | booking | global advisory lock removes the deadlock but serialises every booking write: a mechanism other builds lack (root C4) ∴ retry-only like the others | go | open |
+| 2026-11-22 | rails | reminder | `ActiveSupport::Notifications` keeps a raising subscriber; `:telemetry` silently detaches it ∴ Phoenix subscribers rescue & log; Go's hook should guard too | phoenix, go | ported |
+| 2026-11-22 | phoenix | reminder | Oban test helpers JSON-round-trip job args before `perform_job`; Rails `perform_now` skips serialisation | rails | open |
+| 2026-11-22 | phoenix | booking | `EventsTest` announces an id without a DB connection; should use `DataCase` (log noise in suite) | phoenix | open |
