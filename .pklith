@@ -87,7 +87,7 @@ mix-format|format|-|phoenix/**/*.ex, phoenix/**/*.exs|cd phoenix && mix format -
 mix-compile|lint|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/mix.lock|cd phoenix && mix compile --force --warnings-as-errors|-|MIX_BUILD_ROOT=_build/strict|a compiler warning, or Boundary refused a call: a node reaches a node phoenix/lib C1 does not allow (phoenix V4, phoenix/lib V1)
 credo|lint|-|phoenix/**/*.ex, phoenix/**/*.exs|cd phoenix && mix credo --strict|-|-|Credo finding; every check is on, a disabled one carries its reason in .credo.exs (phoenix C5)
 sobelow|lint|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/mix.lock, phoenix/.sobelow-conf|cd phoenix && mix sobelow --config|-|-|security finding; an accepted one goes in .sobelow-conf with its reason (phoenix C5)
-dialyzer|lint|-|phoenix/**/*.ex, phoenix/mix.exs, phoenix/mix.lock, phoenix/.dialyzer_ignore.exs|cd phoenix && mix dialyzer --quiet|-|-|Dialyzer finding: a call, a return or a @spec disagrees with the code (phoenix C5)
+dialyzer|lint|-|phoenix/**/*.ex, phoenix/mix.exs, phoenix/mix.lock|cd phoenix && mix dialyzer --quiet|-|-|Dialyzer finding: a call, a return or a @spec disagrees with the code (phoenix C5)
 excellent-migrations|lint|-|phoenix/priv/repo/migrations/*.exs|cd phoenix && mix excellent_migrations.check_safety|-|-|a migration step is unsafe on a live table (phoenix C5)
 mix-deps-audit|supply|-|phoenix/mix.lock|cd phoenix && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE mix deps.audit|-|-|a dependency has a known vulnerability (phoenix C5)
 hex-audit|supply|-|phoenix/mix.lock|cd phoenix && mix hex.audit|-|-|a dependency is retired by its maintainers (phoenix C5)
@@ -237,7 +237,6 @@ path:phoenix/mix.lock|mix-compile, sobelow, dialyzer, mix-deps-audit, hex-audit,
 path:phoenix/.formatter.exs|mix-format, mix-compile, credo, sobelow, coveralls|-|-
 path:phoenix/.credo.exs|mix-format, mix-compile, credo, sobelow, coveralls|-|-
 path:phoenix/.sobelow-conf|sobelow|-|-
-path:phoenix/.dialyzer_ignore.exs|mix-format, dialyzer|-|-
 path:phoenix/coveralls.json|json-parse, coveralls|-|-
 path:phoenix/lib/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-nav, sherd-budget, coveralls|-|-
 path:phoenix/priv/static/assets/app.js|-|-|connects LiveView only; no JS linter or runner without a Node build, recorded as a TODO row above

@@ -163,7 +163,7 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v mix >/dev/null 2>&1 || { echo 'sobelow: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix sobelow --config || { echo 'sobelow: security finding; an accepted one goes in .sobelow-conf with its reason (phoenix C5)' >&2; exit 1; }"
   }
   ["dialyzer"] {
-    glob = List("phoenix/**/*.ex", "phoenix/mix.exs", "phoenix/mix.lock", "phoenix/.dialyzer_ignore.exs")
+    glob = List("phoenix/**/*.ex", "phoenix/mix.exs", "phoenix/mix.lock")
     check = "command -v mix >/dev/null 2>&1 || { echo 'dialyzer: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix dialyzer --quiet || { echo 'dialyzer: Dialyzer finding: a call, a return or a @spec disagrees with the code (phoenix C5)' >&2; exit 1; }"
   }
   ["excellent-migrations"] {

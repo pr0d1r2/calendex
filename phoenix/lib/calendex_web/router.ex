@@ -5,4 +5,7 @@ defmodule CalendexWeb.Router do
   builds the node.
   """
   use CalendexWeb, :router
+
+  # Bench readiness (root §I): no session, no CSRF, no layout.
+  get "/up", CalendexWeb.UpController, :show
 end
