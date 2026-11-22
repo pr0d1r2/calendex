@@ -37,8 +37,8 @@ V3: timeout 2 s ∀ call (`.:V5`).
 | M4 | calendar node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|OAuth connect & disconnect|V1
-T2|.|free/busy & event client|V2,V3
+T1|x|OAuth connect & disconnect|V1
+T2|x|free/busy & event client|V2,V3
 
 ## §B BUGS
 

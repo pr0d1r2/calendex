@@ -29,3 +29,6 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | phoenix | calendar | Bypass = real socket per test ∴ transport code runs every test; a stub hid Rails calendar B1 | rails | open |
 | 2026-11-22 | phoenix | calendar | timeouts in tests shortened only where a test waits one out; tight test timeouts flake under the parallel gate | rails, go | open |
 | 2026-11-22 | phoenix | calendar | hook compiles the working tree, not the staged set ∴ split commits refused by unstaged files | phoenix (gate) | open |
+| 2026-11-22 | go | calendar | smoke tests against the real fake Google live in the normal suite and fail (not skip) when it is down | rails | open |
+| 2026-11-22 | rails | calendar | WebMock request-count assertions; Go hand-wrote a recording fake Google per node ∴ candidate shared Go test helper | go | open |
+| 2026-11-22 | go | calendar | sign in tests through the real magic-link route inside the rolled-back transaction: no test-only API | rails, phoenix | open |
