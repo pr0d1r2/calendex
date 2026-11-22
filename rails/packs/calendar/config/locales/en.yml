@@ -1,0 +1,18 @@
+# Calendar page text (root §I `/admin/calendar`); views hold no literal
+# text (erb_lint HardCodedString).
+en:
+  calendar:
+    connections:
+      show:
+        title: "Calendar - Calendex"
+        heading: "Google Calendar"
+        connected: "Connected. Slots leave out your busy times; bookings go to your calendar with a Meet link."
+        disconnected: "Not connected. Slots ignore your calendar; bookings get no calendar event or Meet link."
+        connect: "Connect Google Calendar"
+        disconnect: "Disconnect"
+      create:
+        connected: "Google Calendar connected."
+        failed: "Google did not connect the calendar. Try again."
+        state: "That Google consent did not start from this session. Connect again."
+      destroy:
+        disconnected: "Google Calendar disconnected."
