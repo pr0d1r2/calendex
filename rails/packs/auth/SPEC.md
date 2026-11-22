@@ -17,6 +17,10 @@ sib|rails/packs/calendar|OAuth connect, encrypted credentials, free/busy & event
 sib|rails/packs/slots|pure slot computation
 sib|rails/packs/reminder|24 h reminder scheduling & job
 
+## §C CONSTRAINTS
+
+- C1: POST `/login` → 303 `/login` ∀ email, job mails; link host `localhost:$PORT`; bad link → 410; ids `login-form` `email` `logout-form`.
+
 ## §I INTERFACES
 
 - http: GET \| POST `/login`, GET `/login/:token`, POST `/logout` (`.:§I`).
@@ -34,8 +38,8 @@ V2: ∀ `/admin/*` w/o session → 303 `/login` (`.:V11`).
 | M2 | auth node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|magic link issue & redeem|V1
-T2|.|admin guard & CSRF|V2
+T1|x|magic link issue & redeem|V1
+T2|x|admin guard & CSRF|V2
 
 ## §B BUGS
 
