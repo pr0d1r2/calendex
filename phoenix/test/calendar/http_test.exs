@@ -82,11 +82,48 @@ defmodule Calendex.Calendar.HttpTest do
                Http.perform(form, 2_000)
     end
 
+    # httpc's default profile queues a call behind one in flight on a
+    # keep-alive connection, up to 5 deep: 6 calls of 150 ms take 900 ms
+    # (phoenix/lib/calendar B1).
+    test "never queues a call behind another in flight (calendar:V4)", %{
+      bypass: bypass,
+      form: form
+    } do
+      slow = 150
+
+      Bypass.stub(bypass, "POST", "/token", fn conn ->
+        Process.sleep(slow)
+        Google.reply(conn, "token")
+      end)
+
+      # The first call leaves an idle keep-alive connection behind.
+      assert {:ok, %Reply{status: 200}} = Http.perform(form, 2_000)
+
+      {elapsed, replies} =
+        :timer.tc(fn ->
+          1..8
+          |> Task.async_stream(fn _call -> Http.perform(form, 2_000) end, max_concurrency: 8)
+          |> Enum.map(fn {:ok, reply} -> reply end)
+        end)
+
+      assert Enum.all?(replies, &match?({:ok, %Reply{status: 200}}, &1))
+      assert div(elapsed, 1_000) < 2 * slow
+    end
+
     test "turns a body that is not JSON into an error", %{bypass: bypass, form: form} do
       Bypass.expect_once(bypass, "POST", "/token", &Plug.Conn.resp(&1, 502, "<html>"))
 
       assert Http.perform(form, 2_000) ==
                {:error, %Error{message: "Google answered no JSON"}}
+    end
+  end
+
+  describe "start_profile/0" do
+    test "is idempotent and leaves no queueing on a busy connection (calendar:V4)" do
+      assert Http.start_profile() == :ok
+
+      assert :httpc.get_options([:max_keep_alive_length], :calendex_calendar) ==
+               {:ok, [max_keep_alive_length: 0]}
     end
   end
 
