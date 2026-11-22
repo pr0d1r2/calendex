@@ -21,18 +21,6 @@ sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|rails|rails build: Rails 8, Hotwire, Solid Queue
 sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 
-## §N NAV
-
-rel|path|lens
-up|.|-
-self|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
-sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
-sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
-sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
-sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
-sib|rails|rails build: Rails 8, Hotwire, Solid Queue
-sib|go|go build: chi, templ + htmx, pgx + sqlc, River
-
 ## §C CONSTRAINTS
 
 - C1: Elixir & OTP from nix (`nix` C1); deps via `deps_nix`.

@@ -74,6 +74,7 @@ V11: `/admin/*` ⊥ reachable w/o owner session; ∀ state-changing form CSRF-pr
 V12: table & column names equal ∀ build (`bench` compares DBs); each build migrates own DB from empty to same shape.
 V13: fake Google deterministic: same request → same bytes; added latency `FAKE_GOOGLE_LATENCY_MS` (tests 0, bench 50, stated in results).
 V14: committed text ⊥ private names: paradigm `.private/denylist` rules, employer & offer names (D28, `paradigm/V37`).
+V15: ∀ `SPEC.md` each § header once; markdownlint MD024 in gate refuses a duplicate.
 
 ## §T TASKS
 
@@ -103,3 +104,4 @@ T13|.|verdict thresholds (open question 10) closed before T11 results read|-
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|spec-run node writer added 2nd `§N` to 6 nodes that became parents; mth & sherd passed, markdownlint MD024 caught it|V15

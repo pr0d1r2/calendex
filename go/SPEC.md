@@ -21,18 +21,6 @@ sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|rails|rails build: Rails 8, Hotwire, Solid Queue
 sib|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
 
-## §N NAV
-
-rel|path|lens
-up|.|-
-self|go|go build: chi, templ + htmx, pgx + sqlc, River
-sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
-sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
-sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
-sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
-sib|rails|rails build: Rails 8, Hotwire, Solid Queue
-sib|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
-
 ## §C CONSTRAINTS
 
 - C1: Go from nix (`nix` C1); module `calendex`, `go.sum` vendored via `buildGoModule` hash.

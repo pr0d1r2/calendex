@@ -22,13 +22,6 @@ up|.|-
 up|go|go build: chi, templ + htmx, pgx + sqlc, River
 self|go/internal|hub: 7 product nodes
 
-## §N NAV
-
-rel|path|lens
-up|.|-
-up|go|go build: chi, templ + htmx, pgx + sqlc, River
-self|go/internal|hub: 7 product nodes
-
 ## §C CONSTRAINTS
 
 - C1: deps (node → may use): mail → -; auth → mail; availability → auth; calendar → auth; slots → availability; booking → slots, calendar, mail; reminder → booking, mail
