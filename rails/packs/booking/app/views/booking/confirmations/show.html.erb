@@ -1,0 +1,21 @@
+<%# locals: (booking:, title:, token:) -%>
+<% content_for(:title, t('.title')) %>
+<main>
+  <% if booking.cancelled? %>
+    <h1 id="booking-status" data-status="cancelled"><%= t('.cancelled', title:) %></h1>
+  <% else %>
+    <h1 id="booking-status" data-status="active"><%= t('.booked', title:) %></h1>
+  <% end %>
+  <p id="booking-when">
+    <% finish = l(booking.end_at.in_time_zone(booking.tz), format: :booking_clock) %>
+    <%= l(booking.start_at.in_time_zone(booking.tz), format: :booking_moment) %>-<%= finish %>
+    (<%= booking.tz %>)
+  </p>
+  <% if booking.meet_url && !booking.cancelled? %>
+    <p><%= link_to(t('.meet'), booking.meet_url, id: 'meet-link') %></p>
+  <% end %>
+  <% unless booking.cancelled? %>
+    <p><%= link_to(t('.reschedule'), booking_reschedule_path(token), id: 'reschedule-link') %></p>
+    <%= button_to(t('.cancel'), booking_cancel_path(token), form: { id: 'cancel-form' }) %>
+  <% end %>
+</main>

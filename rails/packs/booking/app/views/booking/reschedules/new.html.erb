@@ -1,0 +1,9 @@
+<%# locals: (week:, token:) -%>
+<% content_for(:title, t('.title')) %>
+<main>
+  <h1><%= t('.heading', title: week.offering.name) %></h1>
+  <p><%= link_to(t('.back'), booking_path(token), id: 'keep-time') %></p>
+  <%= form_with(url: booking_reschedule_path(token), method: :post, id: 'reschedule-form') do %>
+    <%= render('booking/days', week:, path: booking_reschedule_path(token)) %>
+  <% end %>
+</main>
