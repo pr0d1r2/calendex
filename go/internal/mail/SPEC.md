@@ -15,6 +15,7 @@ sib|go/internal/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout
 sib|go/internal/availability|event types, weekly rules, date overrides, their admin pages
 sib|go/internal/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
 sib|go/internal/slots|pure slot computation
+sib|go/internal/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES
 
