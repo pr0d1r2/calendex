@@ -12,12 +12,17 @@
 #   race           bench/run-race.sh (bench/race.js, 50 VUs, 1 slot)
 #   liveview_join  bench/liveview_join.js, Phoenix only (D32)
 #
-# While each run lasts, the RSS of the server's process tree (every
-# process under the pid bench/run.sh recorded) is sampled every
-# BENCH_SAMPLE_S seconds. Output, in results/<date>/ (or BENCH_OUT):
+# While each run lasts, the physical footprint of the server's process
+# tree (every process under the pid bench/run.sh recorded) is sampled every
+# BENCH_SAMPLE_S seconds (bench:T7): macOS `footprint -f bytes -p <pid>...`
+# over all of them at once, its "Summary Footprint" (or the one process's
+# "Footprint" line). The kernel bills a shared copy-on-write page to one
+# process only, and footprint de-duplicates objects mapped by several, so
+# forked Puma workers' shared pages count once, not once per worker as a
+# summed RSS would. Output, in results/<date>/ (or BENCH_OUT):
 #   <build>/<scenario>-<n>.json      k6 --summary-export
-#   <build>/<scenario>-<n>.row.json  the run's numbers + RSS (bench/load.js)
-#   <build>/<scenario>-<n>.log       k6 output; .rss the RSS samples (KiB)
+#   <build>/<scenario>-<n>.row.json  the run's numbers + memory (bench/load.js)
+#   <build>/<scenario>-<n>.log       k6 output; .mem the footprint samples (KiB)
 #   summary.md   median (min-max) per scenario x build
 #   machine.md, versions.md, config-<build>.md (from bench/run.sh)
 #
@@ -100,17 +105,21 @@ tree() {
   done
 }
 
-# Summed RSS (KiB) of a process tree.
-rss_kib() {
-  local pids
-  pids=$(tree "$1" | paste -sd, -)
-  ps -o rss= -p "$pids" 2>/dev/null | awk '{ s += $1 } END { print s + 0 }'
+# Physical footprint (KiB) of a process tree, shared pages once
+# (bench:T7). One pid: footprint prints no summary, only its own line.
+mem_kib() {
+  local p args=()
+  for p in $(tree "$1"); do args+=(-p "$p"); done
+  { footprint -f bytes --noCategories "${args[@]}" 2>/dev/null || true; } | awk '
+    /^Summary Footprint:/ { total = $3; summary = 1 }
+    /\]: .*Footprint: [0-9]+ B/ { for (i = 1; i < NF; i++) if ($i == "Footprint:") one += $(i + 1) }
+    END { print int((summary ? total : one) / 1024) }'
 }
 
 sampler=
 start_sampler() {
   (while :; do
-    rss_kib "$1" >>"$2"
+    mem_kib "$1" >>"$2"
     sleep "$interval"
   done) &
   sampler=$!
@@ -138,14 +147,14 @@ fail() {
 }
 
 # One run of one scenario against the running build: k6 (or run-race.sh)
-# with its JSON summary and row, RSS sampled throughout, the row merged
-# with RSS and the exit status.
+# with its JSON summary and row, memory sampled throughout, the row merged
+# with memory and the exit status.
 scenario() {
   local build=$1 name=$2 n=$3 pid=$4
   local stem=$out/$build/$name-$n status=0 before max mean
-  before=$(rss_kib "$pid")
-  : >"$stem.rss"
-  start_sampler "$pid" "$stem.rss"
+  before=$(mem_kib "$pid")
+  : >"$stem.mem"
+  start_sampler "$pid" "$stem.mem"
   if [ "$name" = race ]; then
     RACE_OUT=$stem "$sh/run-race.sh" "$build" 1 >"$stem.log" 2>&1 || status=$?
     [ ! -f "$stem-1.json" ] || mv "$stem-1.json" "$stem.json"
@@ -156,13 +165,13 @@ scenario() {
       "$here/$name.js" >"$stem.log" 2>&1 || status=$?
   fi
   stop_sampler
-  read -r max mean < <(awk -v b="$before" '{ if ($1 > m) m = $1; s += $1; n++ } END { if (!n) { m = b; s = b; n = 1 } print m + 0, int(s / n) }' "$stem.rss")
+  read -r max mean < <(awk -v b="$before" '{ if ($1 > m) m = $1; s += $1; n++ } END { if (!n) { m = b; s = b; n = 1 } print m + 0, int(s / n) }' "$stem.mem")
   [ -f "$stem.row.json" ] || echo "{\"scenario\": \"$name\"}" >"$stem.row.json"
   jq --arg build "$build" --argjson n "$n" --argjson status "$status" \
     --argjson before "$before" --argjson max "$max" --argjson mean "$mean" \
     '. + {build: $build, run: $n, status: $status,
           error_pct: (if .error_rate == null then null else .error_rate * 100 end),
-          rss_before_mib: ($before / 1024), rss_max_mib: ($max / 1024), rss_mean_mib: ($mean / 1024)}
+          mem_before_mib: ($before / 1024), mem_max_mib: ($max / 1024), mem_mean_mib: ($mean / 1024)}
      | if .scenario == "liveview_join" and (.joined // 0) > 0
        then . + {kib_per_booker: (($max - $before) / .joined)} else . end' \
     "$stem.row.json" >"$stem.row.tmp" && mv "$stem.row.tmp" "$stem.row.json"
@@ -275,17 +284,17 @@ def table($s; $title; $cols):
     end;
 table("slots"; "Slot page (`slots.js`)";
   [["p50 ms", "p50"], ["p95 ms", "p95"], ["p99 ms", "p99"], ["max throughput /s", "throughput"],
-   ["peak within budget /s", "peak"], ["errors %", "error_pct"], ["RSS max MiB", "rss_max_mib"]]),
+   ["peak within budget /s", "peak"], ["errors %", "error_pct"], ["memory max MiB", "mem_max_mib"]]),
 table("booking"; "Single booking (`booking.js`)";
   [["POST p50 ms", "p50"], ["POST p95 ms", "p95"], ["POST p99 ms", "p99"], ["flow p95 ms", "flow_p95"],
-   ["bookings /s", "throughput"], ["errors %", "error_pct"], ["RSS max MiB", "rss_max_mib"]]),
+   ["bookings /s", "throughput"], ["errors %", "error_pct"], ["memory max MiB", "mem_max_mib"]]),
 table("race"; "50-way race (`race.js`)";
   [["POST p50 ms", "p50"], ["POST p95 ms", "p95"], ["POST p99 ms", "p99"], ["303", "won"], ["409", "taken"],
-   ["other", "other"], ["errors %", "error_pct"], ["RSS max MiB", "rss_max_mib"]]),
+   ["other", "other"], ["errors %", "error_pct"], ["memory max MiB", "mem_max_mib"]]),
 table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
   [["join p50 ms", "p50"], ["join p95 ms", "p95"], ["join p99 ms", "p99"], ["render p95 ms", "render_p95"],
-   ["joined", "joined"], ["errors %", "error_pct"], ["RSS before MiB", "rss_before_mib"],
-   ["RSS max MiB", "rss_max_mib"], ["KiB per booker", "kib_per_booker"]])
+   ["joined", "joined"], ["errors %", "error_pct"], ["memory before MiB", "mem_before_mib"],
+   ["memory max MiB", "mem_max_mib"], ["KiB per booker", "kib_per_booker"]])
 '
 
 {
@@ -306,9 +315,10 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
   echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600}/s, ${SLOTS_STEP_S:-30} s each after ${SLOTS_WARMUP_S:-15} s uncounted warm-up at 20/s; latency at ${SLOTS_REF_RATE:-50}/s"
   echo "- booking: ${BOOKING_RATE:-5}/s for ${BOOKING_DURATION_S:-30} s; LiveView: ${LV_VUS:-200} bookers"
   echo
-  echo "Each cell: median (min-max) over the runs. RSS: summed resident set of"
-  echo "the server's process tree, sampled every $interval s (forked Puma workers"
-  echo "share pages, which RSS counts once per process)."
+  echo "Each cell: median (min-max) over the runs. Memory: physical footprint"
+  echo "of the server's process tree (macOS \`footprint\`, \"Summary Footprint\" over"
+  echo "every pid in the tree; shared pages counted once), sampled every $interval s;"
+  echo "max = highest sample during the run (bench:T7)."
   echo
   jq -rs "$summary_jq" "$out"/*/*.row.json 2>/dev/null || echo "(no rows)"
 } >"$out/summary.md"

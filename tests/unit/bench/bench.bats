@@ -15,7 +15,8 @@ setup() {
   : >"$CALLS"
   s=$BENCH_SCRIPTS
   stub "$s/fake-google.sh" 'log'
-  stub "$s/run.sh" 'log; [ "${STUB_RUN_FAIL:-}" != "$1" ] || exit 1; sleep 30 >/dev/null 2>&1 & echo "$!" >"$BENCH_TMP/$1.pid"; echo "# config" >"$BENCH_RESULTS/config-$1.md"'
+  stub "$s/run.sh" 'log; [ "${STUB_RUN_FAIL:-}" != "$1" ] || exit 1
+    if [ -n "${STUB_TREE:-}" ]; then bash -c "sleep 30 & wait" >/dev/null 2>&1 & else sleep 30 >/dev/null 2>&1 & fi; echo "$!" >"$BENCH_TMP/$1.pid"; echo "# config" >"$BENCH_RESULTS/config-$1.md"'
   stub "$s/stop.sh" 'log; [ ! -f "$BENCH_TMP/$1.pid" ] || kill "$(cat "$BENCH_TMP/$1.pid")" 2>/dev/null; rm -f "$BENCH_TMP/$1.pid"'
   stub "$s/run-contract.sh" 'log; [ "${STUB_CONTRACT_FAIL:-}" != "$1" ]'
   stub "$s/run-race.sh" 'log "$* RACE_OUT=${RACE_OUT##*/}"; echo "{\"scenario\": \"race\", \"p50\": 9, \"p95\": 10, \"p99\": 11, \"won\": 1, \"taken\": 49, \"other\": 0, \"error_rate\": 0}" >"$RACE_OUT-1.row.json"; echo "{}" >"$RACE_OUT-1.json"; echo "run 1: race 303=1 409=49 other=0"'
@@ -28,6 +29,12 @@ setup() {
     echo "$name p50=1 p95=2"
     [ "${STUB_K6_FAIL:-}" != "$name" ] || exit 99'
   stub "$BATS_TEST_TMPDIR/bin/psql" 'log'
+  # footprint (macOS): 10 MiB per -p pid; with two or more pids a
+  # de-duplicated "Summary Footprint" of 7 MiB, less than their sum, as
+  # shared pages are counted once. STUB_FP_FAIL=1 exits 66 (pid gone).
+  stub "$BATS_TEST_TMPDIR/bin/footprint" '[ -z "${STUB_FP_FAIL:-}" ] || exit 66
+    n=0; while [ "$#" -gt 0 ]; do if [ "$1" = -p ]; then n=$((n + 1)); echo "proc [$2]: 64-bit    Footprint: 10485760 B (16384 bytes per page)"; shift; fi; shift; done
+    [ "$n" -lt 2 ] || echo "Summary Footprint: 7340032 B"'
   PATH="$BATS_TEST_TMPDIR/bin:$PATH"
 }
 
@@ -83,13 +90,16 @@ teardown() {
   ! grep -q '^k6 liveview_join TARGET=http://localhost:3103$' "$CALLS"
 }
 
-@test "smoke: rows carry build, run, status and RSS; summary tables per scenario" {
+@test "smoke: rows carry build, run, status and memory; summary tables per scenario" {
   BENCH_BUILDS="go phoenix" run bash "$script" --smoke
   [ "$status" -eq 0 ]
   for f in go/slots-1 go/booking-1 go/race-1 phoenix/liveview_join-1; do
     [ -f "$BENCH_OUT/$f.json" ]
-    jq -e '.build and .run == 1 and .status == 0 and (.rss_max_mib | type == "number")' "$BENCH_OUT/$f.row.json"
+    jq -e '.build and .run == 1 and .status == 0 and (.mem_max_mib | type == "number")' "$BENCH_OUT/$f.row.json"
+    [ -s "$BENCH_OUT/$f.mem" ]
   done
+  grep -q 'memory max MiB' "$BENCH_OUT/summary.md"
+  ! grep -q 'RSS' "$BENCH_OUT/summary.md"
   jq -e '.kib_per_booker | type == "number"' "$BENCH_OUT/phoenix/liveview_join-1.row.json"
   grep -q '^SMOKE RUN' "$BENCH_OUT/summary.md"
   grep -q '^## Slot page' "$BENCH_OUT/summary.md"
@@ -138,4 +148,24 @@ teardown() {
   jq -e '.status == 99' "$BENCH_OUT/go/slots-1.row.json"
   grep -q '^k6 booking TARGET=http://localhost:3103$' "$CALLS"
   [ "$(tail -n 1 "$CALLS")" = "fake-google.sh stop" ]
+}
+
+@test "memory is footprint of the one server process: its own Footprint line" {
+  BENCH_BUILDS=go run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  jq -e '.mem_max_mib == 10 and .mem_before_mib == 10 and .mem_mean_mib == 10' "$BENCH_OUT/go/slots-1.row.json"
+  grep -qx 10240 "$BENCH_OUT/go/slots-1.mem"
+}
+
+@test "memory of a process tree is footprint's de-duplicated summary, not the per-process sum" {
+  STUB_TREE=1 BENCH_BUILDS=go run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  jq -e '.mem_max_mib == 7' "$BENCH_OUT/go/slots-1.row.json"
+  ! grep -qx 20480 "$BENCH_OUT/go/slots-1.mem"
+}
+
+@test "a footprint that cannot read the tree gives 0, not a failed bench" {
+  STUB_FP_FAIL=1 BENCH_BUILDS=go run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  jq -e '.mem_max_mib == 0' "$BENCH_OUT/go/slots-1.row.json"
 }

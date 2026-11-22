@@ -7,8 +7,8 @@
 // session cookie). It records the join latency (send `phx_join` to its
 // `phx_reply`) and keeps the socket open, heartbeat every 25 s, until all
 // LV_VUS bookers are connected and LV_HOLD_S more seconds have passed, so
-// bench/bench.sh can sample the BEAM's RSS with every booker connected and
-// report memory per connected booker.
+// bench/bench.sh can sample the BEAM's physical footprint with every booker
+// connected and report memory per connected booker.
 //
 //   k6 run -e TARGET=http://localhost:3102 bench/liveview_join.js
 //
