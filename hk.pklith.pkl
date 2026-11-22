@@ -165,6 +165,11 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v golangci-lint >/dev/null 2>&1 || { echo 'golangci-lint: golangci-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && golangci-lint run ./... || { echo 'golangci-lint: Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)' >&2; exit 1; }"
     fix = "cd go && golangci-lint fmt ./..."
   }
+  ["sqlc-diff"] {
+    glob = List("go/sqlc.yaml", "go/db/migrations/*.sql", "go/internal/**/queries/*.sql", "go/internal/**/queries/*.go")
+    check = "command -v sqlc >/dev/null 2>&1 || { echo 'sqlc-diff: sqlc is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && sqlc diff || { echo 'sqlc-diff: a committed sqlc package differs from what sqlc generates, or a query does not type-check against the migrations (go C4; database_consistency in rails C5)' >&2; exit 1; }"
+    fix = "cd go && sqlc generate"
+  }
   ["templ-generate"] {
     glob = List("go/**/*.templ", "go/**/*_templ.go")
     check = #"command -v find >/dev/null 2>&1 || { echo 'templ-generate: find is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v templ >/dev/null 2>&1 || { echo 'templ-generate: templ is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'templ-generate: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && for f in $(find . -name '*.templ'); do templ generate -stdout -f "$f" | diff -u "${f%.templ}_templ.go" - || exit 1; done || { echo 'templ-generate: a committed _templ.go differs from what templ generate writes from its .templ; run templ generate in go/ (go C4)' >&2; exit 1; }"#

@@ -59,13 +59,12 @@ func TestRunServesUntilCancelled(t *testing.T) {
 		done <- run(ctx, env(map[string]string{"DATABASE_URL": testdb.URL(t), "PORT": port}), &bytes.Buffer{})
 	}()
 
-	// The shell routes nothing yet: a 404 proves the server answers.
-	url := "http://127.0.0.1:" + port + "/"
+	url := "http://127.0.0.1:" + port + "/up"
 	deadline := time.Now().Add(5 * time.Second)
 
-	for !served(ctx, url, http.StatusNotFound) {
+	for !served(ctx, url, http.StatusOK) {
 		if time.Now().After(deadline) {
-			t.Fatalf("%s never answered", url)
+			t.Fatalf("%s never answered 200", url)
 		}
 
 		time.Sleep(20 * time.Millisecond)
