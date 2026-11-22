@@ -13,6 +13,7 @@ sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, 
 sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
 sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|rails|rails build: Rails 8, Hotwire, Solid Queue
+sib|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
 
 ## §C CONSTRAINTS
 

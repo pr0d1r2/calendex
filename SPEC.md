@@ -12,6 +12,7 @@ scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effo
 fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`|app code, bench scripts|-
 bench|k6 scripts, shared contract suite, seed data, results & effort log|app code, services (`nix`)|-
 rails|rails build: Rails 8, Hotwire, Solid Queue|product law (root), other builds|-
+phoenix|phoenix build: Phoenix LiveView, Ecto, Oban|product law (root), other builds|-
 
 ## §N NAV
 
