@@ -108,6 +108,13 @@ Environment only, the same names in both builds:
 10. The Elixir build is expected to feed a paradigm Elixir language
     page. Candidate.
 
+# Decisions, round 2 (2026-11-22): gap round 1
+
+11. One repository. The root `SPEC.md` holds the product law both
+    builds obey; `rails/` and `phoenix/` are federated nodes with their
+    own `SPEC.md`, and `bench/` holds the comparison. Closes open
+    question 1. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -123,9 +130,7 @@ Environment only, the same names in both builds:
 
 # Open questions
 
-1. Layout: one repository with a shared product spec at the root and one
-   node per build (`rails/`, `phoenix/`), or two repositories that share
-   a spec by reference?
+1. Layout. Closed by decision 11.
 2. External calendar: read the owner's busy time from Google Calendar
    (and write bookings into it), or stand alone with `.ics` invites only?
 3. Video link: a Google Meet link created per booking, or a fixed link
