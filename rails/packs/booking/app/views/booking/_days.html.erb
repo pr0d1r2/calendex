@@ -1,0 +1,23 @@
+<%# locals: (week:, path:) -%>
+<p id="time-zone"><%= t('booking.days.zone', zone: week.tz) %></p>
+<% if week.google_down %>
+  <p id="google-notice"><%= t('booking.days.google_down') %></p>
+<% end %>
+<% previous_url = "#{path}?#{{ week: week.previous.iso8601, tz: week.tz }.to_query}" %>
+<% next_url = "#{path}?#{{ week: week.following.iso8601, tz: week.tz }.to_query}" %>
+<nav id="week-nav">
+  <%= link_to(t('booking.days.previous'), previous_url, id: 'previous-week') %>
+  <%= link_to(t('booking.days.next'), next_url, id: 'next-week') %>
+</nav>
+<% week.days.each do |date, starts| %>
+  <section id="day-<%= date.iso8601 %>">
+    <h2><%= l(date, format: :booking_day) %></h2>
+    <% if starts.empty? %>
+      <p><%= t('booking.days.none') %></p>
+    <% end %>
+    <% starts.each do |start| %>
+      <% id = "slot-#{start.strftime('%s')}" %>
+      <%= tag.button(l(start, format: :booking_clock), type: 'submit', name: 'start_at', value: start.utc.iso8601, id:) %>
+    <% end %>
+  </section>
+<% end %>

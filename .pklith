@@ -245,6 +245,8 @@ path:rails/packs/calendar/config/**/*.rb|rubocop, packwerk-check, eager-load, rs
 path:rails/packs/calendar/config/**/*.yml|yamllint, rspec|-|-
 path:rails/packs/slots/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
 path:rails/packs/booking/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
+path:rails/packs/booking/config/**/*.rb|rubocop, packwerk-check, eager-load, rspec|-|-
+path:rails/packs/booking/config/**/*.yml|yamllint, rspec|-|-
 path:rails/lib/**/*.rb|rubocop, reek, flog, flay, packwerk-check, rspec|-|-
 path:rails/db/schema.rb|rails-schema, database-consistency|-|-
 path:rails/db/**/*.rb|rubocop, rails-schema|-|-

@@ -1,0 +1,40 @@
+<%# locals: (week:, form:) -%>
+<% offering = week.offering %>
+<% content_for(:title, t('.title', name: offering.name)) %>
+<main>
+  <h1><%= offering.name %></h1>
+  <p><%= t('booking.minutes', count: offering.duration_min) %></p>
+  <% if form.errors.any? %>
+    <div id="errors">
+      <p><%= t('.errors') %></p>
+      <ul>
+        <% form.errors.full_messages.each do |message| %>
+          <li><%= message %></li>
+        <% end %>
+      </ul>
+    </div>
+  <% end %>
+  <%= form_with(url: event_type_bookings_path(offering.slug), method: :post, id: 'booking-form') do |fields| %>
+    <%= fields.hidden_field(:tz, value: week.tz, autocomplete: 'off') %>
+    <p>
+      <%= fields.label(:name, t('.name')) %>
+      <%= fields.text_field(:name, value: form.name, required: true, autocomplete: 'name') %>
+    </p>
+    <p>
+      <%= fields.label(:email, t('.email')) %>
+      <%= fields.email_field(:email, value: form.email, required: true, autocomplete: 'email') %>
+    </p>
+    <% offering.questions.each do |question| %>
+      <p>
+        <%= fields.label("answers[#{question.key}]", question.label) %>
+        <% if question.required %>
+          <%= t('.required') %>
+        <% end %>
+        <% value = form.answers.to_h.stringify_keys[question.key] %>
+        <%= fields.text_field("answers[#{question.key}]", value:, required: question.required, autocomplete: 'off') %>
+      </p>
+    <% end %>
+    <p><%= t('.pick') %></p>
+    <%= render('booking/days', week:, path: event_type_path(offering.slug)) %>
+  <% end %>
+</main>

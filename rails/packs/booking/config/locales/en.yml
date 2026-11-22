@@ -1,0 +1,74 @@
+# Booker pages and the admin bookings list (root §I); views hold no
+# literal text (erb_lint HardCodedString).
+en:
+  date:
+    formats:
+      booking_day: "%A %-d %B %Y"
+  time:
+    formats:
+      booking_clock: "%H:%M"
+      booking_moment: "%A %-d %B %Y, %H:%M"
+  activemodel:
+    errors:
+      models:
+        booking/request:
+          answer_missing: "%{label} needs an answer"
+  booking:
+    untitled: "Meeting"
+    minutes: "%{count} min"
+    problem:
+      title: "Calendex"
+      back: "Back to the start"
+      not_found: "There is nothing here. The link may be mistyped, or the event type is no longer offered."
+      gone: "This booking has started, so its link no longer works."
+      taken: "That time is no longer free. Pick another one."
+      google: "The calendar cannot be reached right now, so nothing was booked. Try again in a moment."
+      start_at: "That start time is not a valid time."
+    days:
+      previous: "Previous week"
+      next: "Next week"
+      zone: "Times in %{zone}"
+      none: "No free times"
+      google_down: "The owner's calendar cannot be reached; these times may include busy ones."
+    event_types:
+      index:
+        title: "Book a meeting - Calendex"
+        heading: "Book a meeting"
+        none: "Nothing to book right now."
+      show:
+        title: "%{name} - Calendex"
+        name: "Your name"
+        email: "Your email"
+        required: "(required)"
+        pick: "Pick a time to book it"
+        errors: "The booking was not made:"
+    confirmations:
+      show:
+        title: "Your booking - Calendex"
+        booked: "Booked: %{title}"
+        cancelled: "Cancelled: %{title}"
+        meet: "Google Meet"
+        reschedule: "Pick another time"
+        cancel: "Cancel the booking"
+    reschedules:
+      new:
+        title: "Reschedule - Calendex"
+        heading: "Pick a new time for %{title}"
+        back: "Keep the current time"
+    admin:
+      bookings:
+        index:
+          title: "Bookings - Calendex"
+          heading: "Bookings"
+          none: "No bookings from today on."
+          when: "When (%{zone})"
+          what: "What"
+          who: "Who"
+          status: "Status"
+          active: "Booked"
+          cancelled: "Cancelled"
+          nav: "Event types, availability, overrides and calendar"
+          event_types: "Event types"
+          availability: "Availability"
+          overrides: "Overrides"
+          calendar: "Calendar"
