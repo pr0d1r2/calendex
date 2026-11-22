@@ -1,0 +1,53 @@
+# go-arch-lint: the node boundary (go C2, V4). The product edges below are
+# go/internal SPEC.md C1, exactly (go/internal V1); a node reaching one it
+# does not list is refused. Tests are checked too.
+version: 3
+workdir: .
+
+allow:
+  # Third-party modules are go.mod's and govulncheck's concern, as gems are
+  # Gemfile's, not packwerk's.
+  depOnAnyVendor: true
+
+components:
+  main: { in: cmd/calendex }
+  db: { in: db }
+  # The app shell: router, layout, its queries. Names no product node.
+  web: { in: internal/web/** }
+  testdb: { in: internal/testdb }
+  mail: { in: internal/mail/** }
+  auth: { in: internal/auth/** }
+  availability: { in: internal/availability/** }
+  calendar: { in: internal/calendar/** }
+  slots: { in: internal/slots/** }
+  booking: { in: internal/booking/** }
+  reminder: { in: internal/reminder/** }
+
+# Every component may use the shell and, from its tests, the per-package
+# test database; neither may use a product node.
+commonComponents: [web, testdb]
+
+deps:
+  # cmd/calendex wires every node into the shell (go C2).
+  main:
+    mayDependOn:
+      [db, mail, auth, availability, calendar, slots, booking, reminder]
+  testdb:
+    mayDependOn: [db]
+  # An external test package (package db_test) imports its own component,
+  # which go-arch-lint counts as an edge; a self edge is not a graph edge.
+  db:
+    mayDependOn: [db]
+  # mail → - : no entry, so mail may use no node; web likewise.
+  auth:
+    mayDependOn: [mail]
+  availability:
+    mayDependOn: [auth]
+  calendar:
+    mayDependOn: [auth]
+  slots:
+    mayDependOn: [availability]
+  booking:
+    mayDependOn: [availability, slots, calendar, mail]
+  reminder:
+    mayDependOn: [booking, mail]

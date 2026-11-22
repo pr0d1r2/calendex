@@ -165,6 +165,10 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v golangci-lint >/dev/null 2>&1 || { echo 'golangci-lint: golangci-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && golangci-lint run ./... || { echo 'golangci-lint: Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)' >&2; exit 1; }"
     fix = "cd go && golangci-lint fmt ./..."
   }
+  ["go-arch-lint"] {
+    glob = List("go/**/*.go", "go/.go-arch-lint.yml")
+    check = "command -v go-arch-lint >/dev/null 2>&1 || { echo 'go-arch-lint: go-arch-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && go-arch-lint check --project-path . || { echo 'go-arch-lint: a package imports a node its component does not list in go/.go-arch-lint.yml, which is the go/internal C1 graph (go V4, go/internal V1; packwerk validate and check in rails C5)' >&2; exit 1; }"
+  }
   ["sqlc-diff"] {
     glob = List("go/sqlc.yaml", "go/db/migrations/*.sql", "go/internal/**/queries/*.sql", "go/internal/**/queries/*.go")
     check = "command -v sqlc >/dev/null 2>&1 || { echo 'sqlc-diff: sqlc is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && sqlc diff || { echo 'sqlc-diff: a committed sqlc package differs from what sqlc generates, or a query does not type-check against the migrations (go C4; database_consistency in rails C5)' >&2; exit 1; }"

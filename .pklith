@@ -78,6 +78,7 @@ gofmt|format|-|go/**/*.go|cd go && gofmt -l . \| (! grep .)|cd go && gofmt -w .|
 go-yamllint|lint|yamllint|go/**/*.yml, go/**/*.yaml|yamllint -d relaxed {{files}}|-|-|YAML error; yamllint names the rule (go C4)
 go-vet|lint|-|go/**/*.go, go/go.mod, go/go.sum|cd go && go vet ./...|-|-|go vet finding (go C4)
 golangci-lint|lint|-|go/**/*.go, go/go.mod, go/go.sum, go/.golangci.yml|cd go && golangci-lint run ./...|cd go && golangci-lint fmt ./...|-|Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)
+go-arch-lint|lint|-|go/**/*.go, go/.go-arch-lint.yml|cd go && go-arch-lint check --project-path .|-|-|a package imports a node its component does not list in go/.go-arch-lint.yml, which is the go/internal C1 graph (go V4, go/internal V1; packwerk validate and check in rails C5)
 templ-fmt|format|-|go/**/*.templ|cd go && for f in $(find . -name '*.templ'); do templ fmt -stdout "$f" \| diff -u "$f" - \|\| exit 1; done|cd go && templ fmt .|-|a .templ view is not templ fmt-formatted (go C4; erb_lint in rails C5)
 sqlc-diff|lint|-|go/sqlc.yaml, go/db/migrations/*.sql, go/internal/**/queries/*.sql, go/internal/**/queries/*.go|cd go && sqlc diff|cd go && sqlc generate|-|a committed sqlc package differs from what sqlc generates, or a query does not type-check against the migrations (go C4; database_consistency in rails C5)
 templ-generate|lint|-|go/**/*.templ, go/**/*_templ.go|cd go && for f in $(find . -name '*.templ'); do templ generate -stdout -f "$f" \| diff -u "${f%.templ}_templ.go" - \|\| exit 1; done|-|-|a committed _templ.go differs from what templ generate writes from its .templ; run templ generate in go/ (go C4)
@@ -217,9 +218,9 @@ path:rails/public/*|-|-|static error pages and robots.txt Rails serves as is
 keep|-|-|empty-directory placeholders for each pack's app/ and spec/ (rails C2)
 # go build (go:T1). Specific rows first: a file takes the first row
 # its path matches.
-path:go/**/*_templ.go|templ-generate, gofmt, go-vet, golangci-lint, go-build, go-test|-|-
-path:go/internal/**/queries/*.go|sqlc-diff, gofmt, go-vet, golangci-lint, go-build, go-test|-|-
-path:go/**/*.go|gofmt, go-vet, golangci-lint, go-mod-tidy, govulncheck, go-build, go-test|-|-
+path:go/**/*_templ.go|templ-generate, gofmt, go-vet, golangci-lint, go-arch-lint, go-build, go-test|-|-
+path:go/internal/**/queries/*.go|sqlc-diff, gofmt, go-vet, golangci-lint, go-arch-lint, go-build, go-test|-|-
+path:go/**/*.go|gofmt, go-vet, golangci-lint, go-arch-lint, go-mod-tidy, govulncheck, go-build, go-test|-|-
 path:go/**/*.templ|templ-fmt, templ-generate, go-test|-|-
 path:go/go.mod|go-mod-tidy, govulncheck, go-licenses, go-build, go-test|-|-
 path:go/go.sum|go-mod-tidy, govulncheck, go-licenses, go-build, go-test|-|-
@@ -228,4 +229,5 @@ path:go/internal/**/queries/*.sql|sqlc-diff, go-build, go-test|-|-
 path:go/sqlc.yaml|go-yamllint, sqlc-diff|-|-
 path:go/db/schema.sql|go-schema|-|-
 path:go/.golangci.yml|go-yamllint, golangci-lint|-|-
+path:go/.go-arch-lint.yml|go-yamllint, go-arch-lint|-|-
 path:go/govulncheck.ignore|govulncheck|-|-
