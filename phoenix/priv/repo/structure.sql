@@ -39,6 +39,67 @@ SET default_tablespace = '';
 SET default_table_access_method = heap;
 
 --
+-- Name: login_tokens; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.login_tokens (
+    id bigint NOT NULL,
+    token_sha256 character varying(64) NOT NULL,
+    expires_at timestamp without time zone NOT NULL,
+    used_at timestamp without time zone,
+    created_at timestamp without time zone NOT NULL,
+    updated_at timestamp without time zone NOT NULL
+);
+
+
+--
+-- Name: TABLE login_tokens; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.login_tokens IS 'Owner magic-link tokens, SHA-256 only (.:V9)';
+
+
+--
+-- Name: COLUMN login_tokens.token_sha256; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.login_tokens.token_sha256 IS 'Hex SHA-256 of the mailed token';
+
+
+--
+-- Name: COLUMN login_tokens.expires_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.login_tokens.expires_at IS 'Issued at + 15 minutes';
+
+
+--
+-- Name: COLUMN login_tokens.used_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.login_tokens.used_at IS 'Set when redeemed; a used token never signs in again';
+
+
+--
+-- Name: login_tokens_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.login_tokens_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: login_tokens_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.login_tokens_id_seq OWNED BY public.login_tokens.id;
+
+
+--
 -- Name: oban_jobs; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -117,10 +178,25 @@ CREATE TABLE public.schema_migrations (
 
 
 --
+-- Name: login_tokens id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.login_tokens ALTER COLUMN id SET DEFAULT nextval('public.login_tokens_id_seq'::regclass);
+
+
+--
 -- Name: oban_jobs id; Type: DEFAULT; Schema: public; Owner: -
 --
 
 ALTER TABLE ONLY public.oban_jobs ALTER COLUMN id SET DEFAULT nextval('public.oban_jobs_id_seq'::regclass);
+
+
+--
+-- Name: login_tokens login_tokens_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.login_tokens
+    ADD CONSTRAINT login_tokens_pkey PRIMARY KEY (id);
 
 
 --
@@ -153,6 +229,13 @@ ALTER TABLE ONLY public.oban_peers
 
 ALTER TABLE ONLY public.schema_migrations
     ADD CONSTRAINT schema_migrations_pkey PRIMARY KEY (version);
+
+
+--
+-- Name: index_login_tokens_on_token_sha256; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_login_tokens_on_token_sha256 ON public.login_tokens USING btree (token_sha256);
 
 
 --
@@ -196,3 +279,4 @@ CREATE INDEX oban_jobs_state_queue_priority_scheduled_at_id_index ON public.oban
 
 
 INSERT INTO public."schema_migrations" (version) VALUES (20261125000000);
+INSERT INTO public."schema_migrations" (version) VALUES (20261125200000);
