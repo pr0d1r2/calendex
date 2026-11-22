@@ -39,3 +39,5 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | rails | availability | method override, flash, i18n, checkbox casting ship with Rails; Go copies locale words as constants that can drift | go | open |
 | 2026-11-22 | go | availability | tests insert rows that skip validation to prove DB checks refuse them | phoenix | open |
 | 2026-11-22 | go | availability | Go test step not in pre-commit hook; Rails & Phoenix run tests at push too ∴ same gap in all three by design (push stage) | - | rejected: push-stage by design (scripts C1) |
+| 2026-11-22 | rails | slots | TZInfo `periods_for_local` lists every period for a local time; Go's `time.Date` silently guesses on skipped/repeated times ∴ explicit offset check needed | go | ported |
+| 2026-11-22 | go | slots | bad input (`HH:MM` unparsable, zero duration) is an explicit `error`; Rails raises — document both failure modes | rails | open |
