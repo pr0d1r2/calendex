@@ -24,6 +24,8 @@ confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or
 rubocop|lint|-|rails/**/*.rb, rails/**/*.rake, rails/Gemfile, rails/Rakefile, rails/config.ru, rails/bin/*, rails/.rubocop.yml|cd rails && bundle exec rubocop|-|-|Ruby style or lint offense; every cop is on (rails C5)
 erb-lint|lint|-|rails/**/*.erb, rails/.erb_lint.yml|cd rails && bundle exec erb_lint --lint-all|-|-|ERB finding; erb_lint names the linter (rails C5)
 brakeman|lint|-|rails/**/*.rb, rails/**/*.erb, rails/Gemfile.lock, rails/.ruby-version, rails/config/brakeman.ignore|cd rails && bundle exec brakeman --no-pager --quiet --confidence-level 1 --exit-on-warn --exit-on-error|-|-|security warning; an accepted one goes in config/brakeman.ignore with a note (rails C5)
+packwerk-validate|lint|-|rails/**/package.yml, rails/packwerk.yml|cd rails && bundle exec packwerk validate|-|-|pack configuration invalid or cyclic (rails C2, rails/packs C2)
+packwerk-check|lint|-|rails/**/*.rb, rails/**/*.rake, rails/**/*.erb, rails/**/package.yml|cd rails && bundle exec packwerk check|-|-|a pack reaches a pack its package.yml does not list, or another pack's private constant (rails V4)
 yamllint|lint|yamllint|rails/**/*.yml|yamllint -d relaxed {{files}}|-|-|YAML error; yamllint names the rule
 bundler-audit|supply|-|rails/Gemfile.lock|cd rails && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bundle exec bundler-audit check --update --database ../.data/ruby-advisory-db|-|-|a bundled gem has a known vulnerability (rails C5)
 rails-schema|test|-|rails/db/**/*.rb|cd rails && bundle exec rails db:drop db:create db:migrate >/dev/null && diff -u db/schema.rb tmp/schema-from-empty.rb|-|DATABASE_URL=postgres://postgres@localhost:5432/calendex_rails_schema_check, SCHEMA=tmp/schema-from-empty.rb, SKIP_TEST_DATABASE=true|migrating an empty database does not reproduce db/schema.rb (rails C5, root V12)
@@ -58,11 +60,13 @@ yaml|-|-|.markdownlint.yaml only, read by markdownlint
 # rails build (rails:T1). A pack's app/ files fall to the rails/**/*.rb row
 # until the wave that adds the first one gives its pack a row like
 # path:rails/app/**/*.rb (a row matching no file is stale).
-path:rails/app/**/*.rb|rubocop, brakeman, eager-load|-|-
+path:rails/app/**/*.rb|rubocop, brakeman, packwerk-check, eager-load|-|-
 path:rails/db/schema.rb|rails-schema, database-consistency|-|-
 path:rails/db/**/*.rb|rubocop, rails-schema|-|-
-path:rails/**/*.rb|rubocop|-|-
-path:rails/**/*.erb|erb-lint, brakeman|-|-
+path:rails/**/*.rb|rubocop, packwerk-check|-|-
+path:rails/**/*.erb|erb-lint, brakeman, packwerk-check|-|-
+path:rails/**/package.yml|yamllint, packwerk-validate|-|-
+path:rails/packwerk.yml|yamllint, packwerk-validate|-|-
 path:rails/.rubocop.yml|yamllint, rubocop|-|-
 path:rails/.erb_lint.yml|yamllint, erb-lint|-|-
 path:rails/config/*.yml|yamllint, eager-load|-|-
@@ -76,3 +80,4 @@ path:rails/config/brakeman.ignore|brakeman|-|-
 path:rails/app/javascript/**/*.js|-|-|Stimulus and Turbo bootstrap from their installers; no JS linter or runner without a Node build (rails C3), recorded as a TODO row above
 path:rails/app/assets/**/*.css|-|-|one comment line served as is by Propshaft (rails C3); no CSS linter in the dev shell
 path:rails/public/*|-|-|static error pages and robots.txt Rails serves as is
+keep|-|-|empty-directory placeholders for each pack's app/ and spec/ (rails C2)

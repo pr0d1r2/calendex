@@ -1,0 +1,3 @@
+# The app shell (rails C2): it names no pack, so it depends on none.
+enforce_dependencies: strict
+enforce_privacy: false

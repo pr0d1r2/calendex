@@ -96,6 +96,14 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("rails/**/*.rb", "rails/**/*.erb", "rails/Gemfile.lock", "rails/.ruby-version", "rails/config/brakeman.ignore")
     check = "command -v bundle >/dev/null 2>&1 || { echo 'brakeman: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec brakeman --no-pager --quiet --confidence-level 1 --exit-on-warn --exit-on-error || { echo 'brakeman: security warning; an accepted one goes in config/brakeman.ignore with a note (rails C5)' >&2; exit 1; }"
   }
+  ["packwerk-validate"] {
+    glob = List("rails/**/package.yml", "rails/packwerk.yml")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'packwerk-validate: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec packwerk validate || { echo 'packwerk-validate: pack configuration invalid or cyclic (rails C2, rails/packs C2)' >&2; exit 1; }"
+  }
+  ["packwerk-check"] {
+    glob = List("rails/**/*.rb", "rails/**/*.rake", "rails/**/*.erb", "rails/**/package.yml")
+    check = #"command -v bundle >/dev/null 2>&1 || { echo 'packwerk-check: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec packwerk check || { echo 'packwerk-check: a pack reaches a pack its package.yml does not list, or another pack'\''s private constant (rails V4)' >&2; exit 1; }"#
+  }
   ["mth-fmt"] {
     glob = List("**/SPEC.md")
     check = #"command -v mth >/dev/null 2>&1 || { echo 'mth-fmt: mth is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (for f in {{files}}; do mth fmt --check "$f" || exit 1; done) || { echo 'mth-fmt: SPEC.md is hard-wrapped or over the line cap' >&2; exit 1; }"#
