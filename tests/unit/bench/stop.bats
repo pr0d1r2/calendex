@@ -1,0 +1,62 @@
+#!/usr/bin/env bats
+# Mirror of bench/stop.sh (bench:T2, paradigm/V30).
+
+setup() {
+  script="$BATS_TEST_DIRNAME/../../../bench/stop.sh"
+  export BENCH_TMP="$BATS_TEST_TMPDIR/tmp"
+  mkdir -p "$BENCH_TMP"
+}
+
+teardown() {
+  [ -z "${child:-}" ] || kill -KILL "$child" 2>/dev/null || true
+}
+
+@test "no build is refused with usage" {
+  run bash "$script"
+  [ "$status" -eq 2 ]
+  [[ "$output" == usage:* ]]
+}
+
+@test "unknown build is refused with usage" {
+  run bash "$script" django
+  [ "$status" -eq 2 ]
+  [[ "$output" == usage:* ]]
+}
+
+@test "no pid file means not running" {
+  run bash "$script" rails
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"not running"* ]]
+}
+
+@test "a pid that is gone only removes the pid file" {
+  sleep 0 &
+  wait "$!"
+  echo "$!" >"$BENCH_TMP/go.pid"
+  run bash "$script" go
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"already gone"* ]]
+  [ ! -f "$BENCH_TMP/go.pid" ]
+}
+
+@test "a running server gets TERM and its pid file goes" {
+  sleep 60 &
+  child=$!
+  echo "$child" >"$BENCH_TMP/phoenix.pid"
+  run bash "$script" phoenix
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"stopped pid $child"* ]]
+  ! kill -0 "$child" 2>/dev/null
+  [ ! -f "$BENCH_TMP/phoenix.pid" ]
+}
+
+@test "a server that ignores TERM gets KILL after the timeout" {
+  bash -c 'trap "" TERM; exec sleep 60' &
+  child=$!
+  echo "$child" >"$BENCH_TMP/rails.pid"
+  BENCH_STOP_TIMEOUT=1 run bash "$script" rails
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"KILL"* ]]
+  sleep 0.2
+  ! kill -0 "$child" 2>/dev/null
+}
