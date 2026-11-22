@@ -1,0 +1,4 @@
+# Vulnerabilities the govulncheck gate row accepts, one per line: the OSV
+# id first, then why. Each goes when its reason does (go C4; as rails
+# config/brakeman.ignore). Lines not starting with GO- are comments.
+GO-2026-6859 net/http in go1.26.10, the nixpkgs-lock Go (go C1); fixed in go1.26.11, drop this line when the pin ships it
