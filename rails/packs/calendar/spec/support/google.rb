@@ -15,4 +15,21 @@ module CalendarSpec
 
   # A WebMock response serving that fixture.
   def reply(name, status: 200) = { status:, body: fixture(name), headers: { content_type: 'application/json' } }
+
+  # The invite of the event fixture: booking 42, Monday 5 January 2026,
+  # 10:00-10:30 UTC.
+  def invite
+    times = { start_at: ::Time.utc(2026, 1, 5, 10), end_at: ::Time.utc(2026, 1, 5, 10, 30) }
+    ::Calendar::Invite.new(id: 42, summary: 'Intro call', **times, email: 'booker@example.com')
+  end
+
+  # The insert body that invite sends.
+  def insert_body
+    times = { start: { dateTime: '2026-01-05T10:00:00Z' }, end: { dateTime: '2026-01-05T10:30:00Z' } }
+    meet = { createRequest: { requestId: '42', conferenceSolutionKey: { type: 'hangoutsMeet' } } }
+    { summary: 'Intro call', **times, attendees: [{ email: 'booker@example.com' }], conferenceData: meet }
+  end
+
+  # The Calendar::Event of event.json.
+  def event = ::Calendar::Event.new(id: 'fakeevent0000000000000000', meet_url: 'https://meet.google.com/aaa-bbbb-ccc')
 end
