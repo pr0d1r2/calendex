@@ -60,6 +60,59 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+// Weekly hours, wall-clock in CALENDEX_TIME_ZONE (.:V4)
+type AvailabilityRule struct {
+	ID int64
+	// 0 Sunday .. 6 Saturday
+	Weekday int32
+	// Local wall-clock start, inclusive
+	StartTime pgtype.Time
+	// Local wall-clock end, exclusive
+	EndTime   pgtype.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// Hours added or removed on one date (.:V3, .:V4)
+type DateOverride struct {
+	ID int64
+	// Local date in CALENDEX_TIME_ZONE
+	Date pgtype.Date
+	// Local wall-clock start, inclusive
+	StartTime pgtype.Time
+	// Local wall-clock end, exclusive
+	EndTime pgtype.Time
+	// add | remove
+	Kind      string
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
+// What the owner offers to book (availability §I)
+type EventType struct {
+	ID int64
+	// Booker path /:slug, [a-z0-9-]+, unique
+	Slug string
+	// Title shown to the booker
+	Name string
+	// Meeting length in minutes, 5..480
+	DurationMin int32
+	// Free minutes kept before
+	BufferBeforeMin int32
+	// Free minutes kept after
+	BufferAfterMin int32
+	// Earliest start, minutes from now
+	MinNoticeMin int32
+	// Latest start, days from today
+	HorizonDays int32
+	// Booker questions: [{key, label, required}]
+	Questions []byte
+	// Listed on / and bookable
+	Active    bool
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 // Owner magic-link tokens, SHA-256 only (.:V9)
 type LoginToken struct {
 	ID int64
