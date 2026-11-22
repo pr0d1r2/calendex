@@ -3,6 +3,10 @@
 # with pklith's catalog namespace (nixpkgs plus the tools nixpkgs lacks).
 catalog: [
   catalog.bats
+  catalog.cargo
+  catalog.cargo-deployment-target
+  catalog.cargo-universal
+  catalog.clippy
   catalog.deadnix
   catalog.editorconfig-checker
   catalog.git
@@ -13,8 +17,10 @@ catalog: [
   catalog.microlith
   catalog.nixfmt
   catalog.ripsecrets
+  catalog.rustfmt
   catalog.shellcheck
   catalog.sherd
   catalog.statix
+  catalog.taplo
   catalog.typos
 ]

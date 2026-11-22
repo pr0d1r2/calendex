@@ -16,6 +16,16 @@ pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith
 names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
 json-parse|lint|jq|**/*.json|jq empty {{files}}|-|-|JSON does not parse (fixtures/google forged responses, fixtures:T1)
+# Rust rows (fixtures:C1): the one crate is fixtures/Cargo.toml and there is
+# no root workspace (fixtures owns the crate, the root owns none), so the
+# rust fragment's rows, which run at the root, run in fixtures/ here: cargo
+# reads fixtures/.cargo/config.toml (the seeded macOS floor) only from there.
+# Same ids, same intent; cargo-test is added, since no seeded row runs tests.
+rustfmt|format|rustfmt|**/*.rs|(cd fixtures && cargo fmt --check)|(cd fixtures && cargo fmt)|-|Rust not formatted
+clippy|lint|clippy|**/*.rs, **/Cargo.toml, **/Cargo.lock, **/.cargo/config.toml|(cd fixtures && cargo clippy --all-targets -q -- -D warnings)|-|-|clippy finding
+cargo-deployment-target|lint|cargo-deployment-target|**/Cargo.toml, **/.cargo/config.toml|(cd fixtures && cargo-deployment-target)|-|-|the macOS floor is not pinned: fixtures/.cargo/config.toml must set [env] MACOSX_DEPLOYMENT_TARGET to the paradigm V28 floor with force = true
+cargo-universal|test|cargo-universal|**/*.rs, **/Cargo.toml, **/Cargo.lock, **/.cargo/config.toml|(cd fixtures && cargo-universal)|-|-|a Mac release binary is not universal: it must hold exactly the arm64 and x86_64 slices, each at the paradigm V28 minos floor
+cargo-test|test|cargo|**/*.rs, **/Cargo.toml, **/Cargo.lock|(cd fixtures && cargo test -q)|-|-|a fake Google test fails (fixtures:V1, V2, V3)
 
 ## rules
 id|kind|select|target|except
@@ -29,6 +39,9 @@ editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
 gitignore|-|-|git configuration; hygiene steps only
 json|json-parse|-|-
+lock|clippy, cargo-test, cargo-universal|-|-
+rs|rustfmt, clippy, cargo-test, cargo-universal|-|-
+toml|taplo, clippy, cargo-deployment-target, cargo-universal|-|-
 md|markdownlint|-|-
 nix|nixfmt, statix, deadnix|-|-
 path:**/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-nav, sherd-budget|-|-
