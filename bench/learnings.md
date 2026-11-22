@@ -41,3 +41,5 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | go | availability | Go test step not in pre-commit hook; Rails & Phoenix run tests at push too ∴ same gap in all three by design (push stage) | - | rejected: push-stage by design (scripts C1) |
 | 2026-11-22 | rails | slots | TZInfo `periods_for_local` lists every period for a local time; Go's `time.Date` silently guesses on skipped/repeated times ∴ explicit offset check needed | go | ported |
 | 2026-11-22 | go | slots | bad input (`HH:MM` unparsable, zero duration) is an explicit `error`; Rails raises — document both failure modes | rails | open |
+| 2026-11-22 | phoenix | slots | `DateTime.from_naive/3` names the DST outcome (`:ok`, `:ambiguous`, `:gap`); Rails infers it from `periods_for_local`, Go probes offsets | go, rails | open |
+| 2026-11-22 | phoenix | slots | strict Credo (no nested calls, one pipe per line) ~doubles line count of small arithmetic helpers | - | open |

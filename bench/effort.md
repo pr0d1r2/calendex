@@ -30,3 +30,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-10 | phoenix | availability | 176 | 1 | 0 | 33 min | refusal: excellent_migrations check constraints on new tables; Credo dependency count includes Boundary manifest & spec types; found Rails defect: `parameterize` keeps `-` ∴ "Follow-up" refused |
 | 2026-11-22 | wave-10 | go | availability | 145 | 2 | 0 | 31 min | refusals: editorconfig (indented SQL into generated Go), typos (`2nd`); go-test not in pre-commit hook ∴ commit can pass with failing tests |
 | 2026-11-22 | wave-11 | go | slots | 40 | 0 | 0 | 25 min | 31/31 shared cases unchanged; 26 golangci-lint findings fixed pre-commit; DST via explicit offset probing (no stdlib `periods_for_local`) |
+| 2026-11-22 | wave-11 | phoenix | slots | 40 | 0 | 0 | 13 min | 31/31 shared cases unchanged; 6 Credo findings fixed pre-commit; DST via `DateTime.from_naive/3` (`:gap`, `:ambiguous`) |
