@@ -1,0 +1,6 @@
+# The auth pack's settings from root §I env, read once at boot by
+# config/initializers/auth.rb (the one place auth reads ENV). The magic
+# link's base is this local server (root C3, §I port), never the request
+# Host header, so a forged Host cannot point the owner's link elsewhere.
+shared:
+  base_url: http://localhost:<%= ENV.fetch("PORT", "3101") %>
