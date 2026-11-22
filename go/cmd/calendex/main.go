@@ -5,6 +5,7 @@ package main
 import (
 	"calendex/internal/auth"
 	"calendex/internal/availability"
+	"calendex/internal/booking"
 	"calendex/internal/calendar"
 	"calendex/internal/mail"
 	"calendex/internal/web"
@@ -32,6 +33,7 @@ const (
 	readTimeout     = 5 * time.Second
 	shutdownTimeout = 10 * time.Second
 	magicLinkJobs   = 2 // workers on the auth magic-link queue.
+	noticeJobs      = 5 // workers on the booking notice queue.
 )
 
 // exit ends the process; tests swap it to read the status main gives.
@@ -45,6 +47,7 @@ var listen = new(net.ListenConfig).Listen //nolint:gochecknoglobals // the seam 
 //nolint:gochecknoglobals // the job wiring, read once at start.
 var queues = map[string]river.QueueConfig{
 	auth.MagicLinkQueue: {MaxWorkers: magicLinkJobs},
+	booking.NoticeQueue: {MaxWorkers: noticeJobs},
 }
 
 func main() {
@@ -73,10 +76,12 @@ func serve(ctx context.Context, getenv func(string) string) error {
 	}
 	defer pool.Close()
 
-	signIn, hours, jobs, err := wire(pool, getenv)
+	built, err := wire(pool, getenv)
 	if err != nil {
 		return err
 	}
+
+	jobs := built.jobs
 
 	listener, err := listen(ctx, "tcp", ":"+cmp.Or(getenv("PORT"), defaultPort))
 	if err != nil {
@@ -90,8 +95,7 @@ func serve(ctx context.Context, getenv func(string) string) error {
 		return fmt.Errorf("jobs: %w", err)
 	}
 
-	cal := calendar.New(calendar.ConfigFromEnv(getenv), pool)
-	srv := &http.Server{Handler: router(pool, jobs, signIn, hours, cal), ReadHeaderTimeout: readTimeout}
+	srv := &http.Server{Handler: router(pool, built), ReadHeaderTimeout: readTimeout}
 
 	return serveUntilDone(ctx, srv, listener, jobs)
 }
@@ -118,41 +122,52 @@ func serveUntilDone(ctx context.Context, srv *http.Server, listener net.Listener
 	return errors.Join(serveErr, srv.Shutdown(shutdownCtx), jobs.Stop(shutdownCtx))
 }
 
+// nodes are the product nodes wired on one pool, and River with every
+// node's workers.
+type nodes struct {
+	signIn *auth.Auth
+	hours  *availability.Availability
+	cal    *calendar.Calendar
+	book   *booking.Booking
+	jobs   *river.Client[pgx.Tx]
+}
+
 // router is the shell with every node built so far mounted on it.
-func router(
-	pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], signIn *auth.Auth, hours *availability.Availability,
-	cal *calendar.Calendar,
-) http.Handler {
+func router(pool *pgxpool.Pool, n nodes) http.Handler {
 	return web.NewRouter(web.Deps{
-		DB: pool, Jobs: jobs,
-		Middleware: []func(http.Handler) http.Handler{signIn.Middleware},
-		Routes:     []func(chi.Router){signIn.Routes(jobs), hours.Routes(), cal.Routes()},
+		DB: pool, Jobs: n.jobs,
+		Middleware: []func(http.Handler) http.Handler{n.signIn.Middleware},
+		Routes: []func(chi.Router){
+			n.signIn.Routes(n.jobs), n.hours.Routes(), n.cal.Routes(), n.book.Routes(n.jobs),
+		},
 	})
 }
 
 // wire builds the nodes on pool and River with every node's workers.
-func wire(
-	pool *pgxpool.Pool, getenv func(string) string,
-) (*auth.Auth, *availability.Availability, *river.Client[pgx.Tx], error) {
+func wire(pool *pgxpool.Pool, getenv func(string) string) (nodes, error) {
 	mailer, err := mail.New(mail.ConfigFromEnv(getenv))
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("mail: %w", err)
+		return nodes{}, fmt.Errorf("mail: %w", err)
 	}
 
 	// An unknown CALENDEX_TIME_ZONE stops the boot (rails availability README).
 	hours, err := availability.New(availability.ConfigFromEnv(getenv), pool)
 	if err != nil {
-		return nil, nil, nil, err //nolint:wrapcheck // availability names itself in the error.
+		return nodes{}, err //nolint:wrapcheck // availability names itself in the error.
 	}
 
-	signIn := auth.New(auth.ConfigFromEnv(getenv), pool, mailer)
+	n := nodes{signIn: auth.New(auth.ConfigFromEnv(getenv), pool, mailer), hours: hours}
+	n.cal = calendar.New(calendar.ConfigFromEnv(getenv), pool)
+	n.book = booking.New(booking.ConfigFromEnv(getenv), pool, booking.Deps{Hours: hours, Calendar: n.cal, Mailer: mailer})
+
 	workers := river.NewWorkers()
-	signIn.AddWorkers(workers)
+	n.signIn.AddWorkers(workers)
+	n.book.AddWorkers(workers)
 
-	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{Queues: queues, Workers: workers})
+	n.jobs, err = river.NewClient(riverpgxv5.New(pool), &river.Config{Queues: queues, Workers: workers})
 	if err != nil {
-		return nil, nil, nil, fmt.Errorf("jobs: %w", err)
+		return nodes{}, fmt.Errorf("jobs: %w", err)
 	}
 
-	return signIn, hours, jobs, nil
+	return n, nil
 }
