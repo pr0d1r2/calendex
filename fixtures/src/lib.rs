@@ -1,9 +1,81 @@
 //! fake Google: forged Calendar v3 and OAuth 2.0 endpoints served from
 //! `fixtures/google/*.json` (fixtures §G, root C5).
 
+mod calendar;
+pub mod time;
+
 use std::time::Duration;
 
 use axum::Router;
+use axum::body::Body;
+use axum::http::{HeaderMap, StatusCode, header};
+use axum::response::Response;
+use axum::routing::post;
+use serde_json::{Value, json};
+
+/// The forged responses, compiled in from `fixtures/google/` as committed.
+pub mod fixture {
+    use serde_json::Value;
+
+    pub const FREEBUSY: &[u8] = include_bytes!("../google/freebusy.json");
+    pub const ERROR_401: &[u8] = include_bytes!("../google/error-401.json");
+
+    pub fn freebusy() -> Value {
+        serde_json::from_slice(FREEBUSY).expect("freebusy.json parses")
+    }
+}
+
+const JSON: &str = "application/json; charset=UTF-8";
+
+/// A response with `bytes` as its JSON body.
+fn bytes_response(status: StatusCode, bytes: &'static [u8]) -> Response {
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, JSON)
+        .body(Body::from(bytes))
+        .expect("static response")
+}
+
+/// `value` as pretty JSON with a final newline, as the fixtures are written.
+fn json_response(status: StatusCode, value: &Value) -> Response {
+    let mut body = serde_json::to_vec_pretty(value).expect("JSON serialises");
+    body.push(b'\n');
+    Response::builder()
+        .status(status)
+        .header(header::CONTENT_TYPE, JSON)
+        .body(Body::from(body))
+        .expect("JSON response")
+}
+
+/// Google's error envelope for a status the fixtures do not hold.
+fn google_error(status: StatusCode, message: &str, reason: &str) -> Response {
+    let canonical = match status {
+        StatusCode::BAD_REQUEST => "INVALID_ARGUMENT",
+        StatusCode::NOT_FOUND => "NOT_FOUND",
+        _ => "UNKNOWN",
+    };
+    json_response(
+        status,
+        &json!({
+            "error": {
+                "code": status.as_u16(),
+                "message": message,
+                "errors": [{ "message": message, "domain": "global", "reason": reason }],
+                "status": canonical,
+            }
+        }),
+    )
+}
+
+/// The access token `expired` → 401 with `error-401.json` (fixtures C3).
+fn unauthorized(headers: &HeaderMap) -> Option<Response> {
+    let token = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.strip_prefix("Bearer "))
+        .map(str::trim);
+    (token == Some("expired")).then(|| bytes_response(StatusCode::UNAUTHORIZED, fixture::ERROR_401))
+}
 
 /// What the router needs to know.
 #[derive(Clone, Debug, Default)]
@@ -50,5 +122,5 @@ impl Settings {
 
 /// The fake Google router.
 pub fn app(_config: Config) -> Router {
-    Router::new()
+    Router::new().route("/calendar/v3/freeBusy", post(calendar::free_busy))
 }
