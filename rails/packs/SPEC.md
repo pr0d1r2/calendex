@@ -38,7 +38,7 @@ V1: boundary tool config = C1 graph exactly.
 | M2 | hub config | T1 | V1 green |
 
 id|status|task|cites
-T1|.|boundary config from C1|V1
+T1|x|boundary config from C1|V1
 
 ## §B BUGS
 

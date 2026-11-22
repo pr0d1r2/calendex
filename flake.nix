@@ -89,16 +89,22 @@
               # Every tool and cache stays inside the checkout (nix C2): no
               # global gems, hex archives or Go module cache.
               shellHook = (old.shellHook or "") + ''
-                export CALENDEX_ROOT="$PWD"
-                export PGDATA="$PWD/.data/postgres"
-                export PGHOST="$PWD/.data"
-                export BUNDLE_PATH="$PWD/.data/bundle"
-                export GEM_HOME="$PWD/.data/gems"
-                export MIX_HOME="$PWD/.data/mix"
-                export HEX_HOME="$PWD/.data/hex"
-                export GOPATH="$PWD/.data/go"
-                export GOFLAGS="-modcacherw"
-                export CARGO_HOME="$PWD/.data/cargo"
+                    export CALENDEX_ROOT="$PWD"
+                    export PGDATA="$PWD/.data/postgres"
+                    export PGHOST="$PWD/.data"
+                    export BUNDLE_PATH="$PWD/.data/bundle"
+                    export GEM_HOME="$PWD/.data/gems"
+                    export MIX_HOME="$PWD/.data/mix"
+                    export HEX_HOME="$PWD/.data/hex"
+                    export GOPATH="$PWD/.data/go"
+                    export GOFLAGS="-modcacherw"
+                    export CARGO_HOME="$PWD/.data/cargo"
+                # A linked worktree is a wave worker: it shares the main checkout's
+                # PostgreSQL, so its test databases carry its own suffix (B4).
+                if [ "$(git rev-parse --git-dir 2>/dev/null)" != "$(git rev-parse --git-common-dir 2>/dev/null)" ]; then
+                  CALENDEX_WORKER="_$(basename "$PWD" | tr -c 'a-z0-9_' '_' | cut -c1-24)"
+                  export CALENDEX_WORKER
+                fi
               '';
             });
       });
