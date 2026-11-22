@@ -10,6 +10,7 @@ rel|path|lens
 up|.|-
 self|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
 sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
+sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
 
 ## §C CONSTRAINTS
 

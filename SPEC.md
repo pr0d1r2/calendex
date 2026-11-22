@@ -9,6 +9,7 @@
 dir|owns|⊥owns|tokens
 nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose|gate config (`scripts`), app code (`rails`, `phoenix`, `go`)|-
 scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder|toolchains (`nix`), app code|-
+fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`|app code, bench scripts|-
 
 ## §N NAV
 
