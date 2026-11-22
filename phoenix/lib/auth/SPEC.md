@@ -35,9 +35,10 @@ V2: ∀ `/admin/*` w/o session → 303 `/login` (`.:V11`).
 | M4 | auth node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|magic link issue & redeem|V1
-T2|.|admin guard & CSRF|V2
+T1|x|magic link issue & redeem|V1
+T2|x|admin guard & CSRF|V2
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|Boundary refused `CalendexWeb.Router` naming node controllers: compiled routes call them, shell depends on no node (phoenix C2) ∴ router = own top-level boundary, checks off|-
