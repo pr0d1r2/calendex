@@ -179,6 +179,14 @@ Environment only, the same names in both builds:
     Phoenix) and skipped when the booking was cancelled or was made less
     than 24 hours before the call. Closes open question 9. Local.
 
+22. The research question: is Phoenix worth replacing Rails as the
+    fleet's web stack, and what does it take for the fleet's workflow to
+    support Elixir applications as it supports Rails ones? The Rails
+    build is the model: Phoenix copies its product, its node layout and
+    its gate. Both answers are published together: runtime numbers
+    (decision 20), agent effort and defects per build, and tooling
+    parity (decision 23). Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
