@@ -50,3 +50,6 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | phoenix | booking | `exclusion_constraint/3` returns the violation as an error, no rescue; Rails needs `rescue_from` | rails | open |
 | 2026-11-22 | phoenix | booking | async sandboxed tests expose exclusion blocking between parallel transactions; per-worker DBs hide it | rails, go | open |
 | 2026-11-22 | phoenix | booking | `mix format` inputs miss `priv/repo/seeds.exs` | phoenix (gate) | open |
+| 2026-11-22 | go | booking | River `InsertTx`: job in the same transaction as the change ∴ a refused insert leaves no job (Phoenix does the same; Rails enqueues after commit) | rails | open |
+| 2026-11-22 | go | booking | no `db:seed` in Go ∴ contract seed via psql; candidate: one `bench/seed.sql` for all builds | go, bench | open |
+| 2026-11-22 | go | booking | global advisory lock removes the deadlock but serialises every booking write: a mechanism other builds lack (root C4) ∴ retry-only like the others | go | open |

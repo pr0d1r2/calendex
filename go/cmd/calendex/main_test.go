@@ -82,6 +82,13 @@ func TestRunServesUntilCancelled(t *testing.T) {
 		t.Fatal("GET /oauth/callback did not reach /login; is the calendar node mounted?")
 	}
 
+	// The booking node is mounted: / lists event types, an unknown slug
+	// is its 404 page (root §I).
+	if !served(ctx, "http://127.0.0.1:"+port+"/", http.StatusOK) ||
+		!served(ctx, "http://127.0.0.1:"+port+"/no-such-slug", http.StatusNotFound) {
+		t.Fatal("GET / or /no-such-slug did not reach booking; is the booking node mounted?")
+	}
+
 	cancel()
 
 	if status := <-done; status != 0 {

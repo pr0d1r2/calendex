@@ -124,6 +124,157 @@ ALTER SEQUENCE public.availability_rules_id_seq OWNED BY public.availability_rul
 
 
 --
+-- Name: bookings; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.bookings (
+    id bigint NOT NULL,
+    event_type_id bigint NOT NULL,
+    start_at timestamp(6) without time zone NOT NULL,
+    end_at timestamp(6) without time zone NOT NULL,
+    buffer_before interval DEFAULT '00:00:00'::interval NOT NULL,
+    buffer_after interval DEFAULT '00:00:00'::interval NOT NULL,
+    name character varying NOT NULL,
+    email character varying NOT NULL,
+    answers jsonb DEFAULT '{}'::jsonb NOT NULL,
+    tz character varying NOT NULL,
+    token_sha256 character varying NOT NULL,
+    google_event_id character varying,
+    meet_url character varying,
+    cancelled_at timestamp(6) without time zone,
+    sequence integer DEFAULT 0 NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
+    CONSTRAINT bookings_sequence_not_negative CHECK ((sequence >= 0)),
+    CONSTRAINT bookings_start_before_end CHECK ((start_at < end_at))
+);
+
+
+--
+-- Name: TABLE bookings; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.bookings IS 'Booked meetings of the booker pages (booking §I)';
+
+
+--
+-- Name: COLUMN bookings.event_type_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.event_type_id IS 'Event type booked; no foreign key, see booking README';
+
+
+--
+-- Name: COLUMN bookings.start_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.start_at IS 'Meeting start, UTC (.:V4)';
+
+
+--
+-- Name: COLUMN bookings.end_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.end_at IS 'Meeting end, UTC, exclusive';
+
+
+--
+-- Name: COLUMN bookings.buffer_before; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.buffer_before IS 'Event type buffer before, kept free';
+
+
+--
+-- Name: COLUMN bookings.buffer_after; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.buffer_after IS 'Event type buffer after, kept free';
+
+
+--
+-- Name: COLUMN bookings.name; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.name IS 'Booker name';
+
+
+--
+-- Name: COLUMN bookings.email; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.email IS 'Booker email';
+
+
+--
+-- Name: COLUMN bookings.answers; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.answers IS 'Answers to the event type questions by key';
+
+
+--
+-- Name: COLUMN bookings.tz; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.tz IS 'Booker zone, Area/City, for pages and mail (.:V4)';
+
+
+--
+-- Name: COLUMN bookings.token_sha256; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.token_sha256 IS 'Hex SHA-256 of the booker token (.:V9)';
+
+
+--
+-- Name: COLUMN bookings.google_event_id; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.google_event_id IS 'Google event id once inserted (.:V6)';
+
+
+--
+-- Name: COLUMN bookings.meet_url; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.meet_url IS 'Meet link of the Google event (.:V6)';
+
+
+--
+-- Name: COLUMN bookings.cancelled_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.cancelled_at IS 'When the booker cancelled; null while active';
+
+
+--
+-- Name: COLUMN bookings.sequence; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.bookings.sequence IS '.ics SEQUENCE, +1 per reschedule (.:V7)';
+
+
+--
+-- Name: bookings_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.bookings_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: bookings_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.bookings_id_seq OWNED BY public.bookings.id;
+
+
+--
 -- Name: calendar_credentials; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -585,6 +736,13 @@ ALTER TABLE ONLY public.availability_rules ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: bookings id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings ALTER COLUMN id SET DEFAULT nextval('public.bookings_id_seq'::regclass);
+
+
+--
 -- Name: calendar_credentials id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -632,6 +790,22 @@ ALTER TABLE ONLY public.river_notification ALTER COLUMN id SET DEFAULT nextval('
 
 ALTER TABLE ONLY public.availability_rules
     ADD CONSTRAINT availability_rules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: bookings bookings_no_overlap; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT bookings_no_overlap EXCLUDE USING gist (tsrange((start_at - buffer_before), (end_at + buffer_after)) WITH &&) WHERE ((cancelled_at IS NULL));
+
+
+--
+-- Name: bookings bookings_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.bookings
+    ADD CONSTRAINT bookings_pkey PRIMARY KEY (id);
 
 
 --
@@ -719,6 +893,20 @@ ALTER TABLE ONLY public.river_queue
 --
 
 CREATE INDEX index_availability_rules_on_weekday_and_start_time ON public.availability_rules USING btree (weekday, start_time);
+
+
+--
+-- Name: index_bookings_on_event_type_id; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE INDEX index_bookings_on_event_type_id ON public.bookings USING btree (event_type_id);
+
+
+--
+-- Name: index_bookings_on_token_sha256; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_bookings_on_token_sha256 ON public.bookings USING btree (token_sha256);
 
 
 --

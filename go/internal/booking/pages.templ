@@ -1,0 +1,177 @@
+package booking
+
+import (
+	"calendex/internal/auth"
+	"calendex/internal/availability"
+	"calendex/internal/web"
+	"strconv"
+	"time"
+)
+
+// indexPage is GET / (rails booking README): the active event types as
+// #event-types, rows #event-type-<slug> linking /<slug>; none:
+// #no-event-types.
+templ indexPage(offerings []availability.Offering) {
+	@web.Layout("Book a meeting - Calendex") {
+		<main>
+			<h1>Book a meeting</h1>
+			if len(offerings) == 0 {
+				<p id="no-event-types">Nothing to book right now.</p>
+			} else {
+				<ul id="event-types">
+					for _, offering := range offerings {
+						<li id={ "event-type-" + offering.Slug }>
+							<a href={ templ.SafeURL("/" + offering.Slug) }>{ offering.Name }</a>
+							{ minutes(offering) }
+						</li>
+					}
+				</ul>
+			}
+		</main>
+	}
+}
+
+// slotForm is what the slot page's form shows again after a refusal.
+type slotForm struct {
+	name, email string
+	answers     map[string]string
+	errs        []string
+}
+
+// slotPage is GET /:slug (root §I, rails booking README): one form
+// #booking-form posting to /:slug/bookings with hidden tz, name, email,
+// one answers[<key>] per question, and the slot buttons as its submits;
+// #errors lists why a POST was refused (422).
+templ slotPage(w week, form slotForm) {
+	@web.Layout(w.offering.Name + " - Calendex") {
+		<main>
+			<h1>{ w.offering.Name }</h1>
+			<p>{ minutes(w.offering) }</p>
+			if len(form.errs) > 0 {
+				<div id="errors">
+					<p>The booking was not made:</p>
+					<ul>
+						for _, message := range form.errs {
+							<li>{ message }</li>
+						}
+					</ul>
+				</div>
+			}
+			<form id="booking-form" action={ templ.SafeURL("/" + w.offering.Slug + "/bookings") } accept-charset="UTF-8" method="post">
+				@auth.CSRFInput()
+				<input value={ w.zone.String() } autocomplete="off" type="hidden" name="tz" id="tz"/>
+				<p>
+					<label for="name">Your name</label>
+					<input value={ form.name } required="required" autocomplete="name" type="text" name="name" id="name"/>
+				</p>
+				<p>
+					<label for="email">Your email</label>
+					<input value={ form.email } required="required" autocomplete="email" type="email" name="email" id="email"/>
+				</p>
+				for _, question := range w.offering.Questions {
+					<p>
+						<label for={ "answers_" + question.Key }>{ question.Label }</label>
+						if question.Required {
+							(required)
+						}
+						<input
+							value={ form.answers[question.Key] }
+							required?={ question.Required }
+							autocomplete="off"
+							type="text"
+							name={ "answers[" + question.Key + "]" }
+							id={ "answers_" + question.Key }
+						/>
+					</p>
+				}
+				<p>Pick a time to book it</p>
+				@days(w, "/"+w.offering.Slug)
+			</form>
+		</main>
+	}
+}
+
+// days is the week's slots (rails booking README): #time-zone,
+// #google-notice when the fake Google failed, #previous-week and
+// #next-week, one section #day-YYYY-MM-DD per date, each slot a submit
+// `start_at` = ISO 8601 UTC with id slot-<unix>, showing local HH:MM.
+templ days(w week, path string) {
+	<p id="time-zone">Times in { w.zone.String() }</p>
+	if w.googleDown {
+		<p id="google-notice">The owner's calendar cannot be reached; these times may include busy ones.</p>
+	}
+	<nav id="week-nav">
+		<a id="previous-week" href={ templ.SafeURL(path + w.previous()) }>Previous week</a>
+		<a id="next-week" href={ templ.SafeURL(path + w.following()) }>Next week</a>
+	</nav>
+	for _, d := range w.days() {
+		<section id={ "day-" + d.date.Format(dateLayout) }>
+			<h2>{ d.date.Format(dayFormat) }</h2>
+			if len(d.starts) == 0 {
+				<p>No free times</p>
+			}
+			for _, start := range d.starts {
+				<button
+					type="submit"
+					name="start_at"
+					value={ start.UTC().Format(time.RFC3339) }
+					id={ "slot-" + strconv.FormatInt(start.Unix(), 10) }
+				>{ start.Format(clockFormat) }</button>
+			}
+		</section>
+	}
+}
+
+// problemPage is every refusal (rails booking README): #problem with
+// the reason, and the way back to /.
+templ problemPage(message string) {
+	@web.Layout("Calendex") {
+		<main>
+			<p id="problem">{ message }</p>
+			<p><a href="/">Back to the start</a></p>
+		</main>
+	}
+}
+
+// confirmationPage is GET /b/:token (rails booking README):
+// #booking-status with data-status, #booking-when in the booker's zone,
+// #meet-link when there is one, and while active #reschedule-link and
+// the form #cancel-form.
+templ confirmationPage(rec record, title, token string, zone *time.Location) {
+	@web.Layout("Your booking - Calendex") {
+		<main>
+			if rec.cancelled() {
+				<h1 id="booking-status" data-status="cancelled">Cancelled: { title }</h1>
+			} else {
+				<h1 id="booking-status" data-status="active">Booked: { title }</h1>
+			}
+			<p id="booking-when">{ when(rec.StartAt, rec.EndAt, zone) } ({ rec.TZ })</p>
+			if rec.MeetURL != "" && !rec.cancelled() {
+				<p><a id="meet-link" href={ templ.SafeURL(rec.MeetURL) }>Google Meet</a></p>
+			}
+			if !rec.cancelled() {
+				<p><a id="reschedule-link" href={ templ.SafeURL("/b/" + token + "/reschedule") }>Pick another time</a></p>
+				<form class="button_to" method="post" action={ templ.SafeURL("/b/" + token + "/cancel") } id="cancel-form">
+					<button type="submit">Cancel the booking</button>
+					@auth.CSRFInput()
+				</form>
+			}
+		</main>
+	}
+}
+
+// reschedulePage is GET /b/:token/reschedule (rails booking README): the
+// slot week in one form #reschedule-form posting start_at to
+// /b/:token/reschedule, and #keep-time back to the booking.
+templ reschedulePage(w week, token string) {
+	@web.Layout("Reschedule - Calendex") {
+		<main>
+			<h1>Pick a new time for { w.offering.Name }</h1>
+			<p><a id="keep-time" href={ templ.SafeURL("/b/" + token) }>Keep the current time</a></p>
+			<form id="reschedule-form" action={ templ.SafeURL("/b/" + token + "/reschedule") } accept-charset="UTF-8" method="post">
+				@auth.CSRFInput()
+				@days(w, "/b/"+token+"/reschedule")
+			</form>
+		</main>
+	}
+}

@@ -73,6 +73,41 @@ type AvailabilityRule struct {
 	UpdatedAt time.Time
 }
 
+// Booked meetings of the booker pages (booking §I)
+type Booking struct {
+	ID int64
+	// Event type booked; no foreign key, see booking README
+	EventTypeID int64
+	// Meeting start, UTC (.:V4)
+	StartAt time.Time
+	// Meeting end, UTC, exclusive
+	EndAt time.Time
+	// Event type buffer before, kept free
+	BufferBefore pgtype.Interval
+	// Event type buffer after, kept free
+	BufferAfter pgtype.Interval
+	// Booker name
+	Name string
+	// Booker email
+	Email string
+	// Answers to the event type questions by key
+	Answers []byte
+	// Booker zone, Area/City, for pages and mail (.:V4)
+	Tz string
+	// Hex SHA-256 of the booker token (.:V9)
+	TokenSha256 string
+	// Google event id once inserted (.:V6)
+	GoogleEventID pgtype.Text
+	// Meet link of the Google event (.:V6)
+	MeetUrl pgtype.Text
+	// When the booker cancelled; null while active
+	CancelledAt *time.Time
+	// .ics SEQUENCE, +1 per reschedule (.:V7)
+	Sequence  int32
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 // Owner Google OAuth tokens, one row while connected (.:V10)
 type CalendarCredential struct {
 	ID int64
