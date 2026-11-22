@@ -44,8 +44,8 @@ V3: latency = `FAKE_GOOGLE_LATENCY_MS` ± 5 ms.
 | M1 | fake Google | T1, T2 | ∀ §I path green |
 
 id|status|task|cites
-T1|.|forged JSON fixtures|V1
-T2|.|axum server & tests|V1,V2,V3
+T1|x|forged JSON fixtures|V1
+T2|x|axum server & tests|V1,V2,V3
 
 ## §B BUGS
 
