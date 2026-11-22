@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
 	"net/http"
 	"time"
 )
@@ -13,6 +14,24 @@ import (
 // write and read together (calendar:V3, .:V5). A refresh and its retry are
 // separate requests, each with its own Timeout.
 const Timeout = 2 * time.Second
+
+// newClient is the one client for every call to Google, API and OAuth
+// (calendar:V4). Its transport keeps every connection a call leaves idle,
+// so the idle pool grows to the peak of concurrent calls and each later
+// call reuses one; idle connections close after the default 90 s.
+// http.DefaultTransport keeps 2 per host and closes the rest, so under load
+// nearly every call dialled and its closed socket sat in TIME_WAIT until
+// the machine ran out of ephemeral ports (calendar B1). No C8 quantity
+// bounds that peak: the server caps no in-flight requests and a call holds
+// no DB connection, so a pool sized to GOMAXPROCS still churns.
+func newClient() *http.Client {
+	transport, _ := http.DefaultTransport.(*http.Transport)
+	transport = transport.Clone()
+	transport.MaxIdleConns = 0 // no total cap
+	transport.MaxIdleConnsPerHost = math.MaxInt
+
+	return &http.Client{Timeout: Timeout, Transport: transport}
+}
 
 // ErrGoogle is every Google failure (calendar §I "| error"): unreachable,
 // over Timeout, a body that is not JSON, any non-2xx answer, a refused
@@ -65,7 +84,7 @@ func New(cfg Config, db queries.DBTX) *Calendar {
 		db:     db,
 		cfg:    cfg,
 		sealer: newSealer(cfg.SecretKey),
-		http:   &http.Client{Timeout: Timeout},
+		http:   newClient(),
 		now:    time.Now,
 	}
 }
