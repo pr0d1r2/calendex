@@ -164,6 +164,16 @@ Environment only, the same names in both builds:
     the Swoosh local mailbox. No SMTP provider is chosen until
     deployment (decision 16). Local.
 
+20. Comparison method: k6 drives the load, the same scripts for both
+    builds. Scenarios: the slot page, a single booking, and 50 bookers
+    racing for one slot (exactly one wins, both builds). Published per
+    build: p50, p95 and p99 latency, sustained throughput, peak
+    throughput within a p95 budget, memory, and error rate. Builds run
+    one at a time on the same machine (decision 17), each scenario at
+    least 5 times; the median and the spread are published with the
+    machine model, OS and every tool version. Closes open question 7.
+    Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -185,9 +195,7 @@ Environment only, the same names in both builds:
 4. Database. Closed by decision 13.
 5. Owner sign-in. Closed by decision 14.
 6. Hosting. Closed by decision 16: deferred.
-7. Comparison method: which load tool, which scenarios (slot page,
-   booking under contention), which numbers are published, and on what
-   hardware?
+7. Comparison method. Closed by decision 20.
 8. Licence. Closed by decision 15.
 9. Emails: provider closed by decision 19. Still open: is a reminder
    before the call in scope?
