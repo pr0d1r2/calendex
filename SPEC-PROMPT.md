@@ -144,6 +144,12 @@ Environment only, the same names in both builds:
     product scope stays as sketched. Closes open question 6. Amends
     decisions 4, 5 and 7. Local.
 
+17. Simple enough to compare on one machine: both builds, PostgreSQL,
+    the fake Google server (decision 18) and k6 run on the same
+    hardware. Neither build adds a cache, a search engine or any service
+    the other lacks; framework defaults only. A feature that one stack
+    makes much harder than the other is cut, not worked around. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
