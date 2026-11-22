@@ -1,0 +1,6 @@
+# The mail pack's settings from root §I env, read once at boot by
+# config/initializers/mailing.rb (the one place mail reads ENV). Defaults
+# are the local services (root §I ports) and the contract suite's owner.
+shared:
+  owner_email: <%= ENV.fetch("CALENDEX_OWNER_EMAIL", "owner@example.com") %>
+  smtp_url: <%= ENV.fetch("SMTP_URL", "smtp://localhost:1025") %>

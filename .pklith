@@ -137,6 +137,9 @@ yaml|-|-|.markdownlint.yaml only, read by markdownlint
 # until the wave that adds the first one gives its pack a row like
 # path:rails/app/**/*.rb (a row matching no file is stale).
 path:rails/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
+path:rails/packs/mail/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
+path:rails/packs/mail/config/**/*.rb|rubocop, packwerk-check, eager-load, rspec|-|-
+path:rails/packs/mail/config/**/*.yml|yamllint, rspec|-|-
 path:rails/lib/**/*.rb|rubocop, reek, flog, flay, packwerk-check, rspec|-|-
 path:rails/db/schema.rb|rails-schema, database-consistency|-|-
 path:rails/db/**/*.rb|rubocop, rails-schema|-|-
