@@ -15,6 +15,7 @@ gen-check|gate|-|-|pklith gen --check|-|-|a step in hk.pklith.pkl no longer matc
 pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith, or a row matches nothing
 names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
+json-parse|lint|jq|**/*.json|jq empty {{files}}|-|-|JSON does not parse (fixtures/google forged responses, fixtures:T1)
 
 ## rules
 id|kind|select|target|except
@@ -27,6 +28,7 @@ bats|bats-parse, bats-changed|-|-
 editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
 gitignore|-|-|git configuration; hygiene steps only
+json|json-parse|-|-
 md|markdownlint|-|-
 nix|nixfmt, statix, deadnix|-|-
 path:**/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-nav, sherd-budget|-|-
