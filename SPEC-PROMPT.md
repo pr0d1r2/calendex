@@ -97,11 +97,13 @@ Environment only, the same names in both builds:
 3. Minimal functionality only: enough to book real calls with
    recruiters. Local.
 4. The Rails build goes to production first and books the owner's real
-   calls. Local.
+   calls. Local. Amended by decision 16: production is deferred.
 5. The Elixir build reaches production parity with the Rails build and
-   may replace it. Local.
+   may replace it. Local. Amended by decision 16: parity is feature
+   parity, checked locally.
 6. Both builds are open source. Local.
-7. Hosted on the owner's own domain. Local.
+7. Hosted on the owner's own domain. Local. Amended by decision 16:
+   deferred.
 8. No branding until both builds work; plain UI. Local.
 9. Both builds are compared side by side and the comparison is
    published. Local.
@@ -136,6 +138,12 @@ Environment only, the same names in both builds:
 15. Licence: MIT, one `LICENSE` at the root covering both builds and
     the benchmark. Closes open question 8. Local.
 
+16. Scope is local: both builds run and are benchmarked on the owner's
+    development machine. Production deployment is deferred, with no
+    date; no server, domain or real mail provider is chosen now. The
+    product scope stays as sketched. Closes open question 6. Amends
+    decisions 4, 5 and 7. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -156,8 +164,7 @@ Environment only, the same names in both builds:
 3. Video link. Closed by decision 12.
 4. Database. Closed by decision 13.
 5. Owner sign-in. Closed by decision 14.
-6. Hosting: which machine or provider, and is it deployed through nix?
-   Which domain and subdomain?
+6. Hosting. Closed by decision 16: deferred.
 7. Comparison method: which load tool, which scenarios (slot page,
    booking under contention), which numbers are published, and on what
    hardware?
