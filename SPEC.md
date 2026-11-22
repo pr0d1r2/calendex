@@ -11,6 +11,7 @@ nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fa
 scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder|toolchains (`nix`), app code|-
 fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`|app code, bench scripts|-
 bench|k6 scripts, shared contract suite, seed data, results & effort log|app code, services (`nix`)|-
+rails|rails build: Rails 8, Hotwire, Solid Queue|product law (root), other builds|-
 
 ## §N NAV
 
