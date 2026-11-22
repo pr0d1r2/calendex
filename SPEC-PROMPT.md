@@ -127,6 +127,10 @@ Environment only, the same names in both builds:
     on Solid Queue over the same PostgreSQL; Phoenix jobs run on Oban.
     Closes open question 4. Local.
 
+14. The owner signs in with a magic link sent to `CALENDEX_OWNER_EMAIL`.
+    No password is stored. Google OAuth serves the calendar only, never
+    sign-in. Closes open question 5. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -146,8 +150,7 @@ Environment only, the same names in both builds:
 2. External calendar. Closed by decision 12.
 3. Video link. Closed by decision 12.
 4. Database. Closed by decision 13.
-5. Owner sign-in: a single password from the environment, a magic link
-   by email, or Google sign-in?
+5. Owner sign-in. Closed by decision 14.
 6. Hosting: which machine or provider, and is it deployed through nix?
    Which domain and subdomain?
 7. Comparison method: which load tool, which scenarios (slot page,
