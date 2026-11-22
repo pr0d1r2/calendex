@@ -244,6 +244,42 @@ teardown() {
   grep -q '^- fake Google latency 0 ms (root V13): supplementary, root C17 decides at 50 ms (bench:C7)' "$BENCH_OUT/summary.md"
 }
 
+@test "--summary rebuilds summary.md from the rows already in BENCH_OUT and runs nothing" {
+  BENCH_SCENARIOS="slots booking" BENCH_BUILDS="go rails" run bash "$script" --smoke 2
+  [ "$status" -eq 0 ]
+  cp "$BENCH_OUT/summary.md" "$BATS_TEST_TMPDIR/summary.before"
+  rm "$BENCH_OUT/summary.md"
+  : >"$CALLS"
+  BENCH_SCENARIOS="slots booking" run bash "$script" --summary
+  [ "$status" -eq 0 ]
+  [ ! -s "$CALLS" ]
+  grep -q '^| rails | 2 |' "$BENCH_OUT/summary.md"
+  grep -q '^| go | 2 |' "$BENCH_OUT/summary.md"
+  grep -q '^## Single booking' "$BENCH_OUT/summary.md"
+  grep -q '^- 2 run(s) per scenario per build' "$BENCH_OUT/summary.md"
+  grep -q '^Rebuilt from the rows in this directory' "$BENCH_OUT/summary.md"
+}
+
+@test "every run and every slot step gets start and end epoch seconds in times.tsv" {
+  STUB_K6_STEPS=1 BENCH_SCENARIOS="slots race" BENCH_BUILDS=go run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  t=$BENCH_OUT/times.tsv
+  [ "$(head -n 1 "$t")" = "$(printf 'build\tscenario\trun\tstep_rate\tstart_epoch_s\tend_epoch_s')" ]
+  jq -e '(.start_epoch_s | type == "number") and .end_epoch_s > .start_epoch_s' "$BENCH_OUT/go/race-1.row.json"
+  awk -F'\t' '$1 == "go" && $2 == "race" && $3 == 1 && $4 == "-" && $6 > $5 { ok = 1 } END { exit !ok }' "$t"
+  awk -F'\t' '$2 == "slots" && $4 == "-" { run = 1 } $2 == "slots" && $4 == 5 { s5 = $5; e5 = $6 } $2 == "slots" && $4 == 10 { s10 = $5 }
+    function near(a, b) { return a - b < 0.01 && b - a < 0.01 }
+    END { exit !(run && near(e5 - s5, 1) && near(s10, e5)) }' "$t"
+}
+
+@test "--summary without an existing BENCH_OUT, or with a run count, is refused" {
+  run bash "$script" --summary
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no rows"* ]]
+  run bash "$script" --summary 3
+  [ "$status" -eq 2 ]
+}
+
 @test "a fake latency that is not whole milliseconds is refused before anything runs" {
   BENCH_FAKE_LATENCY_MS=fast run bash "$script" --smoke
   [ "$status" -eq 2 ]

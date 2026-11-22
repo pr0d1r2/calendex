@@ -19,7 +19,11 @@ bookings. The contract week and the weeks `booking.js` books stay empty.
 ran), `versions.md` and `config-<build>.md` (each build's effective server
 settings, root C8). The k6 logs and the raw `.mem` and `.cpu` samples stay
 local (`.gitignore`). A rerun of part of a run goes to its own directory
-(`BENCH_OUT`), so the published one stays as it was.
+(`BENCH_OUT`), so the published one stays as it was. `times.tsv` gives
+the start and end epoch seconds of every run and every slot step, to line
+them up with other samples of the machine. Builds run on their own (one
+`BENCH_BUILDS` each) can be merged into one directory; `bench.sh
+--summary` then rebuilds its `summary.md` and `times.tsv` from the rows.
 
 `tests.md` (bench:V4, root V16), per build: examples, test:code LOC, suite
 time serial and parallel, coverage, gate time, mutation score, flaky
@@ -74,7 +78,7 @@ request, as a client without keep-alive does.
 
 | script | usage | environment |
 |---|---|---|
-| `bench.sh` | `[--smoke] [runs]` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `BENCH_COOLDOWN`, and each k6 script's own variables |
+| `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `BENCH_COOLDOWN`, and each k6 script's own variables |
 | `run.sh` | `rails\|phoenix\|go` | `BENCH_RESULTS`, `BENCH_CORES`, `BENCH_BOOT_TIMEOUT` |
 | `stop.sh` | `rails\|phoenix\|go` | `BENCH_STOP_TIMEOUT` |
 | `run-race.sh` | `rails\|phoenix\|go [runs]` | `RACE_OUT` |
