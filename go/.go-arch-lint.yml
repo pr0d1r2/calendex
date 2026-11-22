@@ -39,8 +39,10 @@ deps:
   db:
     mayDependOn: [db]
   # mail → - : no entry, so mail may use no node; web likewise.
+  # auth's own sqlc package (auth/queries) is inside the component; the
+  # self edge, as db's, is not a graph edge.
   auth:
-    mayDependOn: [mail]
+    mayDependOn: [mail, auth]
   availability:
     mayDependOn: [auth]
   calendar:

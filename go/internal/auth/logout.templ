@@ -1,0 +1,16 @@
+package auth
+
+// LogoutForm is the sign-out button every admin page renders (rails auth
+// README: id logout-form): a POST to /logout carrying the CSRF token.
+templ LogoutForm() {
+	<form id="logout-form" action="/logout" method="post">
+		@CSRFInput()
+		<button type="submit">Sign out</button>
+	</form>
+}
+
+// CSRFInput is the hidden authenticity_token field every state-changing
+// form carries (.:V11), the request's CSRF token as its value.
+templ CSRFInput() {
+	<input type="hidden" name={ CSRFField } value={ CSRFToken(ctx) }/>
+}

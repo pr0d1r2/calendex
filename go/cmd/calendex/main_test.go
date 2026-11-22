@@ -13,6 +13,12 @@ import (
 	"github.com/riverqueue/river"
 )
 
+// databaseURL is the variable naming the database run connects to.
+const databaseURL = "DATABASE_URL"
+
+// portVar is the variable naming the port run listens on.
+const portVar = "PORT"
+
 func env(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
@@ -33,7 +39,7 @@ func freePort(t *testing.T) string {
 }
 
 func TestMainExitsWithRunsStatus(t *testing.T) {
-	t.Setenv("DATABASE_URL", "postgres://%zz")
+	t.Setenv(databaseURL, "postgres://%zz")
 
 	var status int
 
@@ -56,7 +62,7 @@ func TestRunServesUntilCancelled(t *testing.T) {
 	done := make(chan int, 1)
 
 	go func() {
-		done <- run(ctx, env(map[string]string{"DATABASE_URL": testdb.URL(t), "PORT": port}), &bytes.Buffer{})
+		done <- run(ctx, env(map[string]string{databaseURL: testdb.URL(t), portVar: port}), &bytes.Buffer{})
 	}()
 
 	url := "http://127.0.0.1:" + port + "/up"
@@ -95,7 +101,7 @@ func TestRunReportsAListenError(t *testing.T) {
 
 	var stderr bytes.Buffer
 
-	status := run(context.Background(), env(map[string]string{"PORT": "not-a-port"}), &stderr)
+	status := run(context.Background(), env(map[string]string{portVar: "not-a-port"}), &stderr)
 	if status != 1 || !strings.Contains(stderr.String(), "calendex: listen:") {
 		t.Fatalf("run() = %d, %q; want 1 and a listen error", status, stderr.String())
 	}
@@ -112,5 +118,52 @@ func TestRunReportsABadQueueConfig(t *testing.T) {
 	status := run(context.Background(), env(map[string]string{}), &stderr)
 	if status != 1 || !strings.Contains(stderr.String(), "calendex: jobs:") {
 		t.Fatalf("run() = %d, %q; want 1 and a jobs error", status, stderr.String())
+	}
+}
+
+func TestRunReportsABadSMTPURL(t *testing.T) {
+	t.Parallel()
+
+	var stderr bytes.Buffer
+
+	status := run(context.Background(), env(map[string]string{"SMTP_URL": "smtp://"}), &stderr)
+	if status != 1 || !strings.Contains(stderr.String(), "calendex: mail:") {
+		t.Fatalf("run() = %d, %q; want 1 and a mail error", status, stderr.String())
+	}
+}
+
+func TestRunReportsJobsThatCannotStart(t *testing.T) {
+	t.Parallel()
+
+	var stderr bytes.Buffer
+
+	status := run(context.Background(), env(map[string]string{
+		databaseURL: "postgres://postgres@127.0.0.1:1/none?connect_timeout=1", portVar: freePort(t),
+	}), &stderr)
+	if status != 1 || !strings.Contains(stderr.String(), "calendex: jobs:") {
+		t.Fatalf("run() = %d, %q; want 1 and a jobs error", status, stderr.String())
+	}
+}
+
+// failingListener accepts nothing: Serve returns its first Accept error.
+type failingListener struct{ net.Listener }
+
+func (failingListener) Accept() (net.Conn, error) { return nil, net.ErrClosed }
+
+func TestRunReportsAServeError(t *testing.T) {
+	saved := listen
+	listen = func(ctx context.Context, network, _ string) (net.Listener, error) {
+		listener, err := saved(ctx, network, "127.0.0.1:0")
+
+		return failingListener{listener}, err
+	}
+
+	t.Cleanup(func() { listen = saved })
+
+	var stderr bytes.Buffer
+
+	status := run(context.Background(), env(map[string]string{databaseURL: testdb.URL(t)}), &stderr)
+	if status != 1 || !strings.Contains(stderr.String(), "calendex: serve:") {
+		t.Fatalf("run() = %d, %q; want 1 and a serve error", status, stderr.String())
 	}
 }

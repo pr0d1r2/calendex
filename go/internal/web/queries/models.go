@@ -59,6 +59,19 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+// Owner magic-link tokens, SHA-256 only (.:V9)
+type LoginToken struct {
+	ID int64
+	// Hex SHA-256 of the mailed token
+	TokenSha256 string
+	// Issued at + 15 minutes
+	ExpiresAt pgtype.Timestamp
+	// Set when redeemed; a used token never signs in again
+	UsedAt    pgtype.Timestamp
+	CreatedAt pgtype.Timestamp
+	UpdatedAt pgtype.Timestamp
+}
+
 type RiverJob struct {
 	ID           int64
 	State        RiverJobState
