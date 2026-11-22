@@ -8,6 +8,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 )
 
@@ -19,6 +20,29 @@ func get(t *testing.T, pool *pgxpool.Pool, path string) *httptest.ResponseRecord
 	web.NewRouter(web.Deps{DB: pool}).ServeHTTP(rec, req)
 
 	return rec
+}
+
+func TestRouterMountsTheNodesMiddlewareAndRoutes(t *testing.T) {
+	t.Parallel()
+
+	tag := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Set("X-Node", "seen")
+			next.ServeHTTP(w, r)
+		})
+	}
+	mount := func(router chi.Router) {
+		router.Get("/node", func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusTeapot) })
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/node", nil)
+	web.NewRouter(web.Deps{Middleware: []func(http.Handler) http.Handler{tag}, Routes: []func(chi.Router){mount}}).
+		ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusTeapot || rec.Header().Get("X-Node") != "seen" {
+		t.Fatalf("GET /node = %d, X-Node %q; want 418 through the middleware", rec.Code, rec.Header().Get("X-Node"))
+	}
 }
 
 func TestRouterAnswers404OffItsRoutes(t *testing.T) {

@@ -1,0 +1,22 @@
+package auth
+
+import "calendex/internal/web"
+
+// LoginPage is GET /login (root §I): the email form posting to /login,
+// with notice above it when there is one (ids per rails auth README).
+templ LoginPage(notice string) {
+	@web.Layout("Sign in - Calendex") {
+		<main>
+			<h1>Sign in</h1>
+			if notice != "" {
+				<p id="login-notice">{ notice }</p>
+			}
+			<form id="login-form" action="/login" method="post">
+				@CSRFInput()
+				<label for="email">Email</label>
+				<input type="email" id="email" name="email" required autocomplete="email"/>
+				<input type="submit" value="Email me a sign-in link"/>
+			</form>
+		</main>
+	}
+}

@@ -3,17 +3,23 @@
 package main
 
 import (
+	"calendex/internal/auth"
+	"calendex/internal/mail"
 	"calendex/internal/web"
 	"cmp"
 	"context"
+	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
 	"syscall"
 	"time"
 
+	"github.com/go-chi/chi/v5"
+	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
@@ -23,13 +29,21 @@ const (
 	defaultPort     = "3103"
 	readTimeout     = 5 * time.Second
 	shutdownTimeout = 10 * time.Second
+	magicLinkJobs   = 2 // workers on the auth magic-link queue.
 )
 
 // exit ends the process; tests swap it to read the status main gives.
 var exit = os.Exit //nolint:gochecknoglobals // the one seam a test swaps to read main's status.
 
+// listen opens the server's socket; a test swaps it for one that fails.
+var listen = new(net.ListenConfig).Listen //nolint:gochecknoglobals // the seam a test swaps to fail Serve.
+
 // queues holds one River queue per job kind (go C3); nodes add theirs.
-var queues = map[string]river.QueueConfig{} //nolint:gochecknoglobals // the job wiring, read once at start.
+//
+//nolint:gochecknoglobals // the job wiring, read once at start.
+var queues = map[string]river.QueueConfig{
+	auth.MagicLinkQueue: {MaxWorkers: magicLinkJobs},
+}
 
 func main() {
 	exit(run(context.Background(), os.Getenv, os.Stderr))
@@ -57,32 +71,74 @@ func serve(ctx context.Context, getenv func(string) string) error {
 	}
 	defer pool.Close()
 
-	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{
-		Queues:  queues,
-		Workers: river.NewWorkers(),
-	})
+	signIn, jobs, err := wire(pool, getenv)
 	if err != nil {
+		return err
+	}
+
+	listener, err := listen(ctx, "tcp", ":"+cmp.Or(getenv("PORT"), defaultPort))
+	if err != nil {
+		return fmt.Errorf("listen: %w", err)
+	}
+
+	err = jobs.Start(ctx)
+	if err != nil {
+		_ = listener.Close()
+
 		return fmt.Errorf("jobs: %w", err)
 	}
 
-	srv := &http.Server{
-		Addr:              ":" + cmp.Or(getenv("PORT"), defaultPort),
-		Handler:           web.NewRouter(web.Deps{DB: pool, Jobs: jobs}),
-		ReadHeaderTimeout: readTimeout,
-	}
+	srv := &http.Server{Handler: router(pool, jobs, signIn), ReadHeaderTimeout: readTimeout}
 
-	listened := make(chan error, 1)
+	return serveUntilDone(ctx, srv, listener, jobs)
+}
 
-	go func() { listened <- srv.ListenAndServe() }()
+// serveUntilDone serves on listener until ctx ends or Serve fails, then
+// drains open requests and running jobs.
+func serveUntilDone(ctx context.Context, srv *http.Server, listener net.Listener, jobs *river.Client[pgx.Tx]) error {
+	served := make(chan error, 1)
+
+	go func() { served <- srv.Serve(listener) }()
+
+	var serveErr error
 
 	select {
-	case err := <-listened:
-		return fmt.Errorf("listen: %w", err)
+	case serveErr = <-served:
+		serveErr = fmt.Errorf("serve: %w", serveErr)
 	case <-ctx.Done():
-		// ctx is done; draining open requests needs a deadline of its own.
-		shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
-		defer cancel()
-
-		return srv.Shutdown(shutdownCtx) //nolint:wrapcheck // net/http's own error, said as is.
 	}
+
+	// ctx may be done; draining open requests and jobs needs a deadline of its own.
+	shutdownCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), shutdownTimeout)
+	defer cancel()
+
+	return errors.Join(serveErr, srv.Shutdown(shutdownCtx), jobs.Stop(shutdownCtx))
+}
+
+// router is the shell with every node built so far mounted on it.
+func router(pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], signIn *auth.Auth) http.Handler {
+	return web.NewRouter(web.Deps{
+		DB: pool, Jobs: jobs,
+		Middleware: []func(http.Handler) http.Handler{signIn.Middleware},
+		Routes:     []func(chi.Router){signIn.Routes(jobs)},
+	})
+}
+
+// wire builds the nodes on pool and River with every node's workers.
+func wire(pool *pgxpool.Pool, getenv func(string) string) (*auth.Auth, *river.Client[pgx.Tx], error) {
+	mailer, err := mail.New(mail.ConfigFromEnv(getenv))
+	if err != nil {
+		return nil, nil, fmt.Errorf("mail: %w", err)
+	}
+
+	signIn := auth.New(auth.ConfigFromEnv(getenv), pool, mailer)
+	workers := river.NewWorkers()
+	signIn.AddWorkers(workers)
+
+	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{Queues: queues, Workers: workers})
+	if err != nil {
+		return nil, nil, fmt.Errorf("jobs: %w", err)
+	}
+
+	return signIn, jobs, nil
 }

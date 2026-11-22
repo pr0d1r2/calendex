@@ -20,15 +20,25 @@ import (
 //go:embed static/*.js
 var static embed.FS
 
-// Deps is what the shell hands every node: the one pool and River on it.
+// Deps is what the shell hands every node: the one pool and River on it,
+// plus what cmd/calendex wires in from the nodes, which the shell does
+// not name (go C2): middleware on every route, then each node's routes.
 type Deps struct {
-	DB   *pgxpool.Pool
-	Jobs *river.Client[pgx.Tx]
+	DB         *pgxpool.Pool
+	Jobs       *river.Client[pgx.Tx]
+	Middleware []func(http.Handler) http.Handler
+	Routes     []func(chi.Router)
 }
 
 // NewRouter routes the root §I paths built so far.
 func NewRouter(deps Deps) http.Handler {
 	router := chi.NewRouter()
+	router.Use(deps.Middleware...)
+
+	for _, mount := range deps.Routes {
+		mount(router)
+	}
+
 	router.Get("/up", up(deps.DB))
 	router.Handle("/static/*", http.FileServerFS(static))
 

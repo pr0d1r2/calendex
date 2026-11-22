@@ -20,3 +20,8 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | rails | auth | guard inherited from `Auth::AdminController`; Phoenix modules must each remember `plug`/`on_mount` ∴ candidate custom Credo check "every /admin module uses RequireOwner" | phoenix | open |
 | 2026-11-22 | phoenix | auth | router → node controller refs are runtime dispatch: Boundary and packwerk both blind to routes; candidate: route-table check against hub graph | rails, phoenix, go | open |
 | 2026-11-22 | phoenix | auth | one-queue-per-Oban-worker Credo check still TODO (first worker landed) | phoenix | open |
+| 2026-11-22 | go | auth | single-use redeem as one conditional UPDATE checked by rows affected; Rails locks, selects, updates | rails | open |
+| 2026-11-22 | rails | auth | session, flash, CSRF ship with the stack; Go wrote ~150 lines and a late session write after the response is lost | go | open |
+| 2026-11-22 | go | auth | `CrossOriginProtection` (Fetch metadata) refuses cross-site POST even with a valid token; Rails & Phoenix lack a default | rails, phoenix | open |
+| 2026-11-22 | go | auth | guard on the whole `/admin` prefix ∴ no node can forget it (unknown /admin path w/o session → 303, not 404) | phoenix | open |
+| 2026-11-22 | go | auth | go-job-queue gate row still TODO (first River job landed; covered by a test only) | go | open |

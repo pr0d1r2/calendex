@@ -10,3 +10,19 @@ sql:
         package: queries
         out: internal/web/queries
         sql_package: pgx/v5
+  - engine: postgresql
+    schema: db/migrations
+    queries: internal/auth/queries
+    gen:
+      go:
+        package: queries
+        out: internal/auth/queries
+        sql_package: pgx/v5
+        # Times are UTC instants (.:V4); the Rails column type is
+        # timestamp without time zone, read and written as UTC.
+        overrides:
+          - db_type: pg_catalog.timestamp
+            go_type: time.Time
+          - db_type: pg_catalog.timestamp
+            go_type: { type: time.Time, pointer: true }
+            nullable: true
