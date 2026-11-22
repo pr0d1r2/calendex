@@ -3,11 +3,14 @@ package calendar
 import (
 	"errors"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -99,6 +102,49 @@ func TestPerformGivesUpAfterTheTimeout(t *testing.T) {
 	_, err := performPost(t, c, base)
 	if !errors.Is(err, ErrGoogle) || time.Since(start) > time.Second {
 		t.Fatalf("perform() = %v after %v; want ErrGoogle at the timeout", err, time.Since(start))
+	}
+}
+
+// calendar:V4, B1: concurrent calls reuse idle connections; the default
+// transport kept 2 per host and dialled one per call past that.
+func TestPerformReusesConnectionsUnderConcurrentCalls(t *testing.T) {
+	t.Parallel()
+
+	const calls, waves = 32, 4
+
+	var dials atomic.Int64
+
+	server := httptest.NewUnstartedServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		time.Sleep(20 * time.Millisecond)
+
+		_, _ = io.WriteString(w, "{}")
+	}))
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateNew {
+			dials.Add(1)
+		}
+	}
+	server.Start()
+	t.Cleanup(server.Close)
+
+	c := New(testConfig(server.URL), nil)
+
+	for range waves {
+		var wg sync.WaitGroup
+		for range calls {
+			wg.Go(func() {
+				_, err := performPost(t, c, server.URL)
+				if err != nil {
+					t.Error(err)
+				}
+			})
+		}
+
+		wg.Wait()
+	}
+
+	if got := dials.Load(); got > calls {
+		t.Fatalf("%d waves of %d calls opened %d connections; want ≤ %d, reused", waves, calls, got, calls)
 	}
 }
 

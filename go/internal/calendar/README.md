@@ -26,6 +26,14 @@ where neither said, and the places it reads Rails differently.
 - Timeout: `http.Client.Timeout` of 2 s per request covers connect,
   write and read together, stricter than Rails' 2 s for each; a refresh
   and its retry are separate requests, each with its own 2 s.
+- Connections (calendar:V4): `New` builds one `http.Client` for every
+  call, API and OAuth, on a clone of `http.DefaultTransport` with no idle
+  cap (`MaxIdleConns` 0, `MaxIdleConnsPerHost` `math.MaxInt`): the pool
+  grows to the peak of concurrent calls and idle connections close after
+  the default 90 s. The default 2 per host dialled nearly every call under
+  load and filled the ephemeral ports with TIME_WAIT (B1). No root C8
+  size bounds the peak (the server caps no in-flight requests, a call
+  holds no DB connection), so the pool is not sized to `GOMAXPROCS`.
 - Encryption (.:V10): the refresh token is sealed with AES-256-GCM from
   the standard library (`crypto/cipher.NewGCMWithRandomNonce`), Go's
   standard mechanism where Rails has Active Record Encryption. The key is
