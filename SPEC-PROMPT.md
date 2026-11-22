@@ -122,7 +122,8 @@ Environment only, the same names in both builds:
     each booking into it as an event with a Google Meet link, which the
     booker's invite carries. Recorded cassettes stand in for Google in
     tests and in the benchmark, so both builds see the same responses.
-    Closes open questions 2 and 3. Local.
+    Closes open questions 2 and 3. Local. Amended by decision 18: forged
+    responses, not recorded.
 
 13. PostgreSQL for both builds, the same major version, so the
     benchmark compares the stacks and not the databases. Rails 8 jobs run
@@ -149,6 +150,15 @@ Environment only, the same names in both builds:
     hardware. Neither build adds a cache, a search engine or any service
     the other lacks; framework defaults only. A feature that one stack
     makes much harder than the other is cut, not worked around. Local.
+
+18. Google responses are forged, not recorded: no live Google account
+    is used. One set of hand-written JSON fixtures in `fixtures/google/`
+    covers free/busy, event insert with a Meet link, and error cases. A
+    small fake Google server serves them over HTTP on localhost for
+    development and the benchmark, so both builds pay for a real HTTP
+    call; tests in each stack load the same files. Deviates from the
+    Ruby page's recorded-cassette rule, because no real responses exist
+    to record. Amends decision 12. Local.
 
 # Non-goals
 
