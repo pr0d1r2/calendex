@@ -2,6 +2,7 @@
 //! `fixtures/google/*.json` (fixtures §G, root C5).
 
 mod calendar;
+mod oauth;
 pub mod time;
 
 use std::time::Duration;
@@ -10,7 +11,7 @@ use axum::Router;
 use axum::body::Body;
 use axum::http::{HeaderMap, StatusCode, header};
 use axum::response::Response;
-use axum::routing::{patch, post};
+use axum::routing::{get, patch, post};
 use serde_json::{Value, json};
 
 /// The forged responses, compiled in from `fixtures/google/` as committed.
@@ -21,6 +22,7 @@ pub mod fixture {
     pub const EVENT: &[u8] = include_bytes!("../google/event.json");
     pub const ERROR_401: &[u8] = include_bytes!("../google/error-401.json");
     pub const ERROR_500: &[u8] = include_bytes!("../google/error-500.json");
+    pub const TOKEN: &[u8] = include_bytes!("../google/token.json");
 
     pub fn freebusy() -> Value {
         serde_json::from_slice(FREEBUSY).expect("freebusy.json parses")
@@ -138,4 +140,7 @@ pub fn app(_config: Config) -> Router {
             "/calendar/v3/calendars/primary/events/{id}",
             patch(calendar::patch).delete(calendar::delete),
         )
+        .route("/o/oauth2/v2/auth", get(oauth::authorize))
+        .route("/token", post(oauth::token))
+        .route("/revoke", post(oauth::revoke))
 }
