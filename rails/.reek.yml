@@ -1,0 +1,5 @@
+# Code smells (rails C5): reek's defaults, one threshold set here. A
+# private helper that formats its argument is not a misplaced method.
+detectors:
+  UtilityFunction:
+    public_methods_only: true

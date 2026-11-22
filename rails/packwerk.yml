@@ -1,0 +1,10 @@
+# Pack boundaries (rails C2, V4): dependencies from each package.yml, and
+# privacy, so another pack reaches a pack only through its app/public.
+include:
+  - "**/*.{rb,rake,erb}"
+exclude:
+  - "{bin,db,tmp,vendor}/**/*"
+require:
+  - packwerk/privacy/checker
+cache: true
+cache_directory: tmp/cache/packwerk

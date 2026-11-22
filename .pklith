@@ -22,7 +22,7 @@ gen-check|gate|-|-|pklith gen --check|-|-|a step in hk.pklith.pkl no longer matc
 pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith, or a row matches nothing
 names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
-k6-inspect|lint|k6|**/*.js|(for f in {{files}}; do k6 inspect "$f" >/dev/null \|\| exit 1; done)|-|-|a k6 script does not parse or an import does not resolve (bench:T1)
+k6-inspect|lint|k6|bench/**/*.js|(for f in {{files}}; do k6 inspect "$f" >/dev/null \|\| exit 1; done)|-|-|a k6 script does not parse or an import does not resolve (bench:T1)
 json-parse|lint|jq|**/*.json|jq empty {{files}}|-|-|JSON does not parse (fixtures/google forged responses, fixtures:T1)
 # Rust rows (fixtures:C1): the one crate is fixtures/Cargo.toml and there is
 # no root workspace (fixtures owns the crate, the root owns none), so the
@@ -34,10 +34,78 @@ clippy|lint|clippy|**/*.rs, **/Cargo.toml, **/Cargo.lock, **/.cargo/config.toml|
 cargo-deployment-target|lint|cargo-deployment-target|**/Cargo.toml, **/.cargo/config.toml|(cd fixtures && cargo-deployment-target)|-|-|the macOS floor is not pinned: fixtures/.cargo/config.toml must set [env] MACOSX_DEPLOYMENT_TARGET to the paradigm V28 floor with force = true
 cargo-universal|test|cargo-universal|**/*.rs, **/Cargo.toml, **/Cargo.lock, **/.cargo/config.toml|(cd fixtures && cargo-universal)|-|-|a Mac release binary is not universal: it must hold exactly the arm64 and x86_64 slices, each at the paradigm V28 minos floor
 cargo-test|test|cargo|**/*.rs, **/Cargo.toml, **/Cargo.lock|(cd fixtures && cargo test -q)|-|-|a fake Google test fails (fixtures:V1, V2, V3)
+#
+# rails build (rails:T1, rails:C5 = paradigm docs/RUBY.md gate map). Every
+# row runs inside rails/ through the Gemfile's own tools (nix `-`), on the
+# whole app, since each tool reads its config from rails/. Thresholds live
+# in rails/: .rubocop.yml, .reek.yml, .erb_lint.yml, lib/tasks/gate.rake,
+# config/licenses.yml, config/brakeman.ignore, .simplecov_baseline.yml.
+rubocop|lint|-|rails/**/*.rb, rails/**/*.rake, rails/Gemfile, rails/Rakefile, rails/config.ru, rails/bin/*, rails/.rubocop.yml|cd rails && bundle exec rubocop|-|-|Ruby style or lint offense; every cop is on (rails C5)
+reek|lint|-|rails/**/*.rb, rails/.reek.yml|cd rails && bundle exec reek app lib packs/*/app|-|-|code smell; reek names the smell (rails C5)
+flog|lint|-|rails/**/*.rb, rails/lib/tasks/gate.rake|cd rails && bundle exec rake gate:flog|-|-|a method's flog score is above the threshold in lib/tasks/gate.rake (rails C5)
+flay|lint|-|rails/**/*.rb, rails/lib/tasks/gate.rake|cd rails && bundle exec rake gate:flay|-|-|structural duplication at or above the mass in lib/tasks/gate.rake (rails C5)
+erb-lint|lint|-|rails/**/*.erb, rails/.erb_lint.yml|cd rails && bundle exec erb_lint --lint-all|-|-|ERB finding; erb_lint names the linter (rails C5)
+brakeman|lint|-|rails/**/*.rb, rails/**/*.erb, rails/Gemfile.lock, rails/.ruby-version, rails/config/brakeman.ignore|cd rails && bundle exec brakeman --no-pager --quiet --confidence-level 1 --exit-on-warn --exit-on-error|-|-|security warning; an accepted one goes in config/brakeman.ignore with a note (rails C5)
+packwerk-validate|lint|-|rails/**/package.yml, rails/packwerk.yml|cd rails && bundle exec packwerk validate|-|-|pack configuration invalid or cyclic (rails C2, rails/packs C2)
+packwerk-check|lint|-|rails/**/*.rb, rails/**/*.rake, rails/**/*.erb, rails/**/package.yml|cd rails && bundle exec packwerk check|-|-|a pack reaches a pack its package.yml does not list, or another pack's private constant (rails V4)
+yamllint|lint|yamllint|rails/**/*.yml|yamllint -d relaxed {{files}}|-|-|YAML error; yamllint names the rule
+bundler-audit|supply|-|rails/Gemfile.lock|cd rails && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bundle exec bundler-audit check --update --database ../.data/ruby-advisory-db|-|-|a bundled gem has a known vulnerability (rails C5)
+licenses|supply|-|rails/Gemfile.lock, rails/config/licenses.yml|cd rails && bundle exec rake gate:licenses|-|-|a bundled gem's licence is not on config/licenses.yml (rails C5)
+rails-schema|test|-|rails/db/**/*.rb|cd rails && bundle exec rails db:drop db:create db:migrate >/dev/null && diff -u db/schema.rb tmp/schema-from-empty.rb|-|DATABASE_URL=postgres://postgres@localhost:5432/calendex_rails_schema_check, SCHEMA=tmp/schema-from-empty.rb, SKIP_TEST_DATABASE=true|migrating an empty database does not reproduce db/schema.rb (rails C5, root V12)
+database-consistency|test|-|rails/**/*.rb|cd rails && bundle exec rails db:prepare >/dev/null && bundle exec database_consistency|-|DATABASE_URL=postgres://postgres@localhost:5432/calendex_rails_consistency_check, SKIP_TEST_DATABASE=true|models and schema disagree (rails C5)
+eager-load|test|-|rails/**/*.rb, rails/config/**/*.yml, rails/Gemfile.lock|cd rails && bundle exec rails runner 'Rails.application.eager_load!'|-|RAILS_ENV=production, BUNDLE_WITHOUT=development:test, CALENDEX_SECRET_KEY=eager-load-check|production does not eager-load without the development and test gems (rails C5)
+rspec|test|-|rails/**/*.rb, rails/**/*.erb, rails/**/*.yml, rails/.rspec, rails/Gemfile.lock|cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2|-|-|a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)
+#
+# rails rows not yet honest (rails C5), each for its reason:
+# TODO gemset-nix: rails C1 vendors Gemfile.lock through gemset.nix, but the
+#   dev shell installs gems with bundler into .data/ and has no bundix;
+#   a sync row needs bundix in the flake (nix node) first.
+# TODO query-budget: a frozen per-example query budget needs examples that
+#   query; strict_loading_by_default (config/application.rb) refuses N+1
+#   from the first model. Land with the first pack that has a model.
+# TODO job-queue-cop: one queue per job class (rails C4) is a custom cop in
+#   paradigm docs/RUBY.md; no job class exists yet. Land with the first job.
+# TODO js-lint-and-mirror: app/javascript holds only the Stimulus and Turbo
+#   bootstrap; no JS linter or test runner without a Node build (rails C3).
 
 ## rules
 id|kind|select|target|except
 unit-test|exists|**/*.sh|tests/unit/{dir}/{stem}.bats|tests/**
+# rails mirror specs, both ways (rails V3): app shell, lib, then each pack.
+rails-app-spec|exists|rails/app/**/*.rb|rails/spec/{dir\|strip:rails/app}/{stem}_spec.rb|-
+rails-app-orphan|orphan|rails/spec/**/*_spec.rb|rails/app/{dir\|strip:rails/spec}/{stem\|chop:_spec}.rb|rails/spec/lib/**, rails/**/*.erb_spec.rb
+rails-view-spec|exists|rails/app/**/*.erb|rails/spec/{dir\|strip:rails/app}/{stem}.erb_spec.rb|-
+rails-view-orphan|orphan|rails/spec/**/*.erb_spec.rb|rails/app/{dir\|strip:rails/spec}/{stem\|chop:_spec}|-
+rails-lib-spec|exists|rails/lib/**/*.rb|rails/spec/{dir\|strip:rails/}/{stem}_spec.rb|-
+rails-lib-orphan|orphan|rails/spec/lib/**/*_spec.rb|rails/{dir\|strip:rails/spec}/{stem\|chop:_spec}.rb|-
+rails-mail-spec|exists|rails/packs/mail/app/**/*.rb|rails/packs/mail/spec/{dir\|strip:rails/packs/mail/app}/{stem}_spec.rb|-
+rails-mail-orphan|orphan|rails/packs/mail/spec/**/*_spec.rb|rails/packs/mail/app/{dir\|strip:rails/packs/mail/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
+rails-mail-view-spec|exists|rails/packs/mail/app/**/*.erb|rails/packs/mail/spec/{dir\|strip:rails/packs/mail/app}/{stem}.erb_spec.rb|-
+rails-mail-view-orphan|orphan|rails/packs/mail/spec/**/*.erb_spec.rb|rails/packs/mail/app/{dir\|strip:rails/packs/mail/spec}/{stem\|chop:_spec}|-
+rails-auth-spec|exists|rails/packs/auth/app/**/*.rb|rails/packs/auth/spec/{dir\|strip:rails/packs/auth/app}/{stem}_spec.rb|-
+rails-auth-orphan|orphan|rails/packs/auth/spec/**/*_spec.rb|rails/packs/auth/app/{dir\|strip:rails/packs/auth/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
+rails-auth-view-spec|exists|rails/packs/auth/app/**/*.erb|rails/packs/auth/spec/{dir\|strip:rails/packs/auth/app}/{stem}.erb_spec.rb|-
+rails-auth-view-orphan|orphan|rails/packs/auth/spec/**/*.erb_spec.rb|rails/packs/auth/app/{dir\|strip:rails/packs/auth/spec}/{stem\|chop:_spec}|-
+rails-availability-spec|exists|rails/packs/availability/app/**/*.rb|rails/packs/availability/spec/{dir\|strip:rails/packs/availability/app}/{stem}_spec.rb|-
+rails-availability-orphan|orphan|rails/packs/availability/spec/**/*_spec.rb|rails/packs/availability/app/{dir\|strip:rails/packs/availability/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
+rails-availability-view-spec|exists|rails/packs/availability/app/**/*.erb|rails/packs/availability/spec/{dir\|strip:rails/packs/availability/app}/{stem}.erb_spec.rb|-
+rails-availability-view-orphan|orphan|rails/packs/availability/spec/**/*.erb_spec.rb|rails/packs/availability/app/{dir\|strip:rails/packs/availability/spec}/{stem\|chop:_spec}|-
+rails-calendar-spec|exists|rails/packs/calendar/app/**/*.rb|rails/packs/calendar/spec/{dir\|strip:rails/packs/calendar/app}/{stem}_spec.rb|-
+rails-calendar-orphan|orphan|rails/packs/calendar/spec/**/*_spec.rb|rails/packs/calendar/app/{dir\|strip:rails/packs/calendar/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
+rails-calendar-view-spec|exists|rails/packs/calendar/app/**/*.erb|rails/packs/calendar/spec/{dir\|strip:rails/packs/calendar/app}/{stem}.erb_spec.rb|-
+rails-calendar-view-orphan|orphan|rails/packs/calendar/spec/**/*.erb_spec.rb|rails/packs/calendar/app/{dir\|strip:rails/packs/calendar/spec}/{stem\|chop:_spec}|-
+rails-slots-spec|exists|rails/packs/slots/app/**/*.rb|rails/packs/slots/spec/{dir\|strip:rails/packs/slots/app}/{stem}_spec.rb|-
+rails-slots-orphan|orphan|rails/packs/slots/spec/**/*_spec.rb|rails/packs/slots/app/{dir\|strip:rails/packs/slots/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
+rails-slots-view-spec|exists|rails/packs/slots/app/**/*.erb|rails/packs/slots/spec/{dir\|strip:rails/packs/slots/app}/{stem}.erb_spec.rb|-
+rails-slots-view-orphan|orphan|rails/packs/slots/spec/**/*.erb_spec.rb|rails/packs/slots/app/{dir\|strip:rails/packs/slots/spec}/{stem\|chop:_spec}|-
+rails-booking-spec|exists|rails/packs/booking/app/**/*.rb|rails/packs/booking/spec/{dir\|strip:rails/packs/booking/app}/{stem}_spec.rb|-
+rails-booking-orphan|orphan|rails/packs/booking/spec/**/*_spec.rb|rails/packs/booking/app/{dir\|strip:rails/packs/booking/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
+rails-booking-view-spec|exists|rails/packs/booking/app/**/*.erb|rails/packs/booking/spec/{dir\|strip:rails/packs/booking/app}/{stem}.erb_spec.rb|-
+rails-booking-view-orphan|orphan|rails/packs/booking/spec/**/*.erb_spec.rb|rails/packs/booking/app/{dir\|strip:rails/packs/booking/spec}/{stem\|chop:_spec}|-
+rails-reminder-spec|exists|rails/packs/reminder/app/**/*.rb|rails/packs/reminder/spec/{dir\|strip:rails/packs/reminder/app}/{stem}_spec.rb|-
+rails-reminder-orphan|orphan|rails/packs/reminder/spec/**/*_spec.rb|rails/packs/reminder/app/{dir\|strip:rails/packs/reminder/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
+rails-reminder-view-spec|exists|rails/packs/reminder/app/**/*.erb|rails/packs/reminder/spec/{dir\|strip:rails/packs/reminder/app}/{stem}.erb_spec.rb|-
+rails-reminder-view-orphan|orphan|rails/packs/reminder/spec/**/*.erb_spec.rb|rails/packs/reminder/app/{dir\|strip:rails/packs/reminder/spec}/{stem\|chop:_spec}|-
 
 ## types
 type|checks|min|exempt
@@ -65,3 +133,33 @@ txt|-|-|data rows read by a script; names reads scripts/public-repos.txt
 yml|-|-|process-compose.yml, read by process-compose; validated when the services start (nix:V2)
 markdownlintignore|-|-|ignore patterns, no linter reads them
 yaml|-|-|.markdownlint.yaml only, read by markdownlint
+# rails build (rails:T1). A pack's app/ files fall to the rails/**/*.rb row
+# until the wave that adds the first one gives its pack a row like
+# path:rails/app/**/*.rb (a row matching no file is stale).
+path:rails/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
+path:rails/lib/**/*.rb|rubocop, reek, flog, flay, packwerk-check, rspec|-|-
+path:rails/db/schema.rb|rails-schema, database-consistency|-|-
+path:rails/db/**/*.rb|rubocop, rails-schema|-|-
+path:rails/**/*.rb|rubocop, packwerk-check, rspec|-|-
+path:rails/**/*.rake|rubocop, packwerk-check|-|-
+path:rails/**/*.erb|erb-lint, brakeman, packwerk-check, rspec|-|-
+path:rails/**/package.yml|yamllint, packwerk-validate|-|-
+path:rails/packwerk.yml|yamllint, packwerk-validate|-|-
+path:rails/.rubocop.yml|yamllint, rubocop|-|-
+path:rails/.reek.yml|yamllint, reek|-|-
+path:rails/.erb_lint.yml|yamllint, erb-lint|-|-
+path:rails/.simplecov_baseline.yml|yamllint, rspec|-|-
+path:rails/config/licenses.yml|yamllint, licenses|-|-
+path:rails/config/*.yml|yamllint, eager-load, rspec|-|-
+path:rails/bin/*|rubocop|-|-
+path:rails/Gemfile|rubocop|-|-
+path:rails/Gemfile.lock|bundler-audit, licenses, brakeman|-|-
+path:rails/Rakefile|rubocop|-|-
+path:rails/config.ru|rubocop|-|-
+path:rails/.rspec|rspec|-|-
+path:rails/.ruby-version|brakeman|-|-
+path:rails/config/brakeman.ignore|brakeman|-|-
+path:rails/app/javascript/**/*.js|-|-|Stimulus and Turbo bootstrap from their installers; no JS linter or runner without a Node build (rails C3), recorded as a TODO row above
+path:rails/app/assets/**/*.css|-|-|one comment line served as is by Propshaft (rails C3); no CSS linter in the dev shell
+path:rails/public/*|-|-|static error pages and robots.txt Rails serves as is
+keep|-|-|empty-directory placeholders for each pack's app/ and spec/ (rails C2)

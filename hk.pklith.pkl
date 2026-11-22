@@ -75,6 +75,10 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("**/Cargo.toml", "**/.cargo/config.toml")
     check = "command -v cargo-deployment-target >/dev/null 2>&1 || { echo 'cargo-deployment-target: cargo-deployment-target is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo-deployment-target) || { echo 'cargo-deployment-target: the macOS floor is not pinned: fixtures/.cargo/config.toml must set [env] MACOSX_DEPLOYMENT_TARGET to the paradigm V28 floor with force = true' >&2; exit 1; }"
   }
+  ["rubocop"] {
+    glob = List("rails/**/*.rb", "rails/**/*.rake", "rails/Gemfile", "rails/Rakefile", "rails/config.ru", "rails/bin/*", "rails/.rubocop.yml")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'rubocop: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rubocop || { echo 'rubocop: Ruby style or lint offense; every cop is on (rails C5)' >&2; exit 1; }"
+  }
   ["statix"] {
     glob = List("**/*.nix")
     check = #"command -v statix >/dev/null 2>&1 || { echo 'statix: statix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (for f in {{files}}; do statix check "$f" || exit 1; done) || { echo 'statix: nix anti-pattern; statix names the lint and its fix' >&2; exit 1; }"#
@@ -90,6 +94,10 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v markdownlint >/dev/null 2>&1 || { echo 'markdownlint: markdownlint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; markdownlint {{files}} || { echo 'markdownlint: markdown style finding; markdownlint names the rule' >&2; exit 1; }"
     fix = "markdownlint --fix {{files}}"
   }
+  ["yamllint"] {
+    glob = List("rails/**/*.yml")
+    check = "command -v yamllint >/dev/null 2>&1 || { echo 'yamllint: yamllint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; yamllint -d relaxed {{files}} || { echo 'yamllint: YAML error; yamllint names the rule' >&2; exit 1; }"
+  }
   ["bats-parse"] {
     glob = List("**/*.bats")
     check = "command -v bats >/dev/null 2>&1 || { echo 'bats-parse: bats is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; bats --count {{files}} >/dev/null || { echo 'bats-parse: bats file does not parse' >&2; exit 1; }"
@@ -99,12 +107,40 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v editorconfig-checker >/dev/null 2>&1 || { echo 'editorconfig-checker: editorconfig-checker is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; editorconfig-checker {{files}} || { echo 'editorconfig-checker: file breaks its .editorconfig (indent, line ends, final newline)' >&2; exit 1; }"
   }
   ["k6-inspect"] {
-    glob = List("**/*.js")
+    glob = List("bench/**/*.js")
     check = #"command -v k6 >/dev/null 2>&1 || { echo 'k6-inspect: k6 is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (for f in {{files}}; do k6 inspect "$f" >/dev/null || exit 1; done) || { echo 'k6-inspect: a k6 script does not parse or an import does not resolve (bench:T1)' >&2; exit 1; }"#
   }
   ["json-parse"] {
     glob = List("**/*.json")
     check = "command -v jq >/dev/null 2>&1 || { echo 'json-parse: jq is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; jq empty {{files}} || { echo 'json-parse: JSON does not parse (fixtures/google forged responses, fixtures:T1)' >&2; exit 1; }"
+  }
+  ["reek"] {
+    glob = List("rails/**/*.rb", "rails/.reek.yml")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'reek: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec reek app lib packs/*/app || { echo 'reek: code smell; reek names the smell (rails C5)' >&2; exit 1; }"
+  }
+  ["flog"] {
+    glob = List("rails/**/*.rb", "rails/lib/tasks/gate.rake")
+    check = #"command -v bundle >/dev/null 2>&1 || { echo 'flog: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rake gate:flog || { echo 'flog: a method'\''s flog score is above the threshold in lib/tasks/gate.rake (rails C5)' >&2; exit 1; }"#
+  }
+  ["flay"] {
+    glob = List("rails/**/*.rb", "rails/lib/tasks/gate.rake")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'flay: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rake gate:flay || { echo 'flay: structural duplication at or above the mass in lib/tasks/gate.rake (rails C5)' >&2; exit 1; }"
+  }
+  ["erb-lint"] {
+    glob = List("rails/**/*.erb", "rails/.erb_lint.yml")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'erb-lint: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec erb_lint --lint-all || { echo 'erb-lint: ERB finding; erb_lint names the linter (rails C5)' >&2; exit 1; }"
+  }
+  ["brakeman"] {
+    glob = List("rails/**/*.rb", "rails/**/*.erb", "rails/Gemfile.lock", "rails/.ruby-version", "rails/config/brakeman.ignore")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'brakeman: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec brakeman --no-pager --quiet --confidence-level 1 --exit-on-warn --exit-on-error || { echo 'brakeman: security warning; an accepted one goes in config/brakeman.ignore with a note (rails C5)' >&2; exit 1; }"
+  }
+  ["packwerk-validate"] {
+    glob = List("rails/**/package.yml", "rails/packwerk.yml")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'packwerk-validate: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec packwerk validate || { echo 'packwerk-validate: pack configuration invalid or cyclic (rails C2, rails/packs C2)' >&2; exit 1; }"
+  }
+  ["packwerk-check"] {
+    glob = List("rails/**/*.rb", "rails/**/*.rake", "rails/**/*.erb", "rails/**/package.yml")
+    check = #"command -v bundle >/dev/null 2>&1 || { echo 'packwerk-check: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec packwerk check || { echo 'packwerk-check: a pack reaches a pack its package.yml does not list, or another pack'\''s private constant (rails V4)' >&2; exit 1; }"#
   }
   ["mth-fmt"] {
     glob = List("**/SPEC.md")
@@ -135,6 +171,14 @@ steps: Mapping<String, Config.Step> = new {
   ["flake-lock-graph"] {
     glob = List("flake.lock")
     check = #"command -v jq >/dev/null 2>&1 || { echo 'flake-lock-graph: jq is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; jq -e '[.nodes[] | select(.locked.repo? == "nixpkgs")] | length == 1' flake.lock || { echo 'flake-lock-graph: flake.lock holds more or fewer than one nixpkgs (paradigm/V20)' >&2; exit 1; }"#
+  }
+  ["bundler-audit"] {
+    glob = List("rails/Gemfile.lock")
+    check = "command -v env >/dev/null 2>&1 || { echo 'bundler-audit: env is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE bundle exec bundler-audit check --update --database ../.data/ruby-advisory-db || { echo 'bundler-audit: a bundled gem has a known vulnerability (rails C5)' >&2; exit 1; }"
+  }
+  ["licenses"] {
+    glob = List("rails/Gemfile.lock", "rails/config/licenses.yml")
+    check = #"command -v bundle >/dev/null 2>&1 || { echo 'licenses: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rake gate:licenses || { echo 'licenses: a bundled gem'\''s licence is not on config/licenses.yml (rails C5)' >&2; exit 1; }"#
   }
   ["no-stash"] {
     check = #"command -v grep >/dev/null 2>&1 || { echo 'no-stash: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; ! grep -nE 'stash *= *(true|"git"|"patch-file")' hk.pkl || { echo 'no-stash: hk.pkl stashes in a hook; parallel worktrees share git stash (paradigm/V15)' >&2; exit 1; }"#
@@ -172,5 +216,35 @@ push: Mapping<String, Config.Step> = new {
   ["cargo-test"] {
     glob = List("**/*.rs", "**/Cargo.toml", "**/Cargo.lock")
     check = "command -v cargo >/dev/null 2>&1 || { echo 'cargo-test: cargo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo test -q) || { echo 'cargo-test: a fake Google test fails (fixtures:V1, V2, V3)' >&2; exit 1; }"
+  }
+  ["rails-schema"] {
+    glob = List("rails/db/**/*.rb")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'rails-schema: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'rails-schema: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rails db:drop db:create db:migrate >/dev/null && diff -u db/schema.rb tmp/schema-from-empty.rb || { echo 'rails-schema: migrating an empty database does not reproduce db/schema.rb (rails C5, root V12)' >&2; exit 1; }"
+    env {
+      ["DATABASE_URL"] = "postgres://postgres@localhost:5432/calendex_rails_schema_check"
+      ["SCHEMA"] = "tmp/schema-from-empty.rb"
+      ["SKIP_TEST_DATABASE"] = "true"
+    }
+  }
+  ["database-consistency"] {
+    glob = List("rails/**/*.rb")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'database-consistency: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rails db:prepare >/dev/null && bundle exec database_consistency || { echo 'database-consistency: models and schema disagree (rails C5)' >&2; exit 1; }"
+    env {
+      ["DATABASE_URL"] = "postgres://postgres@localhost:5432/calendex_rails_consistency_check"
+      ["SKIP_TEST_DATABASE"] = "true"
+    }
+  }
+  ["eager-load"] {
+    glob = List("rails/**/*.rb", "rails/config/**/*.yml", "rails/Gemfile.lock")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'eager-load: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rails runner 'Rails.application.eager_load!' || { echo 'eager-load: production does not eager-load without the development and test gems (rails C5)' >&2; exit 1; }"
+    env {
+      ["RAILS_ENV"] = "production"
+      ["BUNDLE_WITHOUT"] = "development:test"
+      ["CALENDEX_SECRET_KEY"] = "eager-load-check"
+    }
+  }
+  ["rspec"] {
+    glob = List("rails/**/*.rb", "rails/**/*.erb", "rails/**/*.yml", "rails/.rspec", "rails/Gemfile.lock")
+    check = "command -v rm >/dev/null 2>&1 || { echo 'rspec: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v bundle >/dev/null 2>&1 || { echo 'rspec: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 || { echo 'rspec: a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)' >&2; exit 1; }"
   }
 }

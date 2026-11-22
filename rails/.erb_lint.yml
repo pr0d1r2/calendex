@@ -1,0 +1,65 @@
+# ERB linter (rails C5): every linter on; Ruby inside ERB goes through the
+# app's rubocop config, less the cops that judge a whole file, which an ERB
+# fragment is not.
+EnableDefaultLinters: true
+glob: "{app,packs/*/app}/views/**/*.erb"
+linters:
+  AllowedScriptType:
+    enabled: true
+  ClosingErbTagIndent:
+    enabled: true
+  CommentSyntax:
+    enabled: true
+  DeprecatedClasses:
+    enabled: true
+  ErbSafety:
+    enabled: true
+  ExtraNewline:
+    enabled: true
+  FinalNewline:
+    enabled: true
+  HardCodedString:
+    enabled: true
+  NoJavascriptTagHelper:
+    enabled: true
+  NoUnusedDisable:
+    enabled: true
+  ParserErrors:
+    enabled: true
+  PartialInstanceVariable:
+    enabled: true
+  RequireInputAutocomplete:
+    enabled: true
+  RequireScriptNonce:
+    enabled: true
+  RightTrim:
+    enabled: true
+  SelfClosingTag:
+    enabled: true
+  SpaceAroundErbTag:
+    enabled: true
+  SpaceInHtmlTag:
+    enabled: true
+  SpaceIndentation:
+    enabled: true
+  StrictLocals:
+    enabled: true
+  TrailingWhitespace:
+    enabled: true
+  Rubocop:
+    enabled: true
+    rubocop_config:
+      inherit_from:
+        - .rubocop.yml
+      Layout/InitialIndentation:
+        Enabled: false
+      Layout/TrailingEmptyLines:
+        Enabled: false
+      Lint/UselessAssignment:
+        Enabled: false
+      Naming/FileName:
+        Enabled: false
+      Style/Copyright:
+        Enabled: false
+      Style/FrozenStringLiteralComment:
+        Enabled: false

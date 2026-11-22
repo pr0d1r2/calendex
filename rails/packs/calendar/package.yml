@@ -1,0 +1,7 @@
+# calendar pack (rails C2): dependencies = rails/packs C1 graph, plus the
+# app shell (`.`) for ApplicationRecord and its siblings.
+enforce_dependencies: strict
+enforce_privacy: strict
+dependencies:
+  - .
+  - packs/auth

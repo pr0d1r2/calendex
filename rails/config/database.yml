@@ -1,0 +1,22 @@
+# One PostgreSQL server (root C2), reached through DATABASE_URL (root §I).
+# The URL names the server; each environment names its own database, and a
+# parallel_tests worker gets its own (rails C6).
+default: &default
+  adapter: postgresql
+  encoding: unicode
+  url: <%= ENV.fetch("DATABASE_URL", "postgres://postgres@localhost:5432") %>
+  max_connections: <%= ENV.fetch("RAILS_MAX_THREADS", 3) %>
+
+development:
+  <<: *default
+  database: calendex_rails_development
+
+test:
+  <<: *default
+  # Tests never reach the database a DATABASE_URL path names.
+  url: <%= URI(ENV.fetch("DATABASE_URL", "postgres://postgres@localhost:5432")).tap { |url| url.path = "" } %>
+  database: calendex_rails_test<%= ENV.fetch("TEST_ENV_NUMBER", "") %>
+
+production:
+  <<: *default
+  database: calendex_rails_production

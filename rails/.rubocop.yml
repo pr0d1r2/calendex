@@ -1,0 +1,56 @@
+# Every cop on (rails C5, paradigm docs/RUBY.md), with the plugins. A cop
+# that is off below is off because it contradicts another enabled cop or
+# the Rails generated file it would rewrite is regenerated, and says so.
+plugins:
+  - rubocop-capybara
+  - rubocop-factory_bot
+  - rubocop-performance
+  - rubocop-rails
+  - rubocop-rspec
+  - rubocop-rspec_rails
+
+AllCops:
+  EnabledByDefault: true
+  NewCops: enable
+  TargetRubyVersion: 3.4
+  Exclude:
+    - "db/schema.rb"
+    - "log/**/*"
+    - "tmp/**/*"
+    - "vendor/**/*"
+
+# One MIT licence for the repository (root C13).
+Style/Copyright:
+  Notice: "^# SPDX-License-Identifier: MIT"
+  AutocorrectNotice: "# SPDX-License-Identifier: MIT"
+
+# Spec citations name their section with the section sign, as in `root §I`.
+Style/AsciiComments:
+  AllowedChars:
+    - "§"
+
+# The Solid Queue migration is the gem's own schema, copied verbatim; its
+# tables carry comments, its columns are documented by the gem.
+Rails/SchemaComment:
+  Exclude:
+    - "db/migrate/20261125000000_create_solid_queue_tables.rb"
+
+# Sandi Metz limits as cops (paradigm docs/RUBY.md). A migration's `change`
+# is the table definition itself and cannot be split below these limits,
+# so migrations are measured by the schema checks instead.
+Metrics/AbcSize:
+  Exclude:
+    - "db/migrate/**/*"
+Metrics/ClassLength:
+  Max: 100
+  Exclude:
+    - "db/migrate/**/*"
+Metrics/ModuleLength:
+  Max: 100
+Metrics/MethodLength:
+  Max: 5
+  Exclude:
+    - "db/migrate/**/*"
+Metrics/ParameterLists:
+  Max: 4
+  CountKeywordArgs: true

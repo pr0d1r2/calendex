@@ -1,0 +1,13 @@
+# Gem licence allow-list (rails C5), read by `rake gate:licenses`. The
+# repository is MIT (root C13); a gem passes when one of its licences is
+# allowed, or when it is an exception below, each with why it was accepted.
+allowed:
+  - MIT
+  - Apache-2.0
+  - BSD-2-Clause
+  - BSD-3-Clause
+  - Ruby
+exceptions:
+  smart_properties: "declares no licence in its gemspec; its LICENSE file is MIT; erb_lint dependency, development only"
+  brakeman: "Brakeman Public Use License; a development-only scanner, never bundled into the app"
+  bundler-audit: "GPL-3.0-or-later; a development-only command line tool, never loaded by the app"
