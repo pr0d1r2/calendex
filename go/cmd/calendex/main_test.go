@@ -167,3 +167,60 @@ func TestRunReportsAServeError(t *testing.T) {
 		t.Fatalf("run() = %d, %q; want 1 and a serve error", status, stderr.String())
 	}
 }
+
+func TestRunReportsAnUnknownTimeZone(t *testing.T) {
+	t.Parallel()
+
+	var stderr bytes.Buffer
+
+	status := run(context.Background(), env(map[string]string{"CALENDEX_TIME_ZONE": "Mars/Olympus"}), &stderr)
+	if status != 1 || !strings.Contains(stderr.String(), "calendex: availability: time zone:") {
+		t.Fatalf("run() = %d, %q; want 1 and a time zone error", status, stderr.String())
+	}
+}
+
+func TestRunServesTheAvailabilityPagesBehindTheGuard(t *testing.T) {
+	t.Parallel()
+
+	port := freePort(t)
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan int, 1)
+
+	go func() {
+		done <- run(ctx, env(map[string]string{databaseURL: testdb.URL(t), portVar: port}), &bytes.Buffer{})
+	}()
+
+	base := "http://127.0.0.1:" + port
+	deadline := time.Now().Add(5 * time.Second)
+
+	for !served(ctx, base+"/up", http.StatusOK) {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s/up never answered 200", base)
+		}
+
+		time.Sleep(20 * time.Millisecond)
+	}
+
+	client := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+
+	for _, path := range []string{"/admin/event_types", "/admin/availability", "/admin/overrides"} {
+		req, _ := http.NewRequestWithContext(ctx, http.MethodGet, base+path, nil)
+
+		resp, err := client.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_ = resp.Body.Close()
+
+		if resp.StatusCode != http.StatusSeeOther || resp.Header.Get("Location") != "/login" {
+			t.Errorf("GET %s = %d → %q; want 303 /login", path, resp.StatusCode, resp.Header.Get("Location"))
+		}
+	}
+
+	cancel()
+
+	if status := <-done; status != 0 {
+		t.Fatalf("run() = %d after cancel; want 0", status)
+	}
+}

@@ -4,6 +4,7 @@ package main
 
 import (
 	"calendex/internal/auth"
+	"calendex/internal/availability"
 	"calendex/internal/mail"
 	"calendex/internal/web"
 	"cmp"
@@ -71,7 +72,7 @@ func serve(ctx context.Context, getenv func(string) string) error {
 	}
 	defer pool.Close()
 
-	signIn, jobs, err := wire(pool, getenv)
+	signIn, hours, jobs, err := wire(pool, getenv)
 	if err != nil {
 		return err
 	}
@@ -88,7 +89,7 @@ func serve(ctx context.Context, getenv func(string) string) error {
 		return fmt.Errorf("jobs: %w", err)
 	}
 
-	srv := &http.Server{Handler: router(pool, jobs, signIn), ReadHeaderTimeout: readTimeout}
+	srv := &http.Server{Handler: router(pool, jobs, signIn, hours), ReadHeaderTimeout: readTimeout}
 
 	return serveUntilDone(ctx, srv, listener, jobs)
 }
@@ -116,19 +117,29 @@ func serveUntilDone(ctx context.Context, srv *http.Server, listener net.Listener
 }
 
 // router is the shell with every node built so far mounted on it.
-func router(pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], signIn *auth.Auth) http.Handler {
+func router(
+	pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], signIn *auth.Auth, hours *availability.Availability,
+) http.Handler {
 	return web.NewRouter(web.Deps{
 		DB: pool, Jobs: jobs,
 		Middleware: []func(http.Handler) http.Handler{signIn.Middleware},
-		Routes:     []func(chi.Router){signIn.Routes(jobs)},
+		Routes:     []func(chi.Router){signIn.Routes(jobs), hours.Routes()},
 	})
 }
 
 // wire builds the nodes on pool and River with every node's workers.
-func wire(pool *pgxpool.Pool, getenv func(string) string) (*auth.Auth, *river.Client[pgx.Tx], error) {
+func wire(
+	pool *pgxpool.Pool, getenv func(string) string,
+) (*auth.Auth, *availability.Availability, *river.Client[pgx.Tx], error) {
 	mailer, err := mail.New(mail.ConfigFromEnv(getenv))
 	if err != nil {
-		return nil, nil, fmt.Errorf("mail: %w", err)
+		return nil, nil, nil, fmt.Errorf("mail: %w", err)
+	}
+
+	// An unknown CALENDEX_TIME_ZONE stops the boot (rails availability README).
+	hours, err := availability.New(availability.ConfigFromEnv(getenv), pool)
+	if err != nil {
+		return nil, nil, nil, err //nolint:wrapcheck // availability names itself in the error.
 	}
 
 	signIn := auth.New(auth.ConfigFromEnv(getenv), pool, mailer)
@@ -137,8 +148,8 @@ func wire(pool *pgxpool.Pool, getenv func(string) string) (*auth.Auth, *river.Cl
 
 	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{Queues: queues, Workers: workers})
 	if err != nil {
-		return nil, nil, fmt.Errorf("jobs: %w", err)
+		return nil, nil, nil, fmt.Errorf("jobs: %w", err)
 	}
 
-	return signIn, jobs, nil
+	return signIn, hours, jobs, nil
 }
