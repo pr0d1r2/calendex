@@ -115,7 +115,7 @@ Environment only, the same names in both builds:
 11. One repository. The root `SPEC.md` holds the product law both
     builds obey; `rails/` and `phoenix/` are federated nodes with their
     own `SPEC.md`, and `bench/` holds the comparison. Closes open
-    question 1. Local.
+    question 1. Local. Amended by decision 26: a `go/` node too.
 
 12. Google Calendar is the owner's calendar of record. Both builds read
     busy time through the free/busy API before offering slots, and write
@@ -185,7 +185,8 @@ Environment only, the same names in both builds:
     build is the model: Phoenix copies its product, its node layout and
     its gate. Both answers are published together: runtime numbers
     (decision 20), agent effort and defects per build, and tooling
-    parity (decision 23). Local.
+    parity (decision 23). Local. Amended by decision 26: Go is asked
+    the same question.
 
 23. Tooling parity: the Phoenix gate copies the paradigm Ruby page
     (`docs/RUBY.md`) row by row. Each Ruby row gets an Elixir row, or a
@@ -221,6 +222,16 @@ Environment only, the same names in both builds:
     Every wave ends in reconciliation, so a Phoenix deviation from the
     Rails model is recorded, not drifted into. Local.
 
+26. A third build in Go, in `go/`, from the same root spec, nodes and
+    benchmark: chi for routing, templ with htmx for server-rendered
+    pages, pgx with sqlc for PostgreSQL, River for background jobs in
+    the same database. Go is a third common web stack, compared on the
+    same terms; the research question (decision 22) now asks the same of
+    Go as of Phoenix. Tooling parity follows decision 23 for Go too
+    (a paradigm Go page, a pklith Go fragment, mutation in the fleet's mutation tool;
+    `go test -cover` has no branch coverage either). Amends decisions
+    11 and 22. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -249,7 +260,7 @@ Environment only, the same names in both builds:
 7. Comparison method. Closed by decision 20.
 8. Licence. Closed by decision 15.
 9. Emails. Provider closed by decision 19, reminder by decision 21.
-10. Verdict: which results mean "replace Rails with Phoenix", "keep
-    Rails" or "no clear answer"? Thresholds on runtime numbers, agent
+10. Verdict: which results mean "replace Rails with Phoenix", "replace
+    Rails with Go", "keep Rails" or "no clear answer"? Thresholds on runtime numbers, agent
     effort, defects and tooling gaps. Does not block the spec run; must
     close before the comparison publishes.
