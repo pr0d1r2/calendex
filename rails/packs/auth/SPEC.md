@@ -13,6 +13,7 @@ up|rails/packs|hub: 7 product nodes
 self|rails/packs/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
 sib|rails/packs/mail|SMTP delivery, mail templates, `.ics` builder
 sib|rails/packs/availability|event types, weekly rules, date overrides, their admin pages
+sib|rails/packs/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
 
 ## §I INTERFACES
 
