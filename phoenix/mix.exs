@@ -27,7 +27,9 @@ defmodule Calendex.MixProject do
   def application do
     [
       mod: {Calendex.Application, []},
-      extra_applications: [:logger, :runtime_tools]
+      # inets: :httpc, OTP's HTTP client, for the calendar node's calls to
+      # the fake Google (root C5); no HTTP client dependency is needed.
+      extra_applications: [:logger, :runtime_tools, :inets]
     ]
   end
 

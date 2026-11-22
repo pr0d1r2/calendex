@@ -1,0 +1,59 @@
+# calendar node: Phoenix choices
+
+The node spec (`SPEC.md`) is the law and `rails/packs/calendar/README.md`
+holds the readings every build copies (root C16). This file records only
+what the Phoenix build had to choose where Rails did not already fix it.
+
+- Public API (the Boundary exports): `Calendex.Calendar.connected?/0`,
+  `busy(from, to)` → `{:ok, [{start, end}]}` (UTC `DateTime`s, end
+  exclusive), `insert_event(invite)` and `update_event(id, invite)` →
+  `{:ok, %Calendex.Calendar.Event{id, meet_url}}`, `delete_event(id)` →
+  `:ok`; every Google failure is `{:error, %Calendex.Calendar.Error{}}`
+  (an exception struct, so a caller may `raise` it; `reason` keeps the
+  transport cause). Not connected: `{:ok, []}`, `{:ok, nil}`, `:ok`.
+  Callers build `%Calendex.Calendar.Invite{id, summary, start_at, end_at,
+  email}`. Tagged tuples replace Rails' raise: the Elixir idiom, and a
+  booking POST or an Oban job matches on them directly.
+- HTTP client: OTP's `:httpc` (`:inets` in `extra_applications`), no new
+  dependency. Options `timeout` and `connect_timeout` are both 2000 ms,
+  so a request gives up within 2 s whole (Rails sets open, write and
+  read to 2 s each). A refresh and its retry are separate requests,
+  each with its own 2 s. Plain HTTP only: the bases are localhost
+  (root C3); an `https` base would need `:ssl` too.
+- Settings: `config :calendex, Calendex.Calendar` from config/runtime.exs
+  (`GOOGLE_*`, redirect `http://localhost:$PORT/oauth/callback`, PORT
+  default 3102), read through `Calendex.Calendar.Settings.get/0`.
+  `Settings.override/1` replaces some for the calling process only;
+  tests point both bases at their own Bypass, so every test stays
+  `async: true`; only a test that waits a timeout out shortens it to
+  200 ms (a shorter timeout everywhere flaked under `hk check --all`). Controller tests run the
+  endpoint in the test process, so the override reaches them.
+- Encryption (.:V10): `Calendex.Calendar.Encrypted`, an Ecto type over
+  `Plug.Crypto.MessageEncryptor` (XChaCha20-Poly1305, what Phoenix's
+  encrypted cookies use), key from `Plug.Crypto.KeyGenerator` on the
+  endpoint's `secret_key_base` with salt `calendar/refresh_token`, AAD
+  `calendar_credentials.refresh_token`. Production derives
+  `secret_key_base` from `CALENDEX_SECRET_KEY`, as Rails derives its
+  Active Record Encryption keys. No Cloak dependency: Plug's encryptor
+  is already in the tree. Ciphertext is not readable across builds
+  (neither is Rails'; the bench compares shapes, not values).
+- Table: Ecto `timestamps(inserted_at: :created_at)`, `text` tokens,
+  `timestamp` columns, the Rails comments. Store is `Repo.transact`
+  of delete-all then insert; a token response missing `refresh_token`,
+  `access_token` or an integer `expires_in` fails the changeset and the
+  old row stays.
+- Authorize URL: query keys sorted, `www-form` encoding (space as `+`),
+  as Rails' `to_query`. A blank `login_hint` is dropped, as Rails'
+  `presence`.
+- Controller: `Calendex.Calendar.ConnectionController` with
+  `plug Calendex.Auth.RequireOwner` on every action, the callback
+  included. Session key `calendar_oauth_state`; state compared with
+  `Plug.Crypto.secure_compare/2`. Disconnect is action `delete`. A
+  callback without `code` exchanges `""` (Rails `.to_s`); Google refuses
+  it and the owner sees the failure alert.
+- Flash keys `:notice` and `:alert`, so the ids are `calendar-notice` and
+  `calendar-alert` as in Rails. The 400 page renders the alert directly
+  (Rails `flash.now`).
+- Text: literal strings in the controller and `~H` template, the copy of
+  Rails' `en.yml`. Redirect `Location` is a path; CSRF refusal is Plug's
+  403 (auth README).

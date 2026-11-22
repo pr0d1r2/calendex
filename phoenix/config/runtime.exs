@@ -26,6 +26,17 @@ config :calendex, Calendex.Mail,
   owner_email: System.get_env("CALENDEX_OWNER_EMAIL", "owner@example.com"),
   smtp_url: System.get_env("SMTP_URL", "smtp://localhost:1025")
 
+# The calendar node's settings from root §I env, read once at boot; the
+# defaults are the local fake Google (root C5, port 3110), which serves the
+# API and OAuth on one host. The OAuth redirect is this server, from PORT,
+# never the request Host header.
+config :calendex, Calendex.Calendar,
+  api_base: System.get_env("GOOGLE_API_BASE", "http://localhost:3110"),
+  oauth_base: System.get_env("GOOGLE_OAUTH_BASE", "http://localhost:3110"),
+  client_id: System.get_env("GOOGLE_CLIENT_ID", "calendex-local"),
+  client_secret: System.get_env("GOOGLE_CLIENT_SECRET", "calendex-local-secret"),
+  redirect_uri: "http://localhost:#{port}/oauth/callback"
+
 if database do
   database_url =
     server_url

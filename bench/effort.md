@@ -25,3 +25,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-8 | phoenix | mail | 78 | 0 | 0 | 17 min | ~30 Credo strict findings and 1 Dialyzer underspec fixed pre-commit; Credo's 10-dependency cap forced facade + internals; real SMTP round trip via Mailpit API in tests |
 | 2026-11-22 | wave-9 | phoenix | auth | 94 | 4 | 0 | 18 min | refusals: Credo (pipes, nested calls, cond) ×3, excellent_migrations index on new table; router boundary cycle (orchestrator: outbound-only check) |
 | 2026-11-22 | wave-9 | go | auth | 114 | 2 | 0 | 24 min | refusals: go mod tidy (rivertype direct), go-arch-lint self edge for `auth/queries`; ~150 hand-written lines for session, flash, CSRF |
+| 2026-11-22 | wave-10 | phoenix | calendar | 115 | 1 | 1 | 22 min | ~25 Credo findings, Dialyzer (Ecto.Multi, 2 loose specs) pre-commit; refusal: hook compiles working tree, not staged; defect: 200 ms test timeout flaked under full parallel gate |
