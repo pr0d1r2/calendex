@@ -38,6 +38,7 @@ self|.|-
 - C13: MIT, 1 `LICENSE` (D15). paradigm `d771b5a`, deviations: C5, C6.
 - C14: non-goals: teams, round-robin, routing forms, payments, workflows, analytics, multi-tenant, mobile app, branding, production deploy.
 - C15: `D<n>` = `SPEC-PROMPT.md` decision.
+- C16: `rails/packs/<node>/README.md` readings (ids, codes, formats, edge cases) bind Phoenix & Go as law once frozen (T7); a build that cannot follow one → §B row + root reconcile.
 
 ## §I INTERFACES
 
