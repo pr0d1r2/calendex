@@ -1,0 +1,6 @@
+# typos: what it must not read (go:T1).
+[files]
+extend-exclude = [
+  # htmx 2.0.4 as released, minified: its one-letter names are not words.
+  "go/internal/web/static/htmx.min.js",
+]

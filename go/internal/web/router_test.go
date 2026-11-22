@@ -5,6 +5,7 @@ import (
 	"calendex/internal/web"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 
 	"github.com/jackc/pgx/v5/pgxpool"
@@ -25,6 +26,19 @@ func TestRouterAnswers404OffItsRoutes(t *testing.T) {
 
 	if rec := get(t, nil, "/no-such-page"); rec.Code != http.StatusNotFound {
 		t.Fatalf("GET /no-such-page = %d; want 404", rec.Code)
+	}
+}
+
+func TestRouterServesTheVendoredHtmx(t *testing.T) {
+	t.Parallel()
+
+	rec := get(t, nil, "/static/htmx.min.js")
+	if rec.Code != http.StatusOK || !strings.HasPrefix(rec.Body.String(), "var htmx=") {
+		t.Fatalf("GET /static/htmx.min.js = %d %.20q; want 200 with htmx", rec.Code, rec.Body.String())
+	}
+
+	if rec := get(t, nil, "/static/README.md"); rec.Code != http.StatusNotFound {
+		t.Fatalf("GET /static/README.md = %d; want 404, the note is not served", rec.Code)
 	}
 }
 
