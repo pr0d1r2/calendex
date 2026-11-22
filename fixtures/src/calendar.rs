@@ -10,8 +10,10 @@ use serde_json::{Map, Value, json};
 
 use crate::{bytes_response, fixture, google_error, json_response, time, unauthorized};
 
-/// POST `/calendar/v3/freeBusy`: `freebusy.json`'s busy intervals, each
-/// moved by (request `timeMin` − fixture `timeMin`) and cut to `timeMax`.
+/// POST `/calendar/v3/freeBusy`: `freebusy.json`'s busy intervals as a
+/// weekly pattern from its `timeMin`, a UTC Monday 00:00, repeated on every
+/// UTC week that meets [`timeMin`, `timeMax`) and clipped to it, so the busy
+/// times never depend on the window (fixtures C2, V4).
 pub async fn free_busy(headers: HeaderMap, body: Bytes) -> Response {
     if let Some(res) = unauthorized(&headers) {
         return res;
@@ -34,21 +36,9 @@ pub async fn free_busy(headers: HeaderMap, body: Bytes) -> Response {
         );
     }
 
-    let fx = fixture::freebusy();
-    let anchor = fx["timeMin"]
-        .as_str()
-        .and_then(time::parse)
-        .expect("freebusy.json timeMin");
-    let shift = min - anchor;
-    let busy: Vec<Value> = fx["calendars"]["primary"]["busy"]
-        .as_array()
-        .expect("freebusy.json busy list")
-        .iter()
-        .filter_map(|b| {
-            let start = time::parse(b["start"].as_str()?)? + shift;
-            let end = (time::parse(b["end"].as_str()?)? + shift).min(max);
-            (start < end).then(|| json!({ "start": time::format(start), "end": time::format(end) }))
-        })
+    let busy: Vec<Value> = weekly_busy(min, max)
+        .into_iter()
+        .map(|(s, e)| json!({ "start": time::format(s), "end": time::format(e) }))
         .collect();
 
     let ids: Vec<String> = match req["items"].as_array() {
@@ -69,6 +59,44 @@ pub async fn free_busy(headers: HeaderMap, body: Bytes) -> Response {
         "calendars": calendars,
     });
     json_response(StatusCode::OK, &out)
+}
+
+const WEEK: i64 = 7 * 86_400;
+
+/// The fixture's Monday and its busy intervals as offsets from it.
+fn pattern() -> (i64, Vec<(i64, i64)>) {
+    let fx = fixture::freebusy();
+    let monday = fx["timeMin"]
+        .as_str()
+        .and_then(time::parse)
+        .expect("freebusy.json timeMin");
+    let offsets = fx["calendars"]["primary"]["busy"]
+        .as_array()
+        .expect("freebusy.json busy list")
+        .iter()
+        .map(|b| {
+            let at = |k: &str| time::parse(b[k].as_str().expect("busy time")).expect("RFC 3339");
+            (at("start") - monday, at("end") - monday)
+        })
+        .collect();
+    (monday, offsets)
+}
+
+/// The pattern on every week meeting [min, max), clipped to it, in order.
+fn weekly_busy(min: i64, max: i64) -> Vec<(i64, i64)> {
+    let (monday, offsets) = pattern();
+    let mut week = monday + (min - monday).div_euclid(WEEK) * WEEK;
+    let mut out = Vec::new();
+    while week < max {
+        for (s, e) in &offsets {
+            let (s, e) = ((week + s).max(min), (week + e).min(max));
+            if s < e {
+                out.push((s, e));
+            }
+        }
+        week += WEEK;
+    }
+    out
 }
 
 fn bad_request(field: &str) -> Response {
@@ -260,6 +288,21 @@ fn base64url(bytes: &[u8]) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_pattern_is_one_week_from_a_utc_monday() {
+        let (monday, offsets) = pattern();
+        // 1970-01-01 was a Thursday, so Mondays sit 4 days past a multiple of 7.
+        assert_eq!(monday.rem_euclid(WEEK), 4 * 86_400);
+        let mut last = 0;
+        for (s, e) in offsets {
+            assert!(
+                last <= s && s < e && e <= WEEK,
+                "{s}..{e} out of order or week"
+            );
+            last = e;
+        }
+    }
 
     #[test]
     fn base64url_matches_the_fixture_link() {
