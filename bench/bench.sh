@@ -48,7 +48,7 @@
 # latency: 50 decides root C17; 0 is the supplementary low-latency mode
 # (bench:C7), stated in summary.md and versions.md.
 #
-# BENCH_BUILDS (default "rails phoenix go") and BENCH_SCENARIOS (default
+# BENCH_BUILDS (default "rails phoenix go go-fiber") and BENCH_SCENARIOS (default
 # "slots booking race liveview_join") pick a subset, in that order of
 # builds; liveview_join runs for Phoenix only. A rerun of some scenarios
 # goes to its own BENCH_OUT so the published run stays as it was.
@@ -87,7 +87,7 @@ root=$(dirname "$here")
 sh=${BENCH_SCRIPTS:-$here}
 tmp=${BENCH_TMP:-$here/tmp}
 server=${CALENDEX_PG_SERVER:-postgres://postgres@localhost:5432}
-builds=${BENCH_BUILDS:-rails phoenix go}
+builds=${BENCH_BUILDS:-rails phoenix go go-fiber}
 scenarios=${BENCH_SCENARIOS:-slots booking race liveview_join}
 latency=${BENCH_FAKE_LATENCY_MS:-50}
 interval=${BENCH_SAMPLE_S:-1}
@@ -114,6 +114,7 @@ port_of() {
   rails) echo 3101 ;;
   phoenix) echo 3102 ;;
   go) echo 3103 ;;
+  go-fiber) echo 3104 ;;
   *) return 1 ;;
   esac
 }
@@ -423,7 +424,7 @@ def r: if . >= 100 then round else (. * 10 | round) / 10 end;
 def cell($f): [.[] | .[$f] | select(. != null)]
   | if length == 0 then "-" else "\(med | r) (\(min | r)-\(max | r))" end;
 def tally($f): "\(map(select(.[$f] == true)) | length) of \(length)";
-def order: {"rails": 0, "phoenix": 1, "go": 2}[.] // 9;
+def order: {"rails": 0, "phoenix": 1, "go": 2, "go-fiber": 3}[.] // 9;
 def row($g; $cols): $cols | map(. as $c | $g | if $c[2] == "tally" then tally($c[1]) else cell($c[1]) end) | join(" | ");
 def table($s; $title; $cols):
   [.[] | select(.scenario == $s)] as $rows
@@ -512,7 +513,7 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
 # shellcheck disable=SC2016 # a jq program
 times_jq='
 def ms: . * 1000 | round / 1000;
-sort_by([({"rails": 0, "phoenix": 1, "go": 2}[.build] // 9), .scenario, .run])[]
+sort_by([({"rails": 0, "phoenix": 1, "go": 2, "go-fiber": 3}[.build] // 9), .scenario, .run])[]
 | (if .t0_ms then .t0_ms / 1000 + (.warmup_s // 0) else null end) as $s
 | [.build, .scenario, .run, "-",
    ((.start_epoch_s // (.t0_ms / 1000)) | ms),

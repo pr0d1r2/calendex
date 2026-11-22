@@ -39,6 +39,12 @@ teardown() {
   [ ! -f "$BENCH_TMP/go.pid" ]
 }
 
+@test "go-fiber is a build of its own, with its own pid file" {
+  run bash "$script" go-fiber
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"go-fiber: not running (no $BENCH_TMP/go-fiber.pid)"* ]]
+}
+
 @test "a running server gets TERM and its pid file goes" {
   sleep 60 &
   child=$!

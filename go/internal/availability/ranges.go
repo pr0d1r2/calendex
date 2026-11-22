@@ -2,6 +2,7 @@ package availability
 
 import (
 	"calendex/internal/availability/queries"
+	"calendex/internal/web"
 	"context"
 	"errors"
 	"net/http"
@@ -72,69 +73,60 @@ func (f overrideForm) validate() (queries.CreateOverrideParams, refusals) {
 }
 
 // listRules is GET /admin/availability: the weekly ranges and the form.
-func (a *Availability) listRules(w http.ResponseWriter, r *http.Request) {
-	a.rulesPage(w, r, http.StatusOK, ruleForm{}, nil)
+func (a *Availability) listRules(req web.Request) web.Reply {
+	return a.rulesPage(req, http.StatusOK, ruleForm{}, nil)
 }
 
 // createRule is POST /admin/availability: 303 back, or the page again
 // with 422 and the reasons; 400 without rule fields.
-func (a *Availability) createRule(w http.ResponseWriter, r *http.Request) {
-	sent, ok := scoped(r, ruleScope)
+func (a *Availability) createRule(req web.Request) web.Reply {
+	sent, ok := scoped(req, ruleScope)
 	if !ok {
-		http.Error(w, "rule fields missing", http.StatusBadRequest)
-
-		return
+		return web.Error(http.StatusBadRequest, "rule fields missing")
 	}
 
 	form := ruleForm{Weekday: sent["weekday"], StartTime: sent["start_time"], EndTime: sent["end_time"]}
 
 	row, errs := form.validate()
 	if len(errs) == 0 {
-		_, err := queries.New(a.db).CreateRule(r.Context(), row)
-		if !added(w, err, &errs) {
-			return
+		_, err := queries.New(a.db).CreateRule(req.Context(), row)
+		if !added(err, &errs) {
+			return failed()
 		}
 	}
 
 	if len(errs) > 0 {
-		a.rulesPage(w, r, http.StatusUnprocessableEntity, form, errs)
-
-		return
+		return a.rulesPage(req, http.StatusUnprocessableEntity, form, errs)
 	}
 
-	back(w, r, rulesPath, rangeSaved)
+	return back(req, rulesPath, rangeSaved)
 }
 
 // deleteRule is DELETE /admin/availability/:id: 303 back.
-func (a *Availability) deleteRule(w http.ResponseWriter, r *http.Request) {
-	remove(w, r, rulesPath, rangeDeleted, queries.New(a.db).DeleteRule)
+func (a *Availability) deleteRule(req web.Request) web.Reply {
+	return remove(req, rulesPath, rangeDeleted, queries.New(a.db).DeleteRule)
 }
 
-func (a *Availability) rulesPage(w http.ResponseWriter, r *http.Request, status int, form ruleForm, errs refusals) {
-	rows, err := queries.New(a.db).ListRules(r.Context())
+func (a *Availability) rulesPage(req web.Request, status int, form ruleForm, errs refusals) web.Reply {
+	rows, err := queries.New(a.db).ListRules(req.Context())
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, status, RulesPage(a.zone.String(), rows, form, errs, notice(r)))
+	return render(status, RulesPage(a.zone.String(), rows, form, errs, notice(req)))
 }
 
 // listOverrides is GET /admin/overrides: the overrides and the form.
-func (a *Availability) listOverrides(w http.ResponseWriter, r *http.Request) {
-	a.overridesPage(w, r, http.StatusOK, overrideForm{}, nil)
+func (a *Availability) listOverrides(req web.Request) web.Reply {
+	return a.overridesPage(req, http.StatusOK, overrideForm{}, nil)
 }
 
 // createOverride is POST /admin/overrides: 303 back, or the page again
 // with 422 and the reasons; 400 without override fields.
-func (a *Availability) createOverride(w http.ResponseWriter, r *http.Request) {
-	sent, ok := scoped(r, overrideScope)
+func (a *Availability) createOverride(req web.Request) web.Reply {
+	sent, ok := scoped(req, overrideScope)
 	if !ok {
-		http.Error(w, "override fields missing", http.StatusBadRequest)
-
-		return
+		return web.Error(http.StatusBadRequest, "override fields missing")
 	}
 
 	form := overrideForm{
@@ -143,82 +135,61 @@ func (a *Availability) createOverride(w http.ResponseWriter, r *http.Request) {
 
 	row, errs := form.validate()
 	if len(errs) == 0 {
-		_, err := queries.New(a.db).CreateOverride(r.Context(), row)
-		if !added(w, err, &errs) {
-			return
+		_, err := queries.New(a.db).CreateOverride(req.Context(), row)
+		if !added(err, &errs) {
+			return failed()
 		}
 	}
 
 	if len(errs) > 0 {
-		a.overridesPage(w, r, http.StatusUnprocessableEntity, form, errs)
-
-		return
+		return a.overridesPage(req, http.StatusUnprocessableEntity, form, errs)
 	}
 
-	back(w, r, overridesPath, rangeSaved)
+	return back(req, overridesPath, rangeSaved)
 }
 
 // deleteOverride is DELETE /admin/overrides/:id: 303 back.
-func (a *Availability) deleteOverride(w http.ResponseWriter, r *http.Request) {
-	remove(w, r, overridesPath, rangeDeleted, queries.New(a.db).DeleteOverride)
+func (a *Availability) deleteOverride(req web.Request) web.Reply {
+	return remove(req, overridesPath, rangeDeleted, queries.New(a.db).DeleteOverride)
 }
 
-func (a *Availability) overridesPage(
-	w http.ResponseWriter, r *http.Request, status int, form overrideForm, errs refusals,
-) {
-	rows, err := queries.New(a.db).ListOverrides(r.Context())
+func (a *Availability) overridesPage(req web.Request, status int, form overrideForm, errs refusals) web.Reply {
+	rows, err := queries.New(a.db).ListOverrides(req.Context())
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, status, OverridesPage(a.zone.String(), rows, form, errs, notice(r)))
+	return render(status, OverridesPage(a.zone.String(), rows, form, errs, notice(req)))
 }
 
 // added reads an insert's err: no row is an overlap with a sibling
-// range; any other error answers 500 and is false: the handler is done.
-func added(w http.ResponseWriter, err error, errs *refusals) bool {
+// range; any other error is false: the handler answers 500.
+func added(err error, errs *refusals) bool {
 	if errors.Is(err, pgx.ErrNoRows) {
 		*errs = append(*errs, overlap)
 
 		return true
 	}
 
-	if err != nil {
-		failed(w)
-
-		return false
-	}
-
-	return true
+	return err == nil
 }
 
 // remove deletes the row at the route's {id} with del, then 303 to path
 // with message; 404 when there is none (Rails find).
-func remove(
-	w http.ResponseWriter, r *http.Request, path, message string, del func(context.Context, int64) (int64, error),
-) {
-	id, ok := pathID(r)
+func remove(req web.Request, path, message string, del func(context.Context, int64) (int64, error)) web.Reply {
+	id, ok := pathID(req)
 	if !ok {
-		http.NotFound(w, r)
-
-		return
+		return web.NotFound()
 	}
 
-	deleted, err := del(r.Context(), id)
+	deleted, err := del(req.Context(), id)
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
 	if deleted == 0 {
-		http.NotFound(w, r)
-
-		return
+		return web.NotFound()
 	}
 
-	back(w, r, path, message)
+	return back(req, path, message)
 }

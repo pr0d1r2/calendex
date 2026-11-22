@@ -30,23 +30,25 @@ V1: exclusion violation → 409 page, ⊥ 500 (`.:V2`).
 V2: booking POST re-reads busy & recomputes slot; slot ∉ result → 409.
 V3: confirmation only after event-insert job, retries per `.:V6`.
 V4: token after start → 410 (`.:V9`).
+V5: `/:slug` ∈ `[a-z0-9-]+` ∀ stack.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M4 | booking node | T1-T5 | ∀ V green, coverage floor held |
+| M4 | booking node | T1-T6 | ∀ V green, coverage floor held |
 
 id|status|task|cites
 T1|x|slot page & booking POST|V1,V2
 T2|x|event-insert job & confirmation|V3
 T3|x|cancel & reschedule|V4
 T4|x|admin bookings list|-
-T5|x|drop the global advisory lock (root C4: no mechanism other builds lack); keep 40P01 retry ≤ 3 → 409; HTTP race still 1/49|V1
+T5|x|drop global lock (`.:C4`, B2)|V1
+T6|x|chi & Fiber handlers (owner 2026-11-22)|V5
 
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|racing inserts deadlock (40P01) in `.:V2` check → 500; ∴ rerun ≤ 3, then 409|V1
-B2|2026-11-22|B1 global advisory lock ⊥ other builds (`.:C4`); dropped (T5)|V1
+B1|2026-11-22|40P01 in `.:V2` check → 500 ∴ retry ≤ 3 → 409|V1
+B2|2026-11-22|B1 lock ⊥ other builds (`.:C4`) ∴ dropped|V1
 B3|2026-11-22|root B8|day locks

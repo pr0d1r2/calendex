@@ -6,6 +6,7 @@ import (
 	"calendex/internal/calendar"
 	"calendex/internal/mail"
 	"calendex/internal/slots"
+	"calendex/internal/web"
 	"context"
 	"errors"
 	"fmt"
@@ -13,32 +14,28 @@ import (
 	"slices"
 	"time"
 
-	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
 )
 
 // index is GET /: the active event types, by name.
-func (s *site) index(w http.ResponseWriter, r *http.Request) {
-	offerings, err := s.hours.EventTypes(r.Context())
+func (s *site) index(req web.Request) web.Reply {
+	offerings, err := s.hours.EventTypes(req.Context())
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, http.StatusOK, indexPage(offerings))
+	return render(http.StatusOK, indexPage(offerings))
 }
 
 // show is GET /:slug?week&tz: the slot page (.:V3, .:V4, .:V5); an
 // unknown or inactive slug is 404.
-func (s *site) show(w http.ResponseWriter, r *http.Request) {
-	offering, ok := s.offering(w, r)
+func (s *site) show(req web.Request) web.Reply {
+	offering, refusal, ok := s.offering(req)
 	if !ok {
-		return
+		return refusal
 	}
 
-	s.slotPage(w, r, http.StatusOK, offering, r.FormValue("tz"), slotForm{})
+	return s.slotPage(req, http.StatusOK, offering, req.FormValue("tz"), slotForm{})
 }
 
 // create is POST /:slug/bookings (root §I): 303 /b/:token, 409 when the
@@ -47,69 +44,62 @@ func (s *site) show(w http.ResponseWriter, r *http.Request) {
 // when the fake Google cannot say what is busy (.:V5). The booking and
 // its notice job commit together; the job inserts the event and
 // confirms after (.:V6).
-func (s *site) create(w http.ResponseWriter, r *http.Request) {
-	offering, ok := s.offering(w, r)
+func (s *site) create(req web.Request) web.Reply {
+	offering, refusal, ok := s.offering(req)
 	if !ok {
-		return
+		return refusal
 	}
 
-	req := readRequest(r)
-	if errs := req.refusals(offering.Questions); len(errs) > 0 {
-		form := slotForm{name: req.Name, email: req.Email, answers: req.Answers, errs: errs}
-		s.slotPage(w, r, http.StatusUnprocessableEntity, offering, req.TZ, form)
+	sent := readRequest(req)
+	if errs := sent.refusals(offering.Questions); len(errs) > 0 {
+		form := slotForm{name: sent.Name, email: sent.Email, answers: sent.Answers, errs: errs}
 
-		return
+		return s.slotPage(req, http.StatusUnprocessableEntity, offering, sent.TZ, form)
 	}
 
-	start, _ := startTime(req.StartAt)
-	zone, _ := zoneNamed(req.TZ)
+	start, _ := startTime(sent.StartAt)
+	zone, _ := zoneNamed(sent.TZ)
 
-	isFree, err := s.free(r.Context(), openings{offering: offering, zone: zone}, start)
-	//nolint:contextcheck // problem renders with the request's context.
-	if !s.placeable(w, r, isFree, err) {
-		return
+	isFree, err := s.free(req.Context(), openings{offering: offering, zone: zone}, start)
+	if refusal, ok := placeable(isFree, err); !ok {
+		return refusal
 	}
 
-	token, id, err := s.book(r.Context(), offering, req, start, zone)
-	s.changed(w, r, err, Booked, id, token)
+	token, id, err := s.book(req.Context(), offering, sent, start, zone)
+
+	return s.changed(req, err, Booked, id, token)
 }
 
 // slotPage renders the slot page of the offering in the zone tz names,
 // else the owner's, for the week param, else this week.
 func (s *site) slotPage(
-	w http.ResponseWriter, r *http.Request, status int, offering availability.Offering, tz string, form slotForm,
-) {
+	req web.Request, status int, offering availability.Offering, tz string, form slotForm,
+) web.Reply {
 	zone := s.zoneOr(tz)
 
-	first := firstOf(r.FormValue("week"), zone, s.now())
+	first := firstOf(req.FormValue("week"), zone, s.now())
 
-	week, err := s.weekOf(r.Context(), openings{offering: offering, zone: zone}, first)
+	week, err := s.weekOf(req.Context(), openings{offering: offering, zone: zone}, first)
 	if err != nil {
-		failed(w)
-
-		return
+		return failed()
 	}
 
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, status, slotPage(week, form))
+	return render(status, slotPage(week, form))
 }
 
-// offering is the active event type of the {slug}; false once it has
-// answered 404 or 500.
-func (s *site) offering(w http.ResponseWriter, r *http.Request) (availability.Offering, bool) {
-	offering, ok, err := s.hours.EventType(r.Context(), chi.URLParam(r, "slug"))
+// offering is the active event type of the {slug}; else false and the
+// answer: 404 or 500.
+func (s *site) offering(req web.Request) (availability.Offering, web.Reply, bool) {
+	offering, ok, err := s.hours.EventType(req.Context(), req.Param("slug"))
 	if err != nil {
-		failed(w)
-
-		return offering, false
+		return offering, failed(), false
 	}
 
 	if !ok {
-		//nolint:contextcheck // problem renders with the request's context.
-		problem(w, r, http.StatusNotFound, notFoundMessage)
+		return offering, problem(http.StatusNotFound, notFoundMessage), false
 	}
 
-	return offering, ok
+	return offering, web.Reply{}, true
 }
 
 // zoneOr is the zone tz names, else the owner's (root §I).
@@ -123,39 +113,36 @@ func (b *Booking) zoneOr(tz string) *time.Location {
 }
 
 // placeable reports whether a booking or move may go ahead on what free
-// answered; else it has answered 503 for Google (.:V5), 500, or 409 for a
+// answered; else the answer: 503 for Google (.:V5), 500, or 409 for a
 // slot not free now (booking:V2).
-func (*site) placeable(w http.ResponseWriter, r *http.Request, isFree bool, err error) bool {
+func placeable(isFree bool, err error) (web.Reply, bool) {
 	switch {
 	case errors.Is(err, calendar.ErrGoogle):
-		problem(w, r, http.StatusServiceUnavailable, googleMessage)
+		return problem(http.StatusServiceUnavailable, googleMessage), false
 	case err != nil:
-		failed(w)
+		return failed(), false
 	case !isFree:
-		problem(w, r, http.StatusConflict, takenMessage)
+		return problem(http.StatusConflict, takenMessage), false
 	default:
-		return true
+		return web.Reply{}, true
 	}
-
-	return false
 }
 
 // changed answers a committed change: listeners told, then 303
 // /b/:token; 409 when the exclusion constraint refused it (booking:V1),
 // 500 for any other error.
-func (s *site) changed(w http.ResponseWriter, r *http.Request, err error, event string, id int64, token string) {
+func (s *site) changed(req web.Request, err error, event string, id int64, token string) web.Reply {
 	if err == nil {
-		err = s.announce(r.Context(), event, id)
+		err = s.announce(req.Context(), event, id)
 	}
 
 	switch {
 	case taken(err):
-		//nolint:contextcheck // problem renders with the request's context.
-		problem(w, r, http.StatusConflict, takenMessage)
+		return problem(http.StatusConflict, takenMessage)
 	case err != nil:
-		failed(w)
+		return failed()
 	default:
-		back(w, r, token)
+		return back(token)
 	}
 }
 

@@ -11,6 +11,8 @@
 #            CALENDEX_SECRET_KEY, Solid Queue inside Puma (rails C4)
 #   phoenix  MIX_ENV=prod release, default schedulers, migrations first
 #   go       release build (-trimpath), GOMAXPROCS = cores
+#   go-fiber the same Go core on Fiber v3 (cmd/calendex-fiber): release
+#            build, GOMAXPROCS = cores, one process (prefork off, go C6)
 #
 # DB pool per process = threads | schedulers | GOMAXPROCS (root C8).
 #
@@ -22,11 +24,11 @@
 # bench:T6), so every slot page and booking POST pays the real free/busy
 # HTTP call (root V5).
 #
-# usage: bench/run.sh rails|phoenix|go
+# usage: bench/run.sh rails|phoenix|go|go-fiber
 set -euo pipefail
 
 usage() {
-  echo 'usage: bench/run.sh rails|phoenix|go' >&2
+  echo 'usage: bench/run.sh rails|phoenix|go|go-fiber' >&2
   exit 2
 }
 
@@ -36,6 +38,7 @@ case "$build" in
 rails) port=3101 ;;
 phoenix) port=3102 ;;
 go) port=3103 ;;
+go-fiber) port=3104 ;;
 *) usage ;;
 esac
 
@@ -46,7 +49,7 @@ results=${BENCH_RESULTS:-$here/results}
 server=${CALENDEX_PG_SERVER:-postgres://postgres@localhost:5432}
 boot_timeout=${BENCH_BOOT_TIMEOUT:-180}
 cores=${BENCH_CORES:-$(sysctl -n hw.ncpu 2>/dev/null || nproc)}
-db=calendex_bench_$build
+db=calendex_bench_${build//-/_}
 pidfile=$tmp/$build.pid
 log=$tmp/$build.log
 
@@ -101,7 +104,9 @@ go_env() {
 }
 
 rel=${BENCH_PHOENIX_REL:-$root/phoenix/_build/prod/rel/calendex/bin/calendex}
-gobin=$tmp/calendex-go
+gobin=$tmp/calendex-$build
+gocmd=./cmd/calendex
+[ "$build" = go-fiber ] && gocmd=./cmd/calendex-fiber
 
 case "$build" in
 rails)
@@ -118,10 +123,10 @@ phoenix)
   (cd "$root/phoenix" && mix compile && mix release --overwrite --quiet) >"$tmp/$build-build.log" 2>&1
   "$rel" eval 'Application.load(:calendex); {:ok, _, _} = Ecto.Migrator.with_repo(Calendex.Repo, &Ecto.Migrator.run(&1, :up, all: true))' >>"$tmp/$build-build.log" 2>&1
   ;;
-go)
+go | go-fiber)
   go_env
-  say "go build -trimpath, goose up"
-  (cd "$root/go" && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE go build -trimpath -o "$gobin" ./cmd/calendex &&
+  say "go build -trimpath $gocmd, goose up"
+  (cd "$root/go" && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE go build -trimpath -o "$gobin" "$gocmd" &&
     goose -dir db/migrations postgres "$server/$db" up) >"$tmp/$build-build.log" 2>&1
   ;;
 esac
@@ -133,7 +138,7 @@ say "start on $port, log $log"
 case "$build" in
 rails) (cd "$root/rails" && exec nohup bundle exec puma -C config/puma.rb) >"$log" 2>&1 & ;;
 phoenix) (exec nohup "$rel" start) >"$log" 2>&1 & ;;
-go) (exec nohup "$gobin") >"$log" 2>&1 & ;;
+go | go-fiber) (exec nohup "$gobin") >"$log" 2>&1 & ;;
 esac
 echo "$!" >"$pidfile"
 
@@ -202,17 +207,28 @@ phoenix_rows() {
   echo "| Oban queues | \`$queues\` |"
 }
 
+# go_rows [module...]: the binary's Go and the versions of the modules
+# named (default: chi's stack), then the settings both Go stacks share.
 go_rows() {
   local mods
   mods=$(go version -m "$gobin")
   echo "| go | $(head -n 1 <<<"$mods" | awk '{ print $2 }') |"
-  for m in github.com/go-chi/chi/v5 github.com/a-h/templ github.com/jackc/pgx/v5 github.com/riverqueue/river; do
+  [ "$#" -gt 0 ] || set -- github.com/go-chi/chi/v5 github.com/a-h/templ github.com/jackc/pgx/v5 github.com/riverqueue/river
+  for m in "$@"; do
     echo "| ${m#github.com/} | $(awk -v m="$m" '$1 == "dep" && $2 == m { print $3 }' <<<"$mods") |"
   done
   echo "| build | \`go build -trimpath\` (release, no race detector) |"
   echo "| GOMAXPROCS | $GOMAXPROCS |"
   echo "| DB pool (pgxpool pool_max_conns) | $cores |"
-  echo "| River queues | one per job kind, MaxWorkers from go/cmd/calendex/main.go: $(grep -oE '[A-Za-z]+Jobs += [0-9]+' "$root/go/cmd/calendex/main.go" | tr -s ' ' | paste -sd ',' - | sed 's/,/, /g') |"
+  echo "| River queues | one per job kind, MaxWorkers from go/internal/app/app.go: $(grep -oE '[A-Za-z]+Jobs += [0-9]+' "$root/go/internal/app/app.go" | tr -s ' ' | paste -sd ',' - | sed 's/,/, /g') |"
+}
+
+# go-fiber: Fiber's stack in place of chi's (the binary links chi through
+# the shell, unused), then Fiber's settings (go C6, go/internal/web/README.md).
+go_fiber_rows() {
+  go_rows github.com/gofiber/fiber/v3 github.com/valyala/fasthttp github.com/a-h/templ github.com/jackc/pgx/v5 github.com/riverqueue/river
+  echo "| Fiber prefork | off: one process keeps one River client and one DB pool (root C8 rule); macOS SO_REUSEPORT does not balance |"
+  echo "| Fiber config | fiberweb.Config(): Fiber defaults (Concurrency 262144, 4 MiB body limit) but chi parity: StrictRouting, CaseSensitive, DisableHeadAutoRegister, DisableDefaultContentType, DisableFlashMessages, ReadTimeout 5s |"
 }
 
 {
@@ -232,6 +248,6 @@ go_rows() {
   echo "| fake Google | \`$GOOGLE_API_BASE\`, measured $latency ms per request; bench runs need FAKE_GOOGLE_LATENCY_MS=50 (root V13), set where the fake is started |"
   echo "| calendar | connected through the fake OAuth (bench/connect-calendar.sh), free/busy fetched per slot page & booking POST (root V5) |"
   echo "| SMTP | \`$SMTP_URL\` (Mailpit) |"
-  "${build}_rows"
+  "${build//-/_}_rows"
 } >"$results/config-$build.md"
 say "config in ${results#"$root"/}/config-$build.md"

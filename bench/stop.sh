@@ -4,19 +4,19 @@
 # BENCH_STOP_TIMEOUT seconds (default 30). Only that pid is signalled;
 # a server this script did not start is left alone.
 #
-# usage: bench/stop.sh rails|phoenix|go
+# usage: bench/stop.sh rails|phoenix|go|go-fiber
 #
 # Exit 0 when the server is stopped or was not running, 2 on usage.
 set -euo pipefail
 
 usage() {
-  echo 'usage: bench/stop.sh rails|phoenix|go' >&2
+  echo 'usage: bench/stop.sh rails|phoenix|go|go-fiber' >&2
   exit 2
 }
 
 [ "$#" -eq 1 ] || usage
 build=$1
-case "$build" in rails | phoenix | go) ;; *) usage ;; esac
+case "$build" in rails | phoenix | go | go-fiber) ;; *) usage ;; esac
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 tmp=${BENCH_TMP:-$here/tmp}

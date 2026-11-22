@@ -42,3 +42,16 @@ tidwall/gjson|2026-11-22
 tidwall/match|2026-11-22
 tidwall/pretty|2026-11-22
 tidwall/sjson|2026-11-22
+gofiber/fiber|2026-11-22
+fxamacker/cbor|2026-11-22
+gofiber/schema|2026-11-22
+gofiber/utils|2026-11-22
+klauspost/compress|2026-11-22
+mattn/go-colorable|2026-11-22
+molecule-man/go-brrr|2026-11-22
+philhofer/fwd|2026-11-22
+shamaton/msgpack|2026-11-22
+tinylib/msgp|2026-11-22
+valyala/bytebufferpool|2026-11-22
+valyala/fasthttp|2026-11-22
+x448/float16|2026-11-22

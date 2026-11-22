@@ -42,6 +42,7 @@ build's waves used that another lacks.
 | vendored third-party file hash | n/a: no vendored third-party file (importmap pins only) | n/a: no vendored third-party file | gap: htmx 2.0.4 sha256 checked by hand against the README beside it | candidate: a gate row rehashing vendored files against a committed list |
 | one queue per job | gap (TODO job-queue-cop): custom cop not written; jobs exist since wave-6 | gap (TODO job-queue-check): custom Credo check not written; workers exist since wave-12 | gap (TODO go-job-queue): no check over the workers main registers; jobs exist since wave-12 | the TODOs say "no job exists yet"; stale since the booking waves |
 | JS lint and mirror | gap (TODO): no Node build | gap (TODO): no Node build | n/a: no own JS; htmx 2.0.4 vendored at `go/internal/web/static/` | go: minified htmx skipped by typos (`.typos.toml`) |
+| web framework imports confined to the shell † | n/a: one web stack, Rails is the app | n/a: one web stack, Phoenix is the app | ported: go-arch-lint vendor rules, chi only in `web`, Fiber only in `fiberweb` | go: wave-19; go-arch-lint's deepScan reads a node's value passed to a shell function as a forbidden edge, worked around with an interface-typed variable; upstream ask to file |
 
 ## Test techniques
 
@@ -76,18 +77,20 @@ build's waves used that another lacks.
 | DB checks proven by bypassing validation † | equivalent: database_consistency compares validations with constraints | gap | ported: tests insert invalid rows directly and expect the constraint to refuse | |
 | cross-origin POST refused (Fetch metadata) † | gap | gap | ported: `http.CrossOriginProtection` | candidates: a Rack middleware, a Plug checking `Sec-Fetch-Site` |
 | owner guard cannot be forgotten † | ported: inherited from `Auth::AdminController` | gap: each module must remember `plug`/`on_mount`; candidate: custom Credo check "every /admin module uses RequireOwner" | ported: guard on the whole `/admin` prefix | |
+| one request script replayed on two web stacks † | n/a: one web stack | n/a: one web stack | ported: `cmd/calendex-fiber` parity test, 83 steps, chi vs Fiber byte for byte (go V5) | go: wave-19 |
 
 ## Open gaps per build (root C17)
 
 Counted mechanically: cells that start with `gap` (each `gap (TODO …)` is
-open). `partial`, `equivalent` and `n/a` are not counted. 56 rows above
-(27 gate checks, 29 test techniques).
+open). `partial`, `equivalent` and `n/a` are not counted. 58 rows above
+(28 gate checks, 30 test techniques).
 
 | build | open gaps | partial |
 |---|---|---|
 | rails | 22 | 1 |
 | phoenix | 17 | 3 |
 | go | 14 | 4 |
+| go-fiber | 15 | 4 |
 
 The count leans against Rails by construction: Rails was built first
 (D34), so most † rows are techniques the later builds found and Rails
@@ -95,3 +98,21 @@ lacks; the rows Phoenix and Go copied from Rails were ported or recorded
 as gaps during their own waves. 5 gaps are shared by all three (routes =
 hub graph, vendored lockfile in nix, one queue per job, mutation score,
 example reaches its body).
+
+## go-fiber (wave-19)
+
+The Fiber stack (root C1, owner 2026-11-22) is the same Go module as
+`go`: every gate row in the go column (gofmt, go vet, golangci-lint,
+go-arch-lint, sqlc, templ, govulncheck, go-licenses, go-build, `go test
+-race` at 100% statements, mirror tests) runs over its code too, and
+every test technique the go column ports holds for it, through the
+shared nodes. So go-fiber's count is go's 14, plus one gap of its own
+(C12):
+
+| check / technique | go-fiber | note |
+|---|---|---|
+| pooled request context not kept past the handler | gap; candidate: new go/analysis pass flagging a `fiber.Ctx`, or a string or slice read from it, that escapes the handler (stored, sent to a goroutine) | fasthttp reuses the ctx and its buffers once the handler returns; `fiberweb` copies every string it hands out, by hand; golangci-lint has no Fiber rule, chi needs none |
+
+Test helpers: no gap. Fiber's `app.Test` drives an app with net/http's
+request and response types (in-memory, no socket), as `httptest` does for
+chi; the parity test serves both on real sockets.

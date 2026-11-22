@@ -72,17 +72,15 @@ func (c codec) sign(payload string) []byte {
 	return mac.Sum(nil)
 }
 
-// load is the request's session: the cookie's when it verifies, else a
-// new one. A CSRF token is made when there is none, and the flash the
-// last request set moves to this one, so either change writes the cookie.
-func (c codec) load(r *http.Request) *session {
+// load is the session of a cookie value: the cookie's when it verifies,
+// else a new one. A CSRF token is made when there is none, and the flash
+// the last request set moves to this one, so either change writes the
+// cookie.
+func (c codec) load(value string) *session {
 	s := &session{}
 
-	cookie, err := r.Cookie(CookieName)
-	if err == nil {
-		if read, ok := c.decode(cookie.Value); ok {
-			s = read
-		}
+	if read, ok := c.decode(value); ok {
+		s = read
 	}
 
 	if s.CSRF == "" {
@@ -168,8 +166,7 @@ func SetValue(ctx context.Context, key, value string) {
 type sessionWriter struct {
 	http.ResponseWriter
 
-	codec   codec
-	session *session
+	cookie  func() string
 	written bool
 }
 
@@ -177,8 +174,8 @@ func (w *sessionWriter) WriteHeader(status int) {
 	if !w.written {
 		w.written = true
 
-		if w.session.dirty {
-			http.SetCookie(w.ResponseWriter, w.codec.cookie(w.session))
+		if cookie := w.cookie(); cookie != "" {
+			w.Header().Add("Set-Cookie", cookie)
 		}
 	}
 

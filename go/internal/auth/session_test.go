@@ -15,15 +15,6 @@ func withSession(ctx context.Context, s *session) context.Context {
 	return context.WithValue(ctx, sessionKey{}, s)
 }
 
-func requestWithCookie(t *testing.T, value string) *http.Request {
-	t.Helper()
-
-	r := httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil)
-	r.AddCookie(&http.Cookie{Name: CookieName, Value: value, Secure: true, HttpOnly: true, SameSite: http.SameSiteLaxMode})
-
-	return r
-}
-
 func TestCodecReadsBackWhatItSigned(t *testing.T) {
 	t.Parallel()
 
@@ -60,7 +51,7 @@ func TestCodecRefusesATamperedOrForeignCookie(t *testing.T) {
 func TestLoadStartsANewSessionWithACSRFToken(t *testing.T) {
 	t.Parallel()
 
-	s := testCodec().load(httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil))
+	s := testCodec().load("")
 	if s.Owner || len(s.CSRF) < 26 || !s.dirty {
 		t.Fatalf("load() with no cookie = %+v; want a new, unsaved session with a token", s)
 	}
@@ -69,7 +60,7 @@ func TestLoadStartsANewSessionWithACSRFToken(t *testing.T) {
 func TestLoadReplacesAForgedCookieWithANewSession(t *testing.T) {
 	t.Parallel()
 
-	s := testCodec().load(requestWithCookie(t, "forged.value"))
+	s := testCodec().load("forged.value")
 	if s.Owner || s.CSRF == "" || !s.dirty {
 		t.Fatalf("load() with a forged cookie = %+v; want a new session", s)
 	}
@@ -78,7 +69,7 @@ func TestLoadReplacesAForgedCookieWithANewSession(t *testing.T) {
 func TestLoadKeepsAValidSessionUnchanged(t *testing.T) {
 	t.Parallel()
 
-	s := testCodec().load(requestWithCookie(t, testCodec().encode(&session{Owner: true, CSRF: tok})))
+	s := testCodec().load(testCodec().encode(&session{Owner: true, CSRF: tok}))
 	if !s.Owner || s.CSRF != "tok" || s.dirty {
 		t.Fatalf("load() = %+v; want the cookie's session, nothing to write back", s)
 	}
@@ -87,9 +78,9 @@ func TestLoadKeepsAValidSessionUnchanged(t *testing.T) {
 func TestLoadMovesTheFlashToThisRequestOnly(t *testing.T) {
 	t.Parallel()
 
-	r := requestWithCookie(t, testCodec().encode(&session{CSRF: tok, Flash: map[string]string{"notice": "hi"}}))
+	value := testCodec().encode(&session{CSRF: tok, Flash: map[string]string{"notice": "hi"}})
 
-	s := testCodec().load(r)
+	s := testCodec().load(value)
 	if s.flash["notice"] != "hi" || s.Flash != nil || !s.dirty {
 		t.Fatalf("load() = %+v; want the flash shown now and cleared from the cookie", s)
 	}
@@ -168,7 +159,8 @@ func TestSessionWriterSetsTheCookieOnceWhenChanged(t *testing.T) {
 	t.Parallel()
 
 	rec := httptest.NewRecorder()
-	w := &sessionWriter{ResponseWriter: rec, codec: testCodec(), session: &session{CSRF: "c", dirty: true}}
+	cookie := testCodec().cookie(&session{CSRF: "c"}).String()
+	w := &sessionWriter{ResponseWriter: rec, cookie: func() string { return cookie }}
 
 	_, _ = w.Write([]byte("a"))
 	_, _ = w.Write([]byte("b"))
@@ -185,7 +177,7 @@ func TestSessionWriterLeavesAnUnchangedSessionAlone(t *testing.T) {
 	t.Parallel()
 
 	rec := httptest.NewRecorder()
-	w := &sessionWriter{ResponseWriter: rec, codec: testCodec(), session: &session{CSRF: "c"}}
+	w := &sessionWriter{ResponseWriter: rec, cookie: func() string { return "" }}
 	w.WriteHeader(http.StatusNoContent)
 
 	if rec.Code != http.StatusNoContent || len(rec.Result().Cookies()) != 0 {

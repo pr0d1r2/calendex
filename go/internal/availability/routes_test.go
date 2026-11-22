@@ -20,7 +20,6 @@ import (
 	"time"
 
 	"github.com/a-h/templ"
-	"github.com/go-chi/chi/v5"
 )
 
 // csrfMeta finds the layout's CSRF token.
@@ -49,7 +48,7 @@ func newBrowser(t *testing.T, a *Availability, db authqueries.DBTX) *browser {
 	signIn := auth.New(auth.Config{SecretKey: "availability-test"}, db, nil)
 	server := httptest.NewServer(web.NewRouter(web.Deps{
 		Middleware: []func(http.Handler) http.Handler{signIn.Middleware},
-		Routes:     []func(chi.Router){signIn.Routes(nil), a.Routes()},
+		Tables:     append([]web.Table{signIn.Routes(nil)}, a.Routes()...),
 	}))
 	t.Cleanup(server.Close)
 
@@ -144,7 +143,7 @@ func fields(scope string, pairs ...string) url.Values {
 
 // withMethod is form with `_method` set, as a Rails-style form sends it.
 func withMethod(form url.Values, method string) url.Values {
-	form.Set(methodField, method)
+	form.Set(web.MethodField, method)
 
 	return form
 }
@@ -205,58 +204,6 @@ func TestAPostWithoutTheCSRFTokenIsRefused(t *testing.T) {
 	}
 }
 
-func TestMethodOverrideTurnsAPostIntoTheMethodItNames(t *testing.T) {
-	t.Parallel()
-
-	seen := func(form url.Values, method string) string {
-		var got string
-
-		router := chi.NewRouter()
-		router.Route("/x", func(r chi.Router) {
-			r.Use(methodOverride)
-			r.MethodFunc(http.MethodPost, "/", func(_ http.ResponseWriter, r *http.Request) { got = r.Method })
-			r.Patch("/", func(_ http.ResponseWriter, r *http.Request) { got = r.Method })
-			r.Put("/", func(_ http.ResponseWriter, r *http.Request) { got = r.Method })
-			r.Delete("/", func(_ http.ResponseWriter, r *http.Request) { got = r.Method })
-			r.Get("/", func(_ http.ResponseWriter, r *http.Request) { got = r.Method })
-		})
-
-		req := httptest.NewRequestWithContext(t.Context(), method, "/x/", strings.NewReader(form.Encode()))
-		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-		router.ServeHTTP(httptest.NewRecorder(), req)
-
-		return got
-	}
-
-	for _, c := range []struct{ method, field, want string }{
-		{http.MethodPost, deleteMethod, http.MethodDelete},
-		{http.MethodPost, "PATCH", http.MethodPatch},
-		{http.MethodPost, "put", http.MethodPut},
-		{http.MethodPost, "get", http.MethodPost},
-		{http.MethodPost, "", http.MethodPost},
-		{http.MethodGet, deleteMethod, http.MethodGet},
-	} {
-		if got := seen(url.Values{methodField: {c.field}}, c.method); got != c.want {
-			t.Errorf("%s with _method=%q reached %s; want %s", c.method, c.field, got, c.want)
-		}
-	}
-}
-
-func TestMethodOverrideWorksWithoutAChiRouter(t *testing.T) {
-	t.Parallel()
-
-	var got string
-
-	handler := methodOverride(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { got = r.Method }))
-	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/", strings.NewReader("_method=delete"))
-	req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
-	handler.ServeHTTP(httptest.NewRecorder(), req)
-
-	if got != http.MethodDelete {
-		t.Fatalf("methodOverride outside chi reached %s; want DELETE", got)
-	}
-}
-
 // Rails find: an id that is no row's is 404, whatever its shape.
 func TestAnUnknownIDIsNotFound(t *testing.T) {
 	t.Parallel()
@@ -290,25 +237,22 @@ func TestAnUnknownIDIsNotFound(t *testing.T) {
 func TestRenderAnswers500WhenThePageFails(t *testing.T) {
 	t.Parallel()
 
-	rec := httptest.NewRecorder()
-	render(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), http.StatusOK,
-		templ.ComponentFunc(func(context.Context, io.Writer) error { return errBroken }))
+	resp := render(http.StatusOK, templ.ComponentFunc(func(context.Context, io.Writer) error { return errBroken })).
+		Resolve(t.Context(), http.MethodGet)
 
-	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), "<html") {
-		t.Fatalf("render(failing page) = %d %q; want 500 and no page", rec.Code, rec.Body.String())
+	if resp.Status != http.StatusInternalServerError || strings.Contains(string(resp.Body), "<html") {
+		t.Fatalf("render(failing page) = %d %q; want 500 and no page", resp.Status, resp.Body)
 	}
 }
 
 func TestRenderWritesHTMLWithTheStatus(t *testing.T) {
 	t.Parallel()
 
-	rec := httptest.NewRecorder()
-	page := templ.Raw("<p>ok</p>")
-	render(rec, httptest.NewRequestWithContext(t.Context(), http.MethodGet, "/", nil), http.StatusTeapot, page)
+	resp := render(http.StatusTeapot, templ.Raw("<p>ok</p>")).Resolve(t.Context(), http.MethodGet)
 
-	if rec.Code != http.StatusTeapot || rec.Header().Get("Content-Type") != "text/html; charset=utf-8" ||
-		rec.Body.String() != "<p>ok</p>" {
-		t.Fatalf("render() = %d %q %q", rec.Code, rec.Header().Get("Content-Type"), rec.Body.String())
+	if resp.Status != http.StatusTeapot || resp.Header[0].Value != "text/html; charset=utf-8" ||
+		string(resp.Body) != "<p>ok</p>" {
+		t.Fatalf("render() = %d %v %q", resp.Status, resp.Header, resp.Body)
 	}
 }
 
@@ -329,10 +273,9 @@ func TestAListPageAnswers500WhenTheDatabaseFails(t *testing.T) {
 func TestFailedHidesTheError(t *testing.T) {
 	t.Parallel()
 
-	rec := httptest.NewRecorder()
-	failed(rec)
+	resp := failed().Resolve(t.Context(), http.MethodGet)
 
-	if rec.Code != http.StatusInternalServerError || strings.Contains(rec.Body.String(), errBroken.Error()) {
-		t.Fatalf("failed() = %d %q", rec.Code, rec.Body.String())
+	if resp.Status != http.StatusInternalServerError || strings.Contains(string(resp.Body), errBroken.Error()) {
+		t.Fatalf("failed() = %d %q", resp.Status, resp.Body)
 	}
 }

@@ -29,6 +29,12 @@ setup() {
   [ "$output" = "run -e TARGET=http://localhost:3103 $suite" ]
 }
 
+@test "go-fiber runs the suite on port 3104" {
+  run bash "$script" go-fiber
+  [ "$status" -eq 0 ]
+  [ "$output" = "run -e TARGET=http://localhost:3104 $suite" ]
+}
+
 @test "extra arguments go to k6 before the suite" {
   run bash "$script" go --quiet -e MAILPIT=http://localhost:18025
   [ "$status" -eq 0 ]

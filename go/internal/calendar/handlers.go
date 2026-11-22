@@ -1,8 +1,8 @@
 package calendar
 
 import (
-	"bytes"
 	"calendex/internal/auth"
+	"calendex/internal/web"
 	"crypto/rand"
 	"crypto/subtle"
 	"encoding/base64"
@@ -10,7 +10,6 @@ import (
 	"net/http"
 
 	"github.com/a-h/templ"
-	"github.com/go-chi/chi/v5"
 )
 
 // StateKey is the session value holding the OAuth state the callback
@@ -35,50 +34,49 @@ const (
 	disconnectedNotice = "Google Calendar disconnected."
 )
 
-// Routes mounts GET /admin/calendar, GET /admin/calendar/connect, POST
+// Routes is GET /admin/calendar, GET /admin/calendar/connect, POST
 // /admin/calendar/disconnect and GET /oauth/callback (root §I, calendar
-// §I). auth.Middleware guards the /admin paths and checks CSRF; the
-// callback sits behind the owner session too, since the state it checks
-// lives there (.:V11).
-func (c *Calendar) Routes() func(chi.Router) {
-	return func(router chi.Router) {
-		router.Get("/admin/calendar", c.show)
-		router.Get("/admin/calendar/connect", c.connect)
-		router.Post("/admin/calendar/disconnect", c.disconnect)
-		router.With(auth.RequireOwner).Get("/oauth/callback", c.callback)
-	}
+// §I). auth's Gate guards the /admin paths and checks CSRF; the callback
+// sits behind the owner session too, since the state it checks lives
+// there (.:V11, calendar:V5).
+func (c *Calendar) Routes() web.Table {
+	return web.Table{Routes: []web.Route{
+		{Method: http.MethodGet, Path: "/admin/calendar", Handle: c.show},
+		{Method: http.MethodGet, Path: "/admin/calendar/connect", Handle: c.connect},
+		{Method: http.MethodPost, Path: "/admin/calendar/disconnect", Handle: c.disconnect},
+		{Method: http.MethodGet, Path: "/oauth/callback", Handle: auth.OwnerOnly(c.callback)},
+	}}
 }
 
 // show is GET /admin/calendar: connected or not, and the button for the
 // other.
-func (c *Calendar) show(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	c.page(w, r, http.StatusOK, auth.Flash(ctx, noticeKind), auth.Flash(ctx, alertKind))
+func (c *Calendar) show(req web.Request) web.Reply {
+	ctx := req.Context()
+
+	return c.page(req, http.StatusOK, auth.Flash(ctx, noticeKind), auth.Flash(ctx, alertKind))
 }
 
 // connect is GET /admin/calendar/connect: 302 to Google's consent with a
 // fresh random state bound to this session. A login_hint is passed on.
-func (c *Calendar) connect(w http.ResponseWriter, r *http.Request) {
+func (c *Calendar) connect(req web.Request) web.Reply {
 	state := newState()
-	auth.SetValue(r.Context(), StateKey, state)
-	http.Redirect(w, r, c.authorizeURL(state, r.URL.Query().Get("login_hint")), http.StatusFound)
+	auth.SetValue(req.Context(), StateKey, state)
+
+	return web.Redirect(http.StatusFound, c.authorizeURL(state, req.Query("login_hint")))
 }
 
 // callback is GET /oauth/callback?code&state: a matching state stores the
 // tokens of the code and answers 303 /admin/calendar; a missing or other
 // state is 400 with the page, and the code is never exchanged
 // (calendar:V1). A refused exchange stores nothing and says so.
-func (c *Calendar) callback(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
-	query := r.URL.Query()
+func (c *Calendar) callback(req web.Request) web.Reply {
+	ctx := req.Context()
 
-	if !stateMatches(r, query.Get("state")) {
-		c.page(w, r, http.StatusBadRequest, "", stateAlert)
-
-		return
+	if !stateMatches(req, req.Query("state")) {
+		return c.page(req, http.StatusBadRequest, "", stateAlert)
 	}
 
-	tok, err := c.exchange(ctx, query.Get(fieldCode))
+	tok, err := c.exchange(ctx, req.Query(fieldCode))
 	if err == nil {
 		err = c.store(ctx, tok)
 	}
@@ -89,19 +87,17 @@ func (c *Calendar) callback(w http.ResponseWriter, r *http.Request) {
 	case errors.Is(err, ErrGoogle):
 		auth.SetFlash(ctx, alertKind, failedAlert)
 	default:
-		http.Error(w, "could not store the calendar credential", http.StatusInternalServerError)
-
-		return
+		return web.Error(http.StatusInternalServerError, "could not store the calendar credential")
 	}
 
-	http.Redirect(w, r, "/admin/calendar", http.StatusSeeOther)
+	return web.Redirect(http.StatusSeeOther, "/admin/calendar")
 }
 
-// disconnect is POST /admin/calendar/disconnect (CSRF-checked by
-// auth.Middleware): revokes the refresh token at Google when it can and
-// forgets the tokens whatever Google answers, 303 /admin/calendar.
-func (c *Calendar) disconnect(w http.ResponseWriter, r *http.Request) {
-	ctx := r.Context()
+// disconnect is POST /admin/calendar/disconnect (CSRF-checked by auth's
+// Gate): revokes the refresh token at Google when it can and forgets the
+// tokens whatever Google answers, 303 /admin/calendar.
+func (c *Calendar) disconnect(req web.Request) web.Reply {
+	ctx := req.Context()
 
 	// Best effort: a credential that cannot be read, or a Google failure,
 	// must not keep the owner connected.
@@ -111,33 +107,35 @@ func (c *Calendar) disconnect(w http.ResponseWriter, r *http.Request) {
 
 	err := c.forget(ctx)
 	if err != nil {
-		http.Error(w, "could not delete the calendar credential", http.StatusInternalServerError)
-
-		return
+		return web.Error(http.StatusInternalServerError, "could not delete the calendar credential")
 	}
 
 	auth.SetFlash(ctx, noticeKind, disconnectedNotice)
-	http.Redirect(w, r, "/admin/calendar", http.StatusSeeOther)
+
+	return web.Redirect(http.StatusSeeOther, "/admin/calendar")
 }
 
-// page renders the calendar page with status and this render's flashes.
-func (c *Calendar) page(w http.ResponseWriter, r *http.Request, status int, notice, alert string) {
-	connected, err := c.Connected(r.Context())
+// page is the calendar page with status and this render's flashes.
+func (c *Calendar) page(req web.Request, status int, notice, alert string) web.Reply {
+	connected, err := c.Connected(req.Context())
 	if err != nil {
-		http.Error(w, "could not read the calendar credential", http.StatusInternalServerError)
-
-		return
+		return web.Error(http.StatusInternalServerError, "could not read the calendar credential")
 	}
 
-	//nolint:contextcheck // a templ component takes its context at Render, inside render.
-	render(w, r, status, Page(connected, notice, alert))
+	return render(status, Page(connected, notice, alert))
+}
+
+// render is page with status, rendered in full first so a failed render
+// is a 500, not half a page.
+func render(status int, page templ.Component) web.Reply {
+	return web.Page(status, page, "could not render the page")
 }
 
 // stateMatches reports whether sent equals the state this session issued,
 // compared in constant time; the issued one is used up either way.
-func stateMatches(r *http.Request, sent string) bool {
-	issued := auth.Value(r.Context(), StateKey)
-	auth.SetValue(r.Context(), StateKey, "")
+func stateMatches(req web.Request, sent string) bool {
+	issued := auth.Value(req.Context(), StateKey)
+	auth.SetValue(req.Context(), StateKey, "")
 
 	return issued != "" && subtle.ConstantTimeCompare([]byte(issued), []byte(sent)) == 1
 }
@@ -148,21 +146,4 @@ func newState() string {
 	_, _ = rand.Read(raw) // crypto/rand.Read never fails (Go 1.24+).
 
 	return base64.RawURLEncoding.EncodeToString(raw)
-}
-
-// render writes page with status, rendered in full first so a failed
-// render is a 500, not half a page.
-func render(w http.ResponseWriter, r *http.Request, status int, page templ.Component) {
-	var body bytes.Buffer
-
-	err := page.Render(r.Context(), &body)
-	if err != nil {
-		http.Error(w, "could not render the page", http.StatusInternalServerError)
-
-		return
-	}
-
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.WriteHeader(status)
-	_, _ = w.Write(body.Bytes())
 }

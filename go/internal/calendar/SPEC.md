@@ -29,19 +29,22 @@ sib|go/internal/reminder|24 h reminder scheduling & job
 V1: `state` checked per `.:V10`; mismatch → 400, ⊥ token stored.
 V2: expired access token → 1 refresh then retry; 2nd 401 → error, ⊥ loop.
 V3: timeout 2 s ∀ call (`.:V5`).
-V4: 1 client ∀ call (API & OAuth); ⊥ idle cap → conns reused, pool = peak concurrent calls (⊥ `.:C8` size bounds it; README). test: 4 × 32 concurrent calls → ≤ 32 dials.
+V4: 1 client ∀ call, ⊥ idle cap (README). test: 4 × 32 calls → ≤ 32 dials.
+V5: `/oauth/callback` owner-only & state check same ∀ web stack.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
 | M4 | calendar node | T1, T2 | ∀ V green, coverage floor held |
+| M6 | Fiber stack | T3 | V5 green |
 
 id|status|task|cites
 T1|x|OAuth connect & disconnect|V1
 T2|x|free/busy & event client|V2,V3,V4
+T3|x|neutral handlers, chi & Fiber|V1,V5
 
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|default transport keeps 2 idle conns/host ∴ ~1 dial per call, TIME_WAIT fills ephemeral ports, slot page ⊥ CPU-bound (bench 2026-11-22 ceiling)|V4
+B1|2026-11-22|default transport: 2 idle conns/host ∴ dial per call, TIME_WAIT exhausts ports (bench ceiling)|V4

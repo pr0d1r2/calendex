@@ -74,17 +74,27 @@ k6 run -e TARGET=http://localhost:3119 -e FAKE_NEW_CONN=1 bench/fake_google.js
 12800/s (`FAKE_RATES`); `FAKE_NEW_CONN=1` opens a new TCP connection per
 request, as a client without keep-alive does.
 
+## Builds
+
+`BENCH_BUILDS` names any of `rails phoenix go go-fiber`, all four by
+default, one at a time (bench:C3). `go-fiber` (root C1, owner
+2026-11-22) is the Go core on Fiber v3 over fasthttp: port 3104,
+database `calendex_bench_go_fiber`, judged as its own challenger (root
+C17). It migrates with go's goose migrations, so `schema-check.sh`'s go
+row stands for it. Its settings and why prefork is off:
+`go/internal/web/README.md`.
+
 ## Scripts
 
 | script | usage | environment |
 |---|---|---|
 | `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `BENCH_COOLDOWN`, and each k6 script's own variables |
-| `run.sh` | `rails\|phoenix\|go` | `BENCH_RESULTS`, `BENCH_CORES`, `BENCH_BOOT_TIMEOUT` |
-| `stop.sh` | `rails\|phoenix\|go` | `BENCH_STOP_TIMEOUT` |
-| `run-race.sh` | `rails\|phoenix\|go [runs]` | `RACE_OUT` |
-| `run-contract.sh` | `rails\|phoenix\|go [k6 run args...]` | - |
+| `run.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_RESULTS`, `BENCH_CORES`, `BENCH_BOOT_TIMEOUT` |
+| `stop.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_STOP_TIMEOUT` |
+| `run-race.sh` | `rails\|phoenix\|go\|go-fiber [runs]` | `RACE_OUT` |
+| `run-contract.sh` | `rails\|phoenix\|go\|go-fiber [k6 run args...]` | - |
 | `schema-check.sh` | `[rails\|phoenix\|go...]`, compares schemas (root V12) | - |
-| `connect-calendar.sh` | `rails\|phoenix\|go` | - |
+| `connect-calendar.sh` | `rails\|phoenix\|go\|go-fiber` | - |
 | `fake-google.sh` | `start [latency_ms]` \| `stop` | `BENCH_PC_PORT`, `FAKE_GOOGLE_PORT` |
 | `slots.js` | k6 | `SLOTS_RATES`, `SLOTS_STEP_S`, `SLOTS_REF_RATE`, `SLOTS_WARMUP_S`, `SLOTS_MAX_VUS` |
 | `booking.js` | k6 | `BOOKING_RATE`, `BOOKING_DURATION_S` |

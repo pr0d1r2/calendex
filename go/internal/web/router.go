@@ -1,11 +1,13 @@
 // Package web is the app shell (go C2): the chi router every node mounts
-// on, the layout and the vendored htmx. It names no product node yet.
+// on, the layout, the vendored htmx, and the transport-neutral request,
+// reply and route table both web stacks share (go C7). It names no
+// product node.
 package web
 
 import (
 	"calendex/internal/web/queries"
 	"embed"
-	"io"
+	"io/fs"
 	"net/http"
 
 	"github.com/go-chi/chi/v5"
@@ -20,6 +22,10 @@ import (
 //go:embed static/*.js
 var static embed.FS
 
+// Static is the vendored files, at static/<name>, for a web stack to
+// serve under /static/.
+func Static() fs.FS { return static }
+
 // Deps is what the shell hands every node: the one pool and River on it,
 // plus what cmd/calendex wires in from the nodes, which the shell does
 // not name (go C2): middleware on every route, then each node's routes.
@@ -27,36 +33,39 @@ type Deps struct {
 	DB         *pgxpool.Pool
 	Jobs       *river.Client[pgx.Tx]
 	Middleware []func(http.Handler) http.Handler
+	Tables     []Table
 	Routes     []func(chi.Router)
 }
 
-// NewRouter routes the root §I paths built so far.
+// NewRouter routes the root §I paths on chi: every node's table, then
+// any chi routes, then /up and /static/.
 func NewRouter(deps Deps) http.Handler {
 	router := chi.NewRouter()
 	router.Use(deps.Middleware...)
 
-	for _, mount := range deps.Routes {
-		mount(router)
+	for _, table := range deps.Tables {
+		mount(router, table)
 	}
 
-	router.Get("/up", up(deps.DB))
+	for _, add := range deps.Routes {
+		add(router)
+	}
+
+	router.Get("/up", Serve(Up(deps.DB)))
 	router.Handle("/static/*", http.FileServerFS(static))
 
 	return router
 }
 
-// up answers root §I GET /up: 200 when the database answers, else 503,
+// Up answers root §I GET /up: 200 when the database answers, else 503,
 // so bench knows when the build is ready.
-func up(db queries.DBTX) http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		_, err := queries.New(db).Up(r.Context())
+func Up(db queries.DBTX) Handler {
+	return func(req Request) Reply {
+		_, err := queries.New(db).Up(req.Context())
 		if err != nil {
-			http.Error(w, "database unreachable", http.StatusServiceUnavailable)
-
-			return
+			return Error(http.StatusServiceUnavailable, "database unreachable")
 		}
 
-		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-		_, _ = io.WriteString(w, "ok\n")
+		return Text(http.StatusOK, "ok\n")
 	}
 }

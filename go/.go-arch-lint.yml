@@ -6,14 +6,33 @@ workdir: .
 
 allow:
   # Third-party modules are go.mod's and govulncheck's concern, as gems are
-  # Gemfile's, not packwerk's.
-  depOnAnyVendor: true
+  # Gemfile's, not packwerk's; except the two web stacks (go C7): only the
+  # shell may import chi, only fiberweb Fiber, so no node can name either.
+  depOnAnyVendor: false
+
+vendors:
+  chi: { in: [github.com/go-chi/chi/v5, github.com/go-chi/chi/v5/**] }
+  fiber: { in: [github.com/gofiber/fiber/v3, github.com/gofiber/fiber/v3/**] }
+  templ: { in: [github.com/a-h/templ, github.com/a-h/templ/**] }
+  pgx: { in: [github.com/jackc/pgx/v5, github.com/jackc/pgx/v5/**] }
+  river: { in: [github.com/riverqueue/river, github.com/riverqueue/river/**] }
+  goose: { in: [github.com/pressly/goose/v3, github.com/pressly/goose/v3/**] }
+  xtext: { in: [golang.org/x/text, golang.org/x/text/**] }
+
+# Any component may use the database driver, templ views and River.
+commonVendors: [pgx, templ, river]
 
 components:
   main: { in: cmd/calendex }
+  mainfiber: { in: cmd/calendex-fiber }
+  # Wires the nodes on one pool for both web stacks (go C2).
+  app: { in: internal/app }
   db: { in: db }
-  # The app shell: router, layout, its queries. Names no product node.
-  web: { in: internal/web/** }
+  # The app shell: router, layout, its queries, the transport-neutral
+  # request, reply and route table. Names no product node.
+  web: { in: [internal/web, internal/web/queries] }
+  # The Fiber web stack over the shell's tables (go C7).
+  fiberweb: { in: internal/web/fiberweb }
   testdb: { in: internal/testdb }
   mail: { in: internal/mail/** }
   auth: { in: internal/auth/** }
@@ -28,16 +47,26 @@ components:
 commonComponents: [web, testdb]
 
 deps:
-  # cmd/calendex wires every node into the shell (go C2).
+  # cmd/calendex wires the nodes through app onto chi (go C2).
   main:
-    mayDependOn:
-      [db, mail, auth, availability, calendar, slots, booking, reminder]
+    mayDependOn: [app]
+  # cmd/calendex-fiber: the same nodes through app onto Fiber.
+  mainfiber:
+    mayDependOn: [app, fiberweb]
+  app:
+    mayDependOn: [mail, auth, availability, calendar, booking, reminder]
+  web:
+    canUse: [chi]
+  fiberweb:
+    canUse: [fiber]
   testdb:
     mayDependOn: [db]
+    canUse: [goose]
   # An external test package (package db_test) imports its own component,
   # which go-arch-lint counts as an edge; a self edge is not a graph edge.
   db:
     mayDependOn: [db]
+    canUse: [goose]
   # mail → - : no entry, so mail may use no node; web likewise.
   # auth's own sqlc package (auth/queries) is inside the component; the
   # self edge, as db's, is not a graph edge.
@@ -45,6 +74,7 @@ deps:
     mayDependOn: [mail, auth]
   availability:
     mayDependOn: [auth, availability]
+    canUse: [xtext]
   calendar:
     mayDependOn: [auth, calendar]
   slots:

@@ -36,7 +36,7 @@ setup() {
   esac"
   stub go "case \"\$1\" in
     build) log; out=\$(printf '%s\n' \"\$@\" | sed -n '/^-o\$/{n;p;}'); printf '#!/usr/bin/env bash\n%s\n' 'log() { echo \"\$(basename \"\$0\") \$*\" >>\"\$CALLS\"; }; $serve' >\"\$out\"; chmod +x \"\$out\" ;;
-    version) printf 'x: go1.26.10\n\tdep\tgithub.com/jackc/pgx/v5\tv5.13.0\n' ;;
+    version) printf 'x: go1.26.10\n\tdep\tgithub.com/jackc/pgx/v5\tv5.13.0\n\tdep\tgithub.com/gofiber/fiber/v3\tv3.7.0\n' ;;
   esac"
   # curl: /up is 200 once the server stub marked it; STUB_UP=1 forces it.
   stub curl 'case "$*" in
@@ -124,6 +124,18 @@ teardown() {
   grep -q 'GOMAXPROCS=4 DATABASE_URL=postgres://postgres@localhost:5432/calendex_bench_go?pool_max_conns=4 PORT=3103$' "$CALLS"
   grep -q '^| GOMAXPROCS | 4 |$' "$BENCH_RESULTS/config-go.md"
   grep -q '^| jackc/pgx/v5 | v5.13.0 |$' "$BENCH_RESULTS/config-go.md"
+}
+
+@test "go-fiber: the Fiber binary on 3104, its own database, prefork off in the config" {
+  run bash "$script" go-fiber
+  [ "$status" -eq 0 ]
+  grep -q "^go build -trimpath -o $BENCH_TMP/calendex-go-fiber ./cmd/calendex-fiber\$" "$CALLS"
+  grep -q '^goose -dir db/migrations postgres postgres://postgres@localhost:5432/calendex_bench_go_fiber up$' "$CALLS"
+  grep -q 'GOMAXPROCS=4 DATABASE_URL=postgres://postgres@localhost:5432/calendex_bench_go_fiber?pool_max_conns=4 PORT=3104$' "$CALLS"
+  grep -q '^| GOMAXPROCS | 4 |$' "$BENCH_RESULTS/config-go-fiber.md"
+  grep -q '^| gofiber/fiber/v3 | v3.7.0 |$' "$BENCH_RESULTS/config-go-fiber.md"
+  grep -q '^| Fiber prefork | off: ' "$BENCH_RESULTS/config-go-fiber.md"
+  [ -f "$BENCH_TMP/go-fiber.pid" ]
 }
 
 @test "a server that exits before /up fails and leaves no pid file" {
