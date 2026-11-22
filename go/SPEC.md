@@ -49,7 +49,7 @@ V4: ∀ node dep ∈ hub §C graph; violation refused by build's boundary tool.
 | M4 | go build | T1, T2 | ∀ hub node green; V1 green |
 
 id|status|task|cites
-T1|.|scaffold app & gate rows (C5)|V2,V3,V4
+T1|~|scaffold app & gate rows (C5)|V2,V3,V4
 T2|.|waves: mail → auth → availability, calendar → slots → booking → reminder|V1
 
 ## §B BUGS
