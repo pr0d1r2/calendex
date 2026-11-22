@@ -10,9 +10,18 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_000000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_100000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "login_tokens", comment: "Owner magic-link tokens, SHA-256 only (.:V9)", force: :cascade do |t|
+    t.string "token_sha256", limit: 64, null: false, comment: "Hex SHA-256 of the mailed token"
+    t.datetime "expires_at", null: false, comment: "Issued at + 15 minutes"
+    t.datetime "used_at", comment: "Set when redeemed; a used token never signs in again"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["token_sha256"], name: "index_login_tokens_on_token_sha256", unique: true
+  end
 
   create_table "solid_queue_batch_executions", comment: "Solid Queue batch executions (rails C4)", force: :cascade do |t|
     t.bigint "job_id", null: false

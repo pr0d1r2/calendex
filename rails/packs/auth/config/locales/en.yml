@@ -1,0 +1,16 @@
+# Auth page text (root §I `/login`); views hold no literal text (erb_lint
+# HardCodedString). The sent notice is the same for every address (.:V9).
+en:
+  auth:
+    logout:
+      sign_out: "Sign out"
+    sessions:
+      new:
+        title: "Sign in - Calendex"
+        heading: "Sign in"
+        email: "Email"
+        submit: "Email me a sign-in link"
+      create:
+        sent: "If that is the owner's address, a sign-in link is on its way. It works once, within 15 minutes."
+      show:
+        gone: "That sign-in link is used, expired or unknown. Ask for a new one."
