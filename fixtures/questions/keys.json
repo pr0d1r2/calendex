@@ -1,0 +1,17 @@
+[
+  { "label": "What to discuss?", "key": "what_to_discuss" },
+  { "label": "Follow-up", "key": "follow_up" },
+  { "label": "Follow-up, 2nd", "key": "follow_up_2nd" },
+  { "label": "  Spaced  Out  ", "key": "spaced_out" },
+  { "label": "--Lead--", "key": "lead" },
+  { "label": "C++ / C#", "key": "c_c" },
+  { "label": "Ünïcödé", "key": "unicode" },
+  { "label": "Café", "key": "cafe" },
+  { "label": "İstanbul", "key": "istanbul" },
+  { "label": "Straße", "key": "strasse" },
+  { "label": "Łódź", "key": "lodz" },
+  { "label": "Æsop's Œuvre", "key": "aesop_s_oeuvre" },
+  { "label": "Þór Ðað", "key": "thor_dad" },
+  { "label": "中文 name", "key": "name" },
+  { "label": "??", "key": "" }
+]
