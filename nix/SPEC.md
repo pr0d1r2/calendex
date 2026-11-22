@@ -1,0 +1,42 @@
+# SPEC
+
+## §G GOAL
+
+`flake.nix` dev shell & local services: 1 command → ∀ toolchain & service ready on owner's macOS machine (`.:C3`).
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+self|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
+
+## §C CONSTRAINTS
+
+- C1: nixpkgs pinned in `flake.lock`; Ruby, Elixir + OTP, Go, Rust, PostgreSQL, Mailpit, k6, process-compose, hk, sherd, microlith, itok from it; spec tools from pklith catalog.
+- C2: ⊥ Homebrew, ⊥ global gems | hex | go installs; per-build deps vendored by build (`Gemfile.lock`, `mix.lock`, `go.sum`).
+- C3: `process-compose.yml` runs PostgreSQL (5432), Mailpit (1025, 8025), fake Google (3110) for dev, tests & bench.
+
+## §I INTERFACES
+
+- cmd: `nix develop` → shell w/ ∀ tool on PATH.
+- cmd: `process-compose up` → services of C3.
+- file: `flake.nix`, `flake.lock`, `process-compose.yml`.
+
+## §V INVARIANTS
+
+V1: `nix develop -c <tool> --version` exits 0 ∀ tool of C1.
+V2: 1 PostgreSQL major ∀ build (`.:C2`).
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M1 | dev shell & services | T1, T2 | V1 green; `process-compose up` → 3 services healthy |
+
+id|status|task|cites
+T1|.|flake dev shell w/ C1 tools|V1,C1
+T2|.|process-compose services|C3,V2
+
+## §B BUGS
+
+id|date|cause|fix

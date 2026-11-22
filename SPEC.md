@@ -4,6 +4,17 @@
 
 `calendex` — minimal self-hosted scheduler, 1 owner: event types, weekly availability, free slots, booking, invites, cancel, reschedule, reminder. built 3× from this spec (Rails 8, Phoenix LiveView, Go) on 1 machine ∴ answer: replace Rails w/ Phoenix | Go? runtime numbers + agent effort + defects + fleet tooling parity (D22, D26).
 
+## §F FEDERATION
+
+dir|owns|⊥owns|tokens
+nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose|gate config (`scripts`), app code (`rails`, `phoenix`, `go`)|-
+
+## §N NAV
+
+rel|path|lens
+up|-|-
+self|.|-
+
 ## §C CONSTRAINTS
 
 - C1: builds (D2, D13, D26, D29): `rails` = Rails 8, Hotwire, Solid Queue · `phoenix` = Phoenix LiveView, Ecto, Oban · `go` = chi, templ + htmx, pgx + sqlc, River. ∀ build server-rendered, 1 PostgreSQL DB, jobs in that DB.
