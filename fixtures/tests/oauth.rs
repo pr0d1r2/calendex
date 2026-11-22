@@ -1,7 +1,11 @@
 //! OAuth 2.0: authorize, token (code & refresh), revoke (fixtures §I, V1,
-//! V2).
+//! V2); the code `fake-code-expired` hands out the access token `expired`,
+//! so a build can test refresh-then-retry (root V10).
 
 mod common;
+
+const FREEBUSY: &str = "/calendar/v3/freeBusy";
+const WINDOW: &str = r#"{"timeMin":"2026-01-05T00:00:00Z","timeMax":"2026-01-12T00:00:00Z"}"#;
 
 #[tokio::test]
 async fn authorize_redirects_back_with_the_fake_code_and_state() {
@@ -97,4 +101,72 @@ async fn revoke_is_200() {
     let addr = common::start(0).await;
     let res = common::post_form(addr, "/revoke", "token=1%2F%2Ffake-refresh-token").await;
     assert_eq!(res.status, 200);
+}
+
+#[tokio::test]
+async fn authorize_passes_login_hint_expired_as_the_expired_code() {
+    let addr = common::start(0).await;
+    let res = common::get(
+        addr,
+        "/o/oauth2/v2/auth?client_id=cid&redirect_uri=http%3A%2F%2Fx%2Fcb&state=s&login_hint=expired",
+    )
+    .await;
+    assert_eq!(
+        res.header("location"),
+        Some("http://x/cb?code=fake-code-expired&state=s")
+    );
+    let res = common::get(
+        addr,
+        "/o/oauth2/v2/auth?client_id=cid&redirect_uri=http%3A%2F%2Fx%2Fcb&state=s&login_hint=owner%40example.com",
+    )
+    .await;
+    assert_eq!(
+        res.header("location"),
+        Some("http://x/cb?code=fake-code&state=s")
+    );
+}
+
+#[tokio::test]
+async fn the_expired_code_gives_token_json_with_the_expired_access_token() {
+    let addr = common::start(0).await;
+    let res = common::post_form(
+        addr,
+        "/token",
+        "grant_type=authorization_code&code=fake-code-expired",
+    )
+    .await;
+    assert_eq!(res.status, 200);
+    let fixture = String::from_utf8(common::fixture("token.json")).unwrap();
+    let want = fixture.replace(
+        r#""access_token": "ya29.fake-access-token""#,
+        r#""access_token": "expired""#,
+    );
+    assert_ne!(want, fixture);
+    assert_eq!(String::from_utf8(res.body).unwrap(), want);
+}
+
+#[tokio::test]
+async fn refresh_then_retry_succeeds() {
+    let addr = common::start(0).await;
+    let token = |res: common::Response| res.json()["access_token"].as_str().unwrap().to_string();
+    let expired = token(
+        common::post_form(
+            addr,
+            "/token",
+            "grant_type=authorization_code&code=fake-code-expired",
+        )
+        .await,
+    );
+    let first = common::post_json(addr, FREEBUSY, &expired, WINDOW).await;
+    assert_eq!(first.status, 401);
+    let fresh = token(
+        common::post_form(
+            addr,
+            "/token",
+            "grant_type=refresh_token&refresh_token=1%2F%2Ffake-refresh-token",
+        )
+        .await,
+    );
+    let retry = common::post_json(addr, FREEBUSY, &fresh, WINDOW).await;
+    assert_eq!(retry.status, 200);
 }

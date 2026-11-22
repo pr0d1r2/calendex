@@ -30,6 +30,10 @@ pub mod fixture {
         serde_json::from_slice(FREEBUSY).expect("freebusy.json parses")
     }
 
+    pub fn token() -> Value {
+        serde_json::from_slice(TOKEN).expect("token.json parses")
+    }
+
     pub fn event() -> Value {
         serde_json::from_slice(EVENT).expect("event.json parses")
     }
