@@ -270,6 +270,11 @@ Environment only, the same names in both builds:
     the refresh token and refreshes on expiry. The flow is tested, not
     benchmarked. Amends decisions 12 and 18. Local.
 
+32. Every scenario measures the first HTTP page load in all three
+    builds. For Phoenix, k6 also opens the LiveView websocket and joins
+    (`phx_join`), and that time is reported on its own row, with
+    memory per connected booker. Amends decision 20. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
