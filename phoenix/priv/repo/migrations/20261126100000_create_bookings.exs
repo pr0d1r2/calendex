@@ -23,8 +23,15 @@ defmodule Calendex.Repo.Migrations.CreateBookings do
         null: false,
         comment: "Event type booked; no foreign key, see booking README"
 
-      add :start_at, :utc_datetime_usec, null: false, comment: "Meeting start, UTC (.:V4)"
-      add :end_at, :utc_datetime_usec, null: false, comment: "Meeting end, UTC, exclusive"
+      add :start_at, :utc_datetime_usec,
+        precision: 6,
+        null: false,
+        comment: "Meeting start, UTC (.:V4)"
+
+      add :end_at, :utc_datetime_usec,
+        precision: 6,
+        null: false,
+        comment: "Meeting end, UTC, exclusive"
 
       add :buffer_before, :interval,
         null: false,
@@ -50,6 +57,7 @@ defmodule Calendex.Repo.Migrations.CreateBookings do
       add :meet_url, :varchar, comment: "Meet link of the Google event (.:V6)"
 
       add :cancelled_at, :utc_datetime_usec,
+        precision: 6,
         comment: "When the booker cancelled; null while active"
 
       add :sequence, :integer,
@@ -57,7 +65,7 @@ defmodule Calendex.Repo.Migrations.CreateBookings do
         default: 0,
         comment: ".ics SEQUENCE, +1 per reschedule (.:V7)"
 
-      timestamps(inserted_at: :created_at)
+      timestamps(inserted_at: :created_at, precision: 6)
     end
 
     # The table is created empty a few lines above, in the same transaction,

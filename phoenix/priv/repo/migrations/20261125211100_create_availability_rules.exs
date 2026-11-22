@@ -20,7 +20,7 @@ defmodule Calendex.Repo.Migrations.CreateAvailabilityRules do
       add :start_time, :time_usec, null: false, comment: "Local wall-clock start, inclusive"
       add :end_time, :time_usec, null: false, comment: "Local wall-clock end, exclusive"
 
-      timestamps(inserted_at: :created_at)
+      timestamps(inserted_at: :created_at, precision: 6)
     end
 
     # The table is created empty a line above, in the same transaction, so

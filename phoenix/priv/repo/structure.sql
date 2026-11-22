@@ -47,8 +47,8 @@ CREATE TABLE public.availability_rules (
     weekday integer NOT NULL,
     start_time time without time zone NOT NULL,
     end_time time without time zone NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT availability_rules_start_before_end CHECK ((start_time < end_time)),
     CONSTRAINT availability_rules_weekday_range CHECK (((weekday >= 0) AND (weekday <= 6)))
 );
@@ -108,8 +108,8 @@ ALTER SEQUENCE public.availability_rules_id_seq OWNED BY public.availability_rul
 CREATE TABLE public.bookings (
     id bigint NOT NULL,
     event_type_id bigint NOT NULL,
-    start_at timestamp without time zone NOT NULL,
-    end_at timestamp without time zone NOT NULL,
+    start_at timestamp(6) without time zone NOT NULL,
+    end_at timestamp(6) without time zone NOT NULL,
     buffer_before interval DEFAULT '00:00:00'::interval NOT NULL,
     buffer_after interval DEFAULT '00:00:00'::interval NOT NULL,
     name character varying NOT NULL,
@@ -119,10 +119,10 @@ CREATE TABLE public.bookings (
     token_sha256 character varying NOT NULL,
     google_event_id character varying,
     meet_url character varying,
-    cancelled_at timestamp without time zone,
+    cancelled_at timestamp(6) without time zone,
     sequence integer DEFAULT 0 NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT bookings_sequence_not_negative CHECK ((sequence >= 0)),
     CONSTRAINT bookings_start_before_end CHECK ((start_at < end_at))
 );
@@ -260,9 +260,9 @@ CREATE TABLE public.calendar_credentials (
     id bigint NOT NULL,
     refresh_token text NOT NULL,
     access_token text NOT NULL,
-    expires_at timestamp without time zone NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL
+    expires_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
 );
 
 
@@ -323,8 +323,8 @@ CREATE TABLE public.date_overrides (
     start_time time without time zone NOT NULL,
     end_time time without time zone NOT NULL,
     kind character varying NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT date_overrides_kind CHECK ((((kind)::text = 'add'::text) OR ((kind)::text = 'remove'::text))),
     CONSTRAINT date_overrides_start_before_end CHECK ((start_time < end_time))
 );
@@ -399,8 +399,8 @@ CREATE TABLE public.event_types (
     horizon_days integer DEFAULT 60 NOT NULL,
     questions jsonb DEFAULT '[]'::jsonb NOT NULL,
     active boolean DEFAULT true NOT NULL,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL,
     CONSTRAINT event_types_duration_range CHECK (((duration_min >= 5) AND (duration_min <= 480))),
     CONSTRAINT event_types_horizon_positive CHECK ((horizon_days >= 1)),
     CONSTRAINT event_types_minutes_not_negative CHECK (((buffer_before_min >= 0) AND (buffer_after_min >= 0) AND (min_notice_min >= 0))),
@@ -504,10 +504,10 @@ ALTER SEQUENCE public.event_types_id_seq OWNED BY public.event_types.id;
 CREATE TABLE public.login_tokens (
     id bigint NOT NULL,
     token_sha256 character varying(64) NOT NULL,
-    expires_at timestamp without time zone NOT NULL,
-    used_at timestamp without time zone,
-    created_at timestamp without time zone NOT NULL,
-    updated_at timestamp without time zone NOT NULL
+    expires_at timestamp(6) without time zone NOT NULL,
+    used_at timestamp(6) without time zone,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
 );
 
 

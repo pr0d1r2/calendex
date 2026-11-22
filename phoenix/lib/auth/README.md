@@ -53,7 +53,6 @@ the Phoenix build had to choose where Rails did not already fix it.
 - Text: literal strings in the controller and `~H` templates, no Gettext
   (one locale, as in Rails); the copy is Rails' `en.yml`. The 410 page is
   the login form with notice `login-notice`.
-- Table: Ecto `timestamps(inserted_at: :created_at)`; columns are
-  `timestamp` (Rails `timestamp(6)`, the same type at PostgreSQL's
-  default precision). The unique index keeps Rails' name
+- Table: Ecto `timestamps(inserted_at: :created_at, precision: 6)`;
+  columns are `timestamp(6)`, as Rails and Go declare them (B2). The unique index keeps Rails' name
   `index_login_tokens_on_token_sha256`.

@@ -18,7 +18,7 @@ defmodule Calendex.Repo.Migrations.CreateDateOverrides do
       add :end_time, :time_usec, null: false, comment: "Local wall-clock end, exclusive"
       add :kind, :varchar, null: false, comment: "add | remove"
 
-      timestamps(inserted_at: :created_at)
+      timestamps(inserted_at: :created_at, precision: 6)
     end
 
     # The table is created empty a line above, in the same transaction, so

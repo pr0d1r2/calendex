@@ -19,7 +19,7 @@ what the Phoenix build had to choose where Rails did not already fix it.
   `ActiveSupport::Notifications` is synchronous too). No PubSub: a
   subscriber process would see a change later than the commit.
 - Table: `start_at`, `end_at`, `cancelled_at`, `created_at`, `updated_at`
-  are `timestamp` columns (Ecto `:utc_datetime_usec` in the migration);
+  are `timestamp(6)` columns (Ecto `:utc_datetime_usec, precision: 6`);
   the schema reads `start_at`, `end_at` as `:utc_datetime` (whole
   seconds, as the slots are), the rest with microseconds. Buffers are
   `interval` columns; the Ecto type `Calendex.Booking.Minutes` maps them

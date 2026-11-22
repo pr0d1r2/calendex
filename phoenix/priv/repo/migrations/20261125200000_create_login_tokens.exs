@@ -13,12 +13,16 @@ defmodule Calendex.Repo.Migrations.CreateLoginTokens do
         null: false,
         comment: "Hex SHA-256 of the mailed token"
 
-      add :expires_at, :utc_datetime_usec, null: false, comment: "Issued at + 15 minutes"
+      add :expires_at, :utc_datetime_usec,
+        precision: 6,
+        null: false,
+        comment: "Issued at + 15 minutes"
 
       add :used_at, :utc_datetime_usec,
+        precision: 6,
         comment: "Set when redeemed; a used token never signs in again"
 
-      timestamps(inserted_at: :created_at)
+      timestamps(inserted_at: :created_at, precision: 6)
     end
 
     # The table is created empty a line above, in the same transaction, so

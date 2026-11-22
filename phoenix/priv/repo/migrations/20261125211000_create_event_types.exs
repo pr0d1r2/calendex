@@ -41,7 +41,7 @@ defmodule Calendex.Repo.Migrations.CreateEventTypes do
 
       add :active, :boolean, null: false, default: true, comment: "Listed on / and bookable"
 
-      timestamps(inserted_at: :created_at)
+      timestamps(inserted_at: :created_at, precision: 6)
     end
 
     # The table is created empty a line above, in the same transaction, so

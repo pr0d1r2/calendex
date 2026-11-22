@@ -17,10 +17,11 @@ defmodule Calendex.Repo.Migrations.CreateCalendarCredentials do
       add :access_token, :text, null: false, comment: "Bearer token for the calendar API"
 
       add :expires_at, :utc_datetime_usec,
+        precision: 6,
         null: false,
         comment: "When Google said the access token expires"
 
-      timestamps(inserted_at: :created_at)
+      timestamps(inserted_at: :created_at, precision: 6)
     end
   end
 end

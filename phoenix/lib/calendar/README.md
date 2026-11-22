@@ -37,8 +37,8 @@ what the Phoenix build had to choose where Rails did not already fix it.
   Active Record Encryption keys. No Cloak dependency: Plug's encryptor
   is already in the tree. Ciphertext is not readable across builds
   (neither is Rails'; the bench compares shapes, not values).
-- Table: Ecto `timestamps(inserted_at: :created_at)`, `text` tokens,
-  `timestamp` columns, the Rails comments. Store is `Repo.transact`
+- Table: Ecto `timestamps(inserted_at: :created_at, precision: 6)`,
+  `text` tokens, `timestamp(6)` columns (B2), the Rails comments. Store is `Repo.transact`
   of delete-all then insert; a token response missing `refresh_token`,
   `access_token` or an integer `expires_in` fails the changeset and the
   old row stays.
