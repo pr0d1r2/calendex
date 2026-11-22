@@ -18,6 +18,10 @@ sib|rails/packs/slots|pure slot computation
 sib|rails/packs/booking|`bookings` table, booker pages, booking create \| cancel \| reschedule, admin bookings list, event-insert job
 sib|rails/packs/reminder|24 h reminder scheduling & job
 
+## §C CONSTRAINTS
+
+- C1: disconnect = POST `/admin/calendar/disconnect` → 303 `/admin/calendar`; ids `calendar-connect` `calendar-disconnect-form`; callback behind owner session; ⊥ connected → busy ∅, event calls no-op.
+
 ## §I INTERFACES
 
 - http: `/admin/calendar`, GET `/admin/calendar/connect`, GET `/oauth/callback` (`.:§I`).
@@ -37,9 +41,10 @@ V3: timeout 2 s ∀ call (`.:V5`).
 | M2 | calendar node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|OAuth connect & disconnect|V1
-T2|.|free/busy & event client|V2,V3
+T1|x|OAuth connect & disconnect|V1
+T2|x|free/busy & event client|V2,V3
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|`net/http` unrequired; WebMock loads it in specs ∴ specs green, real call to fake Google → NameError; caught by smoke run|-
