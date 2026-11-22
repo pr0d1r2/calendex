@@ -38,7 +38,7 @@ build has not filled its column yet.
 | query budget per test | gap (TODO) | gap (TODO): Ecto telemetry | ported: pgx tracer counts queries per pool (`testdb.Pool`); `/up` held to 1 | lands with the first node that queries; go: budget asserted in each test, no separate row |
 | N+1 refusal | ported: `strict_loading_by_default` | gap: Ecto never lazy-loads, an unloaded association raises | - | Ecto refuses N+1 by design; a query budget would still catch an explicit loop |
 | one queue per job | gap (TODO): custom cop | gap (TODO): custom Credo check | TODO go-job-queue | lands with the first job or worker |
-| JS lint and mirror | gap (TODO): no Node build | gap (TODO): no Node build | n/a: no own JS; htmx vendored | go: htmx not yet committed: the name guard matches a denylist entry inside htmx source (see go T1 report) |
+| JS lint and mirror | gap (TODO): no Node build | gap (TODO): no Node build | n/a: no own JS; htmx 2.0.4 vendored at `go/internal/web/static/` | go: minified htmx skipped by typos (`.typos.toml`); upstream sha256 in the README beside it, checked by hand, not by a row (candidate: a vendored-file hash row) |
 | external HTTP stubs from forged JSON | ported: WebMock serving `fixtures/google` | - | - | phoenix: Bypass in the lockfile, lands with the calendar node |
 | generated code coverage | ERB views via SimpleCov (rails T3 pending) | - | ported: `templ generate -stdout` diff, `sqlc diff` | templates tested through mirrored `_templ_test.go`; candidate: templ coverage of `.templ` lines |
 | example reaches its body | guard in paradigm RUBY.md | - | gap | candidate: `go test -json` check that no test ends with zero assertions |
