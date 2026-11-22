@@ -25,6 +25,33 @@ require 'rails_helper'
     end
   end
 
+  describe '.key' do
+    it 'turns a hyphen into _ (B1)' do
+      expect(described_class.key('Follow-up')).to(eq('follow_up'))
+    end
+
+    it 'turns each run of other characters into one _' do
+      expect(described_class.key('Follow-up, 2nd')).to(eq('follow_up_2nd'))
+    end
+
+    it 'trims _ from both ends' do
+      expect(described_class.key('  Spaced  Out  ')).to(eq('spaced_out'))
+    end
+
+    it 'transliterates to ASCII' do
+      expect(described_class.key('Ünïcödé')).to(eq('unicode'))
+    end
+
+    # The shared cases the Phoenix and Go builds load unchanged.
+    context 'with fixtures/questions/keys.json' do
+      ::JSON.parse(::Rails.root.join('../fixtures/questions/keys.json').read).each do |item|
+        it "reads #{item['label'].inspect} as #{item['key'].inspect}" do
+          expect(described_class.key(item['label'])).to(eq(item['key']))
+        end
+      end
+    end
+  end
+
   describe '.text' do
     it 'writes what parse reads' do
       expect(described_class.text([company, topic])).to(eq("Company\nWhat to discuss? *"))
@@ -52,7 +79,11 @@ require 'rails_helper'
       expect(described_class.valid?([company_with(key: 'Com pany')])).to(be(false))
     end
 
-    it 'refuses a label that parameterizes to no key' do
+    it 'accepts a label with a hyphen (B1)' do
+      expect(described_class.valid?(described_class.parse('Follow-up *'))).to(be(true))
+    end
+
+    it 'refuses a label that leaves no key' do
       expect(described_class.valid?(described_class.parse('?? *'))).to(be(false))
     end
 

@@ -4,3 +4,9 @@ extend-exclude = [
   # htmx 2.0.4 as released, minified: its one-letter names are not words.
   "go/internal/web/static/htmx.min.js",
 ]
+
+[default]
+extend-ignore-identifiers-re = [
+  # an ordinal in a question key: `follow_up_2nd` (availability B1).
+  "^follow_up_2nd$",
+]

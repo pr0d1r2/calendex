@@ -75,7 +75,14 @@ again with 422 and the reasons in `#errors`.
 - `questions_text` is the questions as text: one label per line, a trailing
   `*` marks it required; the key is the label lowercased, transliterated to
   ASCII, every run of other characters turned into `_` and trimmed of `_`
-  (`What to discuss? *` → key `what_to_discuss`, required). Blank lines are
+  (`What to discuss? *` → key `what_to_discuss`, required; `Follow-up` →
+  `follow_up`). Transliteration is Unicode NFD with combining marks
+  dropped (`Ünïcödé` → `unicode`), then Rails' I18n default table for the
+  letters NFD leaves whole (`ß`→`ss`, `æ`→`ae`, `œ`→`oe`, `ø`→`o`,
+  `ł`→`l`, `đ ð`→`d`, `þ`→`th`, `ı`→`i`, `ħ`→`h`, `ŧ`→`t`, `ĳ`→`ij`,
+  `ĸ`→`k`, `ŀ`→`l`, `ŋ`→`ng`, `ŉ`→`'n`, `×`→`x`); any other non-ASCII
+  character is a gap like any other character (`中文 name` → `name`).
+  The shared cases are `fixtures/questions/keys.json`. Blank lines are
   skipped; a label that leaves no key, or two labels with one key, is
   refused.
 - `/admin/availability`: weekly ranges `#rules`, rows `#rule-<id>`

@@ -33,11 +33,12 @@ V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M4 | availability node | T1, T2 | ∀ V green, coverage floor held |
+| M4 | availability node | T1, T2, T3 | ∀ V green, coverage floor held |
 
 id|status|task|cites
 T1|x|event types CRUD|V1
 T2|x|weekly rules & overrides|V1,V2
+T3|.|load `fixtures/questions/keys.json`; full I18n letter table (ħ ŧ ẞ ĳ ĸ ŀ ŋ ŉ × differ today)|V1
 
 ## §B BUGS
 

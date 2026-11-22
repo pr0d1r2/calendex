@@ -43,3 +43,4 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | go | slots | bad input (`HH:MM` unparsable, zero duration) is an explicit `error`; Rails raises — document both failure modes | rails | open |
 | 2026-11-22 | phoenix | slots | `DateTime.from_naive/3` names the DST outcome (`:ok`, `:ambiguous`, `:gap`); Rails infers it from `periods_for_local`, Go probes offsets | go, rails | open |
 | 2026-11-22 | phoenix | slots | strict Credo (no nested calls, one pipe per line) ~doubles line count of small arithmetic helpers | - | open |
+| 2026-11-22 | rails | availability | key transliteration = I18n default table; Phoenix & Go hand-copied partial tables ∴ rare letters diverge; candidate: generate one table into `fixtures/` for all builds | phoenix, go | open |

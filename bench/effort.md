@@ -31,3 +31,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-10 | go | availability | 145 | 2 | 0 | 31 min | refusals: editorconfig (indented SQL into generated Go), typos (`2nd`); go-test not in pre-commit hook ∴ commit can pass with failing tests |
 | 2026-11-22 | wave-11 | go | slots | 40 | 0 | 0 | 25 min | 31/31 shared cases unchanged; 26 golangci-lint findings fixed pre-commit; DST via explicit offset probing (no stdlib `periods_for_local`) |
 | 2026-11-22 | wave-11 | phoenix | slots | 40 | 0 | 0 | 13 min | 31/31 shared cases unchanged; 6 Credo findings fixed pre-commit; DST via `DateTime.from_naive/3` (`:gap`, `:ambiguous`) |
+| 2026-11-22 | backprop | rails | availability (T3) | 43 | 2 | 0 | 14 min | question key per README; shared `fixtures/questions/keys.json` (15); phoenix & go letter tables are partial copies of I18n's (ħ ŧ ẞ ĳ ĸ ŀ ŋ ŉ × differ) |
