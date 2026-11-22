@@ -248,6 +248,16 @@ Environment only, the same names in both builds:
     as a common web stack under comparison. They are filed from the
     owner's account, which cannot be anonymous. Local.
 
+# Decisions, round 4 (2026-11-22): gap round 3
+
+29. Go is carried through every decision written for two builds:
+    "both builds" in decisions 1, 13, 15, 16, 17 and 20 means all three.
+    Go jobs run on River (decisions 13 and 21). A Go node is a package
+    tree `go/internal/<node>`, and node boundaries are enforced by
+    go-arch-lint. Each Go test worker gets its own database cloned from
+    a migrated template (decision 25). Amends decisions 1, 13, 15, 16,
+    17, 20, 21 and 25. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -277,6 +287,6 @@ Environment only, the same names in both builds:
 8. Licence. Closed by decision 15.
 9. Emails. Provider closed by decision 19, reminder by decision 21.
 10. Verdict: which results mean "replace Rails with Phoenix", "replace
-    Rails with Go", "keep Rails" or "no clear answer"? Thresholds on runtime numbers, agent
-    effort, defects and tooling gaps. Does not block the spec run; must
+    Rails with Go", "keep Rails" or "no clear answer"? Thresholds on
+    runtime numbers, agent effort, defects and tooling gaps. Does not block the spec run; must
     close before the comparison publishes.
