@@ -4,6 +4,13 @@ format 1
 # files switch on (`pklith detect`); edited by hand since. Custom rows below
 # are the guardrails stage's own checks (scripts:T1, T2). Build rows join
 # with each build's scaffold (rails:T1, phoenix:T1, go:T1).
+#
+# JavaScript (bench:T1): pklith has no JS fragment (`pklith detect` names
+# none for a .js file). The only JS is k6 scripts, run by k6's own engine
+# (sobek), not node: `k6 inspect` parses each file and resolves its imports
+# with that engine, so it is the lightest honest check and adds no package
+# beyond the k6 the dev shell already holds. A node or biome parse checks
+# another engine than the one that runs the file.
 
 ## checks
 id|category|nix|glob|check|fix|env|msg
@@ -15,6 +22,7 @@ gen-check|gate|-|-|pklith gen --check|-|-|a step in hk.pklith.pkl no longer matc
 pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith, or a row matches nothing
 names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
+k6-inspect|lint|k6|**/*.js|(for f in {{files}}; do k6 inspect "$f" >/dev/null \|\| exit 1; done)|-|-|a k6 script does not parse or an import does not resolve (bench:T1)
 
 ## rules
 id|kind|select|target|except
@@ -27,6 +35,7 @@ bats|bats-parse, bats-changed|-|-
 editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
 gitignore|-|-|git configuration; hygiene steps only
+js|k6-inspect|-|-
 md|markdownlint|-|-
 nix|nixfmt, statix, deadnix|-|-
 path:**/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-nav, sherd-budget|-|-

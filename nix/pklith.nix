@@ -9,6 +9,7 @@ catalog: [
   catalog.gnugrep
   catalog.itok
   catalog.jq
+  catalog.k6
   catalog.markdownlint-cli
   catalog.microlith
   catalog.nixfmt
