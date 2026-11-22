@@ -162,7 +162,8 @@ Environment only, the same names in both builds:
 
 19. Mail is delivered locally: Rails to letter_opener_web, Phoenix to
     the Swoosh local mailbox. No SMTP provider is chosen until
-    deployment (decision 16). Local.
+    deployment (decision 16). Local. Amended by decision 30: Mailpit
+    for all three.
 
 20. Comparison method: k6 drives the load, the same scripts for both
     builds. Scenarios: the slot page, a single booking, and 50 bookers
@@ -257,6 +258,10 @@ Environment only, the same names in both builds:
     go-arch-lint. Each Go test worker gets its own database cloned from
     a migrated template (decision 25). Amends decisions 1, 13, 15, 16,
     17, 20, 21 and 25. Local.
+
+30. Mail goes over real SMTP to one local Mailpit server, the same in
+    all three builds, so each pays the same mail cost. Amends decision
+    19. Local.
 
 # Non-goals
 
