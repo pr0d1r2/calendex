@@ -38,11 +38,12 @@ V4: token after start → 410 (`.:V9`).
 | M4 | booking node | T1, T2, T3, T4 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|slot page & booking POST|V1,V2
-T2|.|event-insert job & confirmation|V3
-T3|.|cancel & reschedule|V4
-T4|.|admin bookings list|-
+T1|x|slot page & booking POST|V1,V2
+T2|x|event-insert job & confirmation|V3
+T3|x|cancel & reschedule|V4
+T4|x|admin bookings list|-
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|exclusion constraint (`.:V2`) makes an insert wait on any open txn w/ overlapping row ∴ async sandboxed tests booking same time blocked, deadlocked (40P01)|factory hands each test process its own working day
