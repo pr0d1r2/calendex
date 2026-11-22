@@ -1,6 +1,9 @@
 # frozen_string_literal: true
 
 # SPDX-License-Identifier: MIT
+# Rails does not load Net::HTTP; in specs WebMock does, which hid this.
+require 'net/http'
+
 module Calendar
   # One HTTP exchange with Google, API or OAuth (root C5: real HTTP to the
   # fake server). Connect, write and read each give up after 2 s
@@ -8,6 +11,9 @@ module Calendar
   module Http
     TIMEOUT = 2
     public_constant :TIMEOUT
+
+    VERBS = { post: ::Net::HTTP::Post, patch: ::Net::HTTP::Patch, delete: ::Net::HTTP::Delete }.freeze
+    public_constant :VERBS
 
     OPTIONS = %i[open_timeout write_timeout read_timeout].index_with(::Calendar::Http::TIMEOUT).freeze
     public_constant :OPTIONS
@@ -46,9 +52,9 @@ module Calendar
     # Net::HTTP.start options: the timeouts, and TLS for an https URL.
     def options(uri) = { use_ssl: uri.scheme == 'https', **::Calendar::Http::OPTIONS }
 
-    # A JSON request; nil body sends none.
+    # A JSON request, verb :post | :patch | :delete; nil body sends none.
     def json(verb, url, body)
-      request = verb.new(::URI.parse(url))
+      request = ::Calendar::Http::VERBS[verb].new(::URI.parse(url))
       request.content_type = 'application/json'
       request.body = body&.to_json
       request

@@ -16,23 +16,23 @@ module Calendar
 
     # Busy intervals in the range, as UTC time ranges (.:V5).
     def busy(range)
-      ::Calendar::Resource.busy(call(::Net::HTTP::Post, '/freeBusy', ::Calendar::Resource.free_busy(range)))
+      ::Calendar::Resource.busy(call(:post, '/freeBusy', ::Calendar::Resource.free_busy(range)))
     end
 
     # Inserts the invite's event with a Meet link (.:V6).
     def insert_event(invite)
       path = "#{::Calendar::Api::EVENTS}?conferenceDataVersion=1"
-      ::Calendar::Event.from(call(::Net::HTTP::Post, path, ::Calendar::Resource.with_meet(invite)))
+      ::Calendar::Event.from(call(:post, path, ::Calendar::Resource.with_meet(invite)))
     end
 
     # Moves or renames the event to match the invite (.:V7).
     def update_event(id, invite)
-      ::Calendar::Event.from(call(::Net::HTTP::Patch, path(id), ::Calendar::Resource.event(invite)))
+      ::Calendar::Event.from(call(:patch, path(id), ::Calendar::Resource.event(invite)))
     end
 
     # Deletes the event (.:V7).
     def delete_event(id)
-      call(::Net::HTTP::Delete, path(id))
+      call(:delete, path(id))
       nil
     end
 

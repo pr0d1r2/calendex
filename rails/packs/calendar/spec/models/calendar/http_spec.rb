@@ -61,18 +61,18 @@ require_relative '../../support/google'
 
   describe '.json' do
     it 'carries a JSON body' do
-      json = described_class.json(::Net::HTTP::Post, url, { a: 1 })
+      json = described_class.json(:post, url, { a: 1 })
       expect([json.content_type, json.body]).to(eq(['application/json', '{"a":1}']))
     end
 
     it 'sends no body when there is none' do
-      expect(described_class.json(::Net::HTTP::Delete, url, nil).body).to(be_nil)
+      expect(described_class.json(:delete, url, nil).body).to(be_nil)
     end
   end
 
   describe '.bearer' do
     it 'sets the access token, replacing an earlier one' do
-      request = described_class.bearer(described_class.json(::Net::HTTP::Delete, url, nil), 'old')
+      request = described_class.bearer(described_class.json(:delete, url, nil), 'old')
       expect(described_class.bearer(request, 'new')['Authorization']).to(eq('Bearer new'))
     end
   end
