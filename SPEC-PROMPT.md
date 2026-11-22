@@ -187,6 +187,16 @@ Environment only, the same names in both builds:
     (decision 20), agent effort and defects per build, and tooling
     parity (decision 23). Local.
 
+23. Tooling parity: the Phoenix gate copies the paradigm Ruby page
+    (`docs/RUBY.md`) row by row. Each Ruby row gets an Elixir row, or a
+    recorded gap saying why none exists (for example, Erlang `cover`
+    measures lines only, so the branch-coverage floor has no
+    equivalent). A row starts local in this repository and is filed
+    upstream as an issue on the tool that owns it (pklith for gate rows,
+    sherd for nodes, the fleet's mutation tool for mutation, paradigm for the Elixir
+    page), as the Ruby rows were. The parity table is part of the
+    published result. Feeds decision 10. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -215,3 +225,7 @@ Environment only, the same names in both builds:
 7. Comparison method. Closed by decision 20.
 8. Licence. Closed by decision 15.
 9. Emails. Provider closed by decision 19, reminder by decision 21.
+10. Verdict: which results mean "replace Rails with Phoenix", "keep
+    Rails" or "no clear answer"? Thresholds on runtime numbers, agent
+    effort, defects and tooling gaps. Does not block the spec run; must
+    close before the comparison publishes.
