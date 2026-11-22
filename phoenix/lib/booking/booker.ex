@@ -10,12 +10,12 @@ defmodule Calendex.Booking.Booker do
   """
 
   alias Calendex.Booking.Bookings
+  alias Calendex.Booking.Commit
   alias Calendex.Booking.Events
   alias Calendex.Booking.NoticeJob
   alias Calendex.Booking.Openings
   alias Calendex.Booking.Record
   alias Calendex.Booking.Request
-  alias Calendex.Repo
 
   @typedoc "Why a booking or a move did not happen."
   @type refusal :: :taken | :google
@@ -61,7 +61,7 @@ defmodule Calendex.Booking.Booker do
   @spec cancel(Record.t(), String.t(), DateTime.t()) :: boolean()
   def cancel(%Record{} = booking, token, now) do
     result =
-      Repo.transact(fn ->
+      Commit.run(fn ->
         case Bookings.cancel(booking, now) do
           true -> Oban.insert(NoticeJob.job(booking.id, "cancel", token))
           false -> {:error, :cancelled}
@@ -76,7 +76,7 @@ defmodule Calendex.Booking.Booker do
     true
   end
 
-  defp announce_cancel({:error, :cancelled}, _id), do: false
+  defp announce_cancel({:error, _reason}, _id), do: false
 
   defp check(request, offering) do
     case Request.check(request, offering.questions) do
@@ -101,7 +101,7 @@ defmodule Calendex.Booking.Booker do
   end
 
   defp book(offering, start_at, fields) do
-    Repo.transact(fn ->
+    Commit.run(fn ->
       with {:ok, booking, token} <- Record.book(offering, start_at, fields),
            {:ok, _job} <- Oban.insert(NoticeJob.job(booking.id, "confirmation", token)) do
         {:ok, {booking, token}}
@@ -110,7 +110,7 @@ defmodule Calendex.Booking.Booker do
   end
 
   defp move(booking, start_at, token) do
-    Repo.transact(fn ->
+    Commit.run(fn ->
       with {:ok, moved} <- Record.move(booking, start_at),
            {:ok, _job} <- Oban.insert(NoticeJob.job(moved.id, "reschedule", token)) do
         {:ok, moved}

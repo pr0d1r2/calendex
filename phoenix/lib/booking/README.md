@@ -29,7 +29,11 @@ what the Phoenix build had to choose where Rails did not already fix it.
   is a 409, never a raise. Strings are `varchar` without a limit.
 - Commit and job: a booking, a move and a cancel commit their row and the
   `NoticeJob` in one `Repo.transact`, so no committed change lacks its
-  job (Rails enqueues after the commit, outside it). Cancel is one
+  job (Rails enqueues after the commit, outside it). Two inserts of
+  overlapping ranges can each wait on the other's uncommitted row in the
+  exclusion check, and PostgreSQL aborts one with `40P01`: `Commit.run/2`
+  runs that transaction again (3 tries, then taken), so a race answers
+  409, not 500 (B2; Rails maps only `ExclusionViolation`). Cancel is one
   `UPDATE ... WHERE cancelled_at IS NULL` (Rails: a row lock), so only
   one of two concurrent cancels queues mail.
 - Job: `Calendex.Booking.NoticeJob`, Oban queue `booking_notice` (limit
