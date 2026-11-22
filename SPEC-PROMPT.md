@@ -253,6 +253,10 @@ Environment only, the same names in both builds:
 
 # Decisions, round 4 (2026-11-22): gap round 3
 
+The owner chose decisions 30 to 33. Decisions 29 and 34 are the
+agent's fixes for contradictions found in this round, and stand until
+the owner amends them.
+
 29. Go is carried through every decision written for two builds:
     "both builds" in decisions 1, 13, 15, 16, 17 and 20 means all three.
     Go jobs run on River (decisions 13 and 21). A Go node is a package
