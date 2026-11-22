@@ -140,9 +140,11 @@ export function get(path, jar) {
   return http.get(`${TARGET}${path}`, params);
 }
 
-// Mailpit HTTP API: newest messages to `address` created at or after
-// `sinceMs`, polled for up to `seconds`. Returns full messages (Text, HTML).
-export function mailTo(address, sinceMs, seconds) {
+// Mailpit HTTP API: messages to `address` created at or after `sinceMs`,
+// polled for up to `seconds`. Returns full messages (Text, HTML). With
+// `wanted`, a poll counts only once some message satisfies it, so a
+// notice sent by a job just before cannot end the wait early (bench T5).
+export function mailTo(address, sinceMs, seconds, wanted) {
   const want = address.toLowerCase();
   for (let i = 0; i <= seconds * 2; i++) {
     const list = http.get(`${MAILPIT}/api/v1/messages?limit=100`, { tags: { name: "mailpit" } });
@@ -153,7 +155,8 @@ export function mailTo(address, sinceMs, seconds) {
           (m.To || []).some((t) => (t.Address || "").toLowerCase() === want),
       );
       if (hits.length > 0) {
-        return hits.map((m) => http.get(`${MAILPIT}/api/v1/message/${m.ID}`).json());
+        const full = hits.map((m) => http.get(`${MAILPIT}/api/v1/message/${m.ID}`).json());
+        if (!wanted || full.some(wanted)) return full;
       }
     }
     if (i < seconds * 2) sleep(0.5);

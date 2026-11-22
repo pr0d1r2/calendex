@@ -48,8 +48,9 @@ T1|x|contract suite from root §I|V1
 T2|.|seed & run script|C2,C3
 T3|.|load scenarios|V2
 T4|.|results layout & publish|V3
-T5|.|contract: magic link from ∀ owner mail, ⊥ newest; contract week ⊥ `seed.sql` bookings|V1
+T5|~|contract: magic link from ∀ owner mail, ⊥ newest; contract week ⊥ `seed.sql` bookings|V1
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|contract took magic link from newest owner mail only; job-sent owner notice landed first ∴ check failed on Rails|V1

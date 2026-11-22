@@ -209,8 +209,10 @@ function admin(runId) {
         : normalized(r.body) === normalized(forOwner.body),
   });
 
-  const ownerMail = mailTo(OWNER, since, 20);
-  const link = ownerMail.length > 0 ? magicLinkPath(ownerMail[0]) : null;
+  // Any owner mail since `since` may come first (a booking notice sent by a
+  // job); take the link from whichever message carries one (bench T5).
+  const ownerMail = mailTo(OWNER, since, 20, (m) => magicLinkPath(m) !== null);
+  const link = ownerMail.map(magicLinkPath).find((l) => l !== null) || null;
   check(link, { "magic link mailed to owner (Mailpit)": (l) => l !== null });
   check(mailTo(stranger, since, 2), { "no mail for other email": (m) => m.length === 0 });
 
