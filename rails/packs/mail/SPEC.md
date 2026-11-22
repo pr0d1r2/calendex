@@ -12,6 +12,7 @@ up|rails|rails build: Rails 8, Hotwire, Solid Queue
 up|rails/packs|hub: 7 product nodes
 self|rails/packs/mail|SMTP delivery, mail templates, `.ics` builder
 sib|rails/packs/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
+sib|rails/packs/availability|event types, weekly rules, date overrides, their admin pages
 
 ## §I INTERFACES
 
