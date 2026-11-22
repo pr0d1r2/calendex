@@ -25,19 +25,19 @@ self|.|-
 
 - C1: builds (D2, D13, D26, D29): `rails` = Rails 8, Hotwire, Solid Queue · `phoenix` = Phoenix LiveView, Ecto, Oban · `go` = chi, templ + htmx, pgx + sqlc, River. ∀ build server-rendered, 1 PostgreSQL DB, jobs in that DB.
 - C2: PostgreSQL same major ∀ build, 1 local server; DB per build & per test worker (D13, D25, D29).
-- C3: local only: owner's macOS dev machine. ⊥ deploy, ⊥ domain, ⊥ real mail provider, ⊥ live Google account (D16, D18).
+- C3: local only, owner's macOS machine: ⊥ deploy, domain, real mail provider, live Google (D16, D18).
 - C4: simplicity (D17): ⊥ cache, search engine | service 1 build lacks. feature much harder in 1 stack → cut, ⊥ worked around.
 - C5: Google forged (D18, D31): `fixtures` fake server on localhost serves calendar API (free/busy, event insert w/ Meet link) & OAuth (authorize, token, refresh, revoke) from `fixtures/google/*.json`. ∀ build real HTTP to it; tests ∀ build load same JSON. deviation from paradigm `docs/RUBY.md` recorded-cassette rule: no real responses exist.
-- C6: fake server in Rust: neutral to 3 compared stacks, fleet language.
+- C6: fake server in Rust, neutral to compared stacks.
 - C7: mail = SMTP → 1 local Mailpit ∀ build (D30).
 - C8: tuning = framework production guidance sized to cores (D33): Rails prod env, YJIT, Puma workers = cores, Rails 8 default threads · Phoenix `MIX_ENV=prod` release, default schedulers · Go release build, `GOMAXPROCS` = cores. 1 PostgreSQL config; DB pool per process = threads | schedulers | `GOMAXPROCS`. configs published w/ numbers.
 - C9: product law lives here; build nodes implement & cite `.:Vn`, ⊥ restate. build deviation = §B row in build node + root reconcile (D25, D34).
 - C10: federation = sherd DAG. product nodes, same names ∀ build: `auth`, `mail`, `availability`, `calendar`, `slots`, `booking`, `reminder` under hub `rails/packs` (packwerk pack), `phoenix/lib` (Boundary), `go/internal` (go-arch-lint) (D25, D29). splits by hand: sherd code verbs read Rust only.
 - C11: waves (D25, D27, D34): Rails first; root spec frozen after Rails reconcile; then Phoenix & Go parallel, 1 worker per node per build, own worktree; same model & wave prompts ∀ build. per wave & build record: agent turns, gate refusals, defects after green, wall time → `bench/effort.md`.
-- C12: tooling parity (D23, D24, D26): Phoenix & Go gates copy paradigm `docs/RUBY.md` row by row; no equivalent → recorded gap. upstream asks filed on hit, repro from this repo, ⊥ employer | offer | private repo name (D28).
+- C12: tooling parity (D23, D24, D26): Phoenix & Go gates copy paradigm `docs/RUBY.md` row by row; no equivalent → recorded gap. parity ∀ direction: technique in 1 build → ported | gap w/ candidate tool (V17). upstream asks filed on hit, repro from this repo, ⊥ employer | offer | private repo name (D28).
 - C13: MIT, 1 `LICENSE` (D15). paradigm `d771b5a`, deviations: C5, C6.
 - C14: non-goals: teams, round-robin, routing forms, payments, workflows, analytics, multi-tenant, mobile app, branding, production deploy.
-- C15: prompt decisions cited `D<n>` (`SPEC-PROMPT.md`, HISTORICAL).
+- C15: `D<n>` = `SPEC-PROMPT.md` decision.
 
 ## §I INTERFACES
 
@@ -75,6 +75,8 @@ V12: product table & column names equal ∀ build (`bench` compares DBs); each b
 V13: fake Google deterministic: same request → same bytes; added latency `FAKE_GOOGLE_LATENCY_MS` (tests 0, bench 50, stated in results).
 V14: committed text ⊥ private names: paradigm `.private/denylist` rules, employer & offer names (D28, `paradigm/V37`).
 V15: ∀ `SPEC.md` each § header once; markdownlint MD024 in gate refuses a duplicate.
+V16: published result compares test suites ∀ build (`bench:V4`).
+V17: `bench/parity.md` row ∀ check & test technique ∈ any build: per build ported \| gap; gap names candidate tool (existing | new-tool idea).
 
 ## §T TASKS
 
@@ -84,7 +86,7 @@ V15: ∀ `SPEC.md` each § header once; markdownlint MD024 in gate refuses a dup
 | M2 | Rails build, waves | T5, T6 | ∀ `rails/packs` node green; contract suite green on rails |
 | M3 | reconcile & freeze root spec | T7 | root spec frozen commit tagged `spec-frozen` |
 | M4 | Phoenix & Go builds, parallel waves | T8, T9 | ∀ node green; contract suite green on phoenix & go |
-| M5 | benchmark, parity, verdict | T10, T11, T12, T13 | `bench/results/<date>/` published w/ verdict |
+| M5 | benchmark, parity, verdict | T10, T11, T12, T13, T14, T15 | `bench/results/<date>/` published w/ verdict |
 
 id|status|task|cites
 T1|.|nix dev shell: Ruby + Rails, Elixir + OTP, Go, Rust, PostgreSQL, Mailpit, k6, sherd, microlith, itok, hk|C1,C2,C3
@@ -99,7 +101,9 @@ T9|.|`go` scaffold & waves, same order as T6|C1,C10,C11
 T10|.|k6 scenarios: slot page, single booking, 50-way race; LiveView join row|V1,V2
 T11|.|runs: ≥ 5 per scenario per build, medians & spread, configs, machine, versions|C8
 T12|.|parity table Ruby → Elixir → Go, gaps & upstream issues|C12
-T13|.|verdict thresholds (open question 10) closed before T11 results read|-
+T13|.|verdict thresholds (open question 10) fixed before T11 results read|-
+T14|.|test-suite comparison table ∀ build → `bench/results/<date>/tests.md`|V16
+T15|.|cross-language learnings → `bench/parity.md` after each build's waves; port back; file tool ideas|V17,C12
 
 ## §B BUGS
 

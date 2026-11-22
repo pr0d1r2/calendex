@@ -34,6 +34,7 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 V1: contract suite green ∀ build before any load run.
 V2: `race.js` → exactly 1 × 303 & 49 × 409 ∀ build.
 V3: ∀ published number has date, machine & versions beside it.
+V4: `tests.md` per build: examples, test LOC : code LOC (`tokei`), suite wall time serial & parallel, coverage, gate time, mutation score | gap, flaky reruns (`.:V16`).
 
 ## §T TASKS
 
