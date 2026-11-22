@@ -1,0 +1,37 @@
+# SPEC
+
+## §G GOAL
+
+send ∀ mail of `.:§I` over SMTP to Mailpit; build `.ics` (`.:V7`, `.:C7`).
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|rails|rails build: Rails 8, Hotwire, Solid Queue
+up|rails/packs|hub: 7 product nodes
+self|rails/packs/mail|SMTP delivery, mail templates, `.ics` builder
+
+## §I INTERFACES
+
+- fn: deliver(kind, booking | login) → SMTP to `SMTP_URL`.
+- fn: ics(booking, method, sequence) → RFC 5545 text.
+
+## §V INVARIANTS
+
+V1: `.ics` per `.:V7`: UID = booking id, SEQUENCE, METHOD REQUEST | CANCEL; parses w/ stack's iCalendar reader in test.
+V2: ∀ mail kind has test asserting recipient, subject & body tokens.
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M2 | mail node | T1, T2 | ∀ V green, coverage floor held |
+
+id|status|task|cites
+T1|.|templates: magic link, confirmation, cancel, reschedule, reminder|V2
+T2|.|`.ics` builder|V1
+
+## §B BUGS
+
+id|date|cause|fix

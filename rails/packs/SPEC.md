@@ -4,6 +4,18 @@
 
 hub of rails product nodes; dependency graph below = wave order (`.:C10`, `.:C11`).
 
+## §F FEDERATION
+
+dir|owns|⊥owns|tokens
+mail|SMTP delivery, mail templates, `.ics` builder|other nodes' tables & pages|-
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|rails|rails build: Rails 8, Hotwire, Solid Queue
+self|rails/packs|hub: 7 product nodes
+
 ## §N NAV
 
 rel|path|lens
