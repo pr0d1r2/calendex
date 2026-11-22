@@ -34,13 +34,13 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 V1: contract suite green ∀ build before any load run.
 V2: `race.js` → exactly 1 × 303 & 49 × 409 ∀ build.
 V3: ∀ published number has date, machine & versions beside it.
-V4: `tests.md` per build: examples, test LOC : code LOC (`tokei`), suite wall time serial & parallel, coverage, gate time, mutation score | gap, flaky reruns (`.:V16`).
+V4: `tests.md` per build: examples, test:code LOC, suite time serial & parallel, coverage, gate time, mutation score, flaky reruns.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M1 | contract suite | T1 | suite runs; red against empty build |
+| M1 | contract suite | T1, T5 | suite runs; red against empty build |
 | M5 | benchmark | T2, T3, T4 | `results/<date>/` complete ∀ build |
 
 id|status|task|cites
@@ -48,6 +48,7 @@ T1|x|contract suite from root §I|V1
 T2|.|seed & run script|C2,C3
 T3|.|load scenarios|V2
 T4|.|results layout & publish|V3
+T5|.|contract: magic link from ∀ owner mail, ⊥ newest; contract week ⊥ `seed.sql` bookings|V1
 
 ## §B BUGS
 
