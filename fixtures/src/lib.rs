@@ -77,14 +77,19 @@ fn google_error(status: StatusCode, message: &str, reason: &str) -> Response {
     )
 }
 
-/// The access token `expired` → 401 with `error-401.json` (fixtures C3).
+/// No `Authorization: Bearer <token>`, or the token `expired` → 401 with
+/// `error-401.json`, as Google answers (fixtures C3).
 fn unauthorized(headers: &HeaderMap) -> Option<Response> {
     let token = headers
         .get(header::AUTHORIZATION)
         .and_then(|v| v.to_str().ok())
         .and_then(|v| v.strip_prefix("Bearer "))
-        .map(str::trim);
-    (token == Some("expired")).then(|| bytes_response(StatusCode::UNAUTHORIZED, fixture::ERROR_401))
+        .map(str::trim)
+        .filter(|t| !t.is_empty());
+    match token {
+        Some(t) if t != "expired" => None,
+        _ => Some(bytes_response(StatusCode::UNAUTHORIZED, fixture::ERROR_401)),
+    }
 }
 
 /// What the router needs to know.
