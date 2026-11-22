@@ -39,6 +39,7 @@ self|.|-
 - C14: non-goals: teams, round-robin, routing forms, payments, workflows, analytics, multi-tenant, mobile app, branding, production deploy.
 - C15: `D<n>` = `SPEC-PROMPT.md` decision.
 - C16: `rails/packs/<node>/README.md` readings (ids, codes, formats, edge cases) bind Phoenix & Go as law once frozen (T7); a build that cannot follow one → §B row + root reconcile.
+- C17: verdict (owner, 2026-11-22, before any number): replace Rails ⇔ challenger ≥ 2× better on p95 | peak throughput in ≥ 2 of 3 scenarios, error rate ⊥ worse, open tooling gaps ≤ Rails'. else keep Rails; mixed → no clear answer. effort & defects reported, ⊥ decide.
 
 ## §I INTERFACES
 
@@ -102,7 +103,7 @@ T9|.|`go` scaffold & waves, same order as T6|C1,C10,C11
 T10|.|k6 scenarios: slot page, single booking, 50-way race; LiveView join row|V1,V2
 T11|.|runs: ≥ 5 per scenario per build, medians & spread, configs, machine, versions|C8
 T12|.|parity table Ruby → Elixir → Go, gaps & upstream issues|C12
-T13|.|verdict thresholds (open question 10) fixed before T11 results read|-
+T13|x|verdict thresholds (open question 10) fixed before T11 results read|C17
 T14|.|test-suite comparison table ∀ build → `bench/results/<date>/tests.md`|V16
 T15|.|cross-language learnings → `bench/parity.md` after each build's waves; port back; file tool ideas|V17,C12
 

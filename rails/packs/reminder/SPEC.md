@@ -18,6 +18,10 @@ sib|rails/packs/calendar|OAuth connect, encrypted credentials, free/busy & event
 sib|rails/packs/slots|pure slot computation
 sib|rails/packs/booking|`bookings` table, booker pages, booking create \| cancel \| reschedule, admin bookings list, event-insert job
 
+## §C CONSTRAINTS
+
+- C1: < 24 h = `start − 24 h` past when booked | rescheduled; stale job ⊥ mail via SEQUENCE (README).
+
 ## §I INTERFACES
 
 - job: reminder(booking id) at start − 24 h.
@@ -34,8 +38,8 @@ V2: reschedule → old reminder void, new one at new start − 24 h.
 | M2 | reminder node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|schedule & send|V1
-T2|.|reschedule & cancel paths|V2
+T1|x|schedule & send|V1
+T2|x|reschedule & cancel paths|V2
 
 ## §B BUGS
 

@@ -51,7 +51,7 @@ V4: ∀ node dep ∈ hub §C graph; violation refused by build's boundary tool.
 
 id|status|task|cites
 T1|x|scaffold app & gate rows (C5)|V2,V3,V4
-T2|.|waves: mail → auth → availability, calendar → slots → booking → reminder|V1
+T2|x|waves: mail → auth → availability, calendar → slots → booking → reminder|V1
 T3|.|SimpleCov `cover_views`: measure ERB, ⊥ only mirrored view specs (paradigm `docs/RUBY.md` coverage row)|V2
 T4|.|integration row: specs vs running fake Google w/o WebMock (catches unrequired libs, calendar B1)|V1
 
