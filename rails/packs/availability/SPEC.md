@@ -18,6 +18,10 @@ sib|rails/packs/slots|pure slot computation
 sib|rails/packs/booking|`bookings` table, booker pages, booking create \| cancel \| reschedule, admin bookings list, event-insert job
 sib|rails/packs/reminder|24 h reminder scheduling & job
 
+## §C CONSTRAINTS
+
+- C1: weekday 0 Sun..6 Sat; times `time` wall-clock, zone = `CALENDEX_TIME_ZONE` (⊥ zone column); ranges ⊥ overlap (same weekday | date & kind); slug ⊥ `admin b login logout oauth up assets rails`; questions `[{key,label,required}]`; rules() overrides today..today + horizon. rest: README.
+
 ## §I INTERFACES
 
 - http: `/admin/event_types`, `/admin/availability`, `/admin/overrides` (`.:§I`).
@@ -36,8 +40,8 @@ V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
 | M2 | availability node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|event types CRUD|V1
-T2|.|weekly rules & overrides|V1,V2
+T1|x|event types CRUD|V1
+T2|x|weekly rules & overrides|V1,V2
 
 ## §B BUGS
 
