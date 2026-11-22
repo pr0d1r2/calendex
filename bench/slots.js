@@ -4,10 +4,19 @@
 // and its own trend, so the run reports the latency at one reference rate,
 // the highest rate k6 delivered, and the peak rate whose p95 stays within
 // the budget (bench:C5). No build branch (bench:C1): it reads only `TARGET`.
+// The steps up to 1600/s are the published run's; 3200 and 6400 find the
+// ceiling (bench:C6). A peak at the top step is only a lower bound, and the
+// row says so (`peak_lower_bound`). Each step's row carries `pass` and
+// `dropped` (iterations k6 could not start); `t0_ms`, `warmup_s` and
+// `step_s` let bench/bench.sh time each step's CPU.
 //
 //   k6 run -e TARGET=http://localhost:3101 bench/slots.js
 //
-// SLOTS_RATES   offered rates, requests/s, in order (25,50,100,200,400,800,1600)
+// SLOTS_RATES   offered rates, requests/s, in order
+//               (25,50,100,200,400,800,1600,3200,6400)
+// SLOTS_MAX_VUS VUs a step may use at most (2000): at a p95 within the
+//               budget 2000 VUs carry 10000/s; above, a step that runs
+//               out fails on delivery instead of piling up VUs
 // SLOTS_STEP_S  seconds per step (30)
 // SLOTS_REF_RATE  the step whose p50/p95/p99 are the run's latency (50)
 // SLOTS_WARMUP_S  seconds at 20/s before the first step, not counted (15):
@@ -17,9 +26,10 @@ import http from "k6/http";
 import exec from "k6/execution";
 import { Counter, Trend } from "k6/metrics";
 import { addDays, contractWeek, TARGET } from "./contract/lib.js";
-import { BUDGET_MS, count, emit, numbers, peakWithinBudget, TREND_STATS, trend } from "./load.js";
+import { BUDGET_MS, count, emit, numbers, peakWithinBudget, stepPasses, TREND_STATS, trend } from "./load.js";
 
-const RATES = numbers(__ENV.SLOTS_RATES, [25, 50, 100, 200, 400, 800, 1600]);
+const RATES = numbers(__ENV.SLOTS_RATES, [25, 50, 100, 200, 400, 800, 1600, 3200, 6400]);
+const MAX_VUS = numbers(__ENV.SLOTS_MAX_VUS, [2000])[0];
 const STEP_S = numbers(__ENV.SLOTS_STEP_S, [30])[0];
 const REF = numbers(__ENV.SLOTS_REF_RATE, [RATES.includes(50) ? 50 : RATES[0]])[0];
 
@@ -60,17 +70,28 @@ RATES.forEach((rate, i) => {
     timeUnit: "1s",
     duration: `${STEP_S}s`,
     preAllocatedVUs: Math.min(Math.ceil(rate / 4) + 5, 500),
-    maxVUs: Math.max(rate, 20),
+    maxVUs: Math.max(Math.min(rate, MAX_VUS), 20),
     startTime: `${WARMUP_S + i * STEP_S}s`,
     gracefulStop: "10s",
     env: { STEP_RATE: String(rate) },
   };
 });
 
+// A threshold on a tagged submetric makes k6 report it, here per step;
+// count>=0 never fails.
+const thresholds = {};
+for (const rate of RATES) thresholds[`dropped_iterations{scenario:step_${rate}}`] = ["count>=0"];
+
 export const options = {
   scenarios,
+  thresholds,
   summaryTrendStats: TREND_STATS,
 };
+
+// When the scenarios start (warm-up first), for bench/bench.sh's CPU windows.
+export function setup() {
+  return { t0_ms: Date.now() };
+}
 
 export default function () {
   const rate = Number(__ENV.STEP_RATE);
@@ -85,16 +106,20 @@ export function handleSummary(data) {
   const steps = RATES.map((rate) => {
     const t = trend(data, `slots_ms_${rate}`);
     const failed = count(data, `slots_errors_${rate}`);
-    return {
+    const step = {
       rate,
       count: t.count,
       achieved: t.count / STEP_S,
+      dropped: count(data, `dropped_iterations{scenario:step_${rate}}`),
       p50: t.p50,
       p95: t.p95,
       p99: t.p99,
       error_rate: t.count ? failed / t.count : 1,
     };
+    return { ...step, pass: stepPasses(step) };
   });
+  const peak = peakWithinBudget(steps);
+  const top = Math.max(...RATES);
   const ref = steps.find((s) => s.rate === REF) || steps[0];
   const total = steps.reduce((n, s) => n + s.count, 0);
   const failed = steps.reduce((n, s) => n + s.error_rate * s.count, 0);
@@ -106,8 +131,13 @@ export function handleSummary(data) {
     p95: ref.p95,
     p99: ref.p99,
     throughput: Math.max(...steps.map((s) => s.achieved)),
-    peak: peakWithinBudget(steps),
+    peak,
+    top_rate: top,
+    peak_lower_bound: peak === top,
     error_rate: total ? failed / total : 1,
+    t0_ms: data.setup_data ? data.setup_data.t0_ms : null,
+    warmup_s: WARMUP_S,
+    step_s: STEP_S,
     steps,
   });
 }

@@ -36,18 +36,24 @@ export function count(data, name) {
   return metric && metric.values ? metric.values.count || 0 : 0;
 }
 
-// The highest offered rate whose step kept p95 within the budget, errors
-// within MAX_ERROR_RATE and delivery at MIN_DELIVERED; 0 when none did.
+// A step passes when it kept p95 within the budget, errors within
+// MAX_ERROR_RATE and delivery at MIN_DELIVERED (bench:C5): a step k6 could
+// not deliver fails, whatever its latency.
+export function stepPasses(s) {
+  return (
+    s.count > 0 &&
+    s.p95 !== null &&
+    s.p95 <= BUDGET_MS &&
+    s.error_rate <= MAX_ERROR_RATE &&
+    s.achieved >= MIN_DELIVERED * s.rate
+  );
+}
+
+// The highest offered rate whose step passed; 0 when none did.
 export function peakWithinBudget(steps) {
   let peak = 0;
   for (const s of steps) {
-    const ok =
-      s.count > 0 &&
-      s.p95 !== null &&
-      s.p95 <= BUDGET_MS &&
-      s.error_rate <= MAX_ERROR_RATE &&
-      s.achieved >= MIN_DELIVERED * s.rate;
-    if (ok && s.rate > peak) peak = s.rate;
+    if (stepPasses(s) && s.rate > peak) peak = s.rate;
   }
   return peak;
 }
