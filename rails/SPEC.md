@@ -19,6 +19,7 @@ sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, 
 sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
 sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
+sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 
 ## §N NAV
 
@@ -30,6 +31,7 @@ sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, 
 sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
 sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
+sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 
 ## §C CONSTRAINTS
 
