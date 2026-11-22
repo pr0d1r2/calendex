@@ -1,0 +1,110 @@
+# booking pack: choices the other builds copy
+
+The node spec (`SPEC.md`) is the law; these are the readings the Rails build
+chose where it was silent. Phoenix and Go copy them so the three builds
+serve the same booker pages and hold the same rows.
+
+## Table
+
+- `bookings`: the spec columns plus `id`, `created_at`, `updated_at`
+  (root V12). `start_at`, `end_at`, `cancelled_at` are `timestamp` (no
+  zone) holding UTC; `buffer_before`, `buffer_after` are `interval`, copied
+  from the event type at booking time (default `0`); `answers` `jsonb`
+  default `{}`; `sequence` integer default `0`; `tz` the booker's zone
+  name; `google_event_id`, `meet_url`, `cancelled_at` nullable, every other
+  column `NOT NULL`. Unique index on `token_sha256`, index on
+  `event_type_id`, check `start_at < end_at`.
+- Exclusion constraint `bookings_no_overlap`:
+  `EXCLUDE USING gist (tsrange(start_at - buffer_before, end_at + buffer_after) WITH &&) WHERE (cancelled_at IS NULL)`.
+  Root V2 writes `tstzrange`, which PostgreSQL refuses in an index
+  (`timestamptz - interval` is not immutable): booking B1. Over UTC
+  `timestamp` columns `tsrange` means the same thing. No extension needed.
+- No foreign key to `event_types`: availability deletes event types freely,
+  and a booking keeps its own times and buffers. A booking whose event type
+  is gone shows the title `Meeting`; its reschedule page is 404.
+
+## Pages
+
+- `GET /` lists active event types: `#event-types`, rows
+  `#event-type-<slug>`, each a link to `/<slug>`; none: `#no-event-types`.
+- Slot page `GET /:slug?week&tz` and `GET /b/:token/reschedule`: `#time-zone`,
+  `#google-notice` when the fake Google failed (slots then leave its busy
+  out, root V5), `#previous-week` and `#next-week` links (same `tz`), one
+  `<section id="day-YYYY-MM-DD">` per date, each slot a
+  `<button type="submit" name="start_at" value="<ISO 8601 UTC>" id="slot-<unix>">`
+  showing the local `HH:MM`. A `week` that is not `YYYY-MM-DD` means today
+  in `tz`; an unknown `tz` means the owner's zone (`CALENDEX_TIME_ZONE`).
+  The reschedule page defaults to the booking's own `tz`.
+- The slot page is one form `#booking-form` posting to `/:slug/bookings`:
+  hidden `tz`, `name`, `email`, one `answers[<key>]` per question, and the
+  slot buttons as its submits. The reschedule page is one form
+  `#reschedule-form` posting `start_at` to `/b/:token/reschedule`.
+- `/b/:token`: `#booking-status` (`data-status="active|cancelled"`),
+  `#booking-when` in the booker's zone, `#meet-link` when there is one, and
+  while active `#reschedule-link` and the form `#cancel-form`.
+- Refusals render one page with `#problem`: unknown slug or token `404`,
+  token after the booking's start `410` (cancel and reschedule too), slot
+  not free `409`, fake Google failing on a POST `503` (nothing stored),
+  reschedule `start_at` not ISO 8601 `422`. A booking POST that fails
+  validation answers `422` with the slot page again and `#errors`.
+- Validation: `name` present, `email` matches the stack's standard address
+  pattern (Rails `URI::MailTo::EMAIL_REGEXP`), `start_at` ISO 8601 (any
+  offset, read as UTC), `tz` an IANA zone, each required question answered.
+  Answers are kept only for the event type's question keys, trimmed, blank
+  ones dropped.
+- A slot is free when it is in the computed slots right now (booking V2):
+  the booking's local date in `tz` is computed with Google asked. The
+  exclusion constraint settles a race between two such checks (409).
+- Cancel is idempotent: a second cancel answers 303 and sends nothing. A
+  cancelled booking cannot be rescheduled: GET and POST reschedule answer
+  `303 /b/:token`. A reschedule keeps the booking's length and buffers and
+  adds 1 to `sequence`.
+- `/admin`: `#admin-nav`, `#logout-form`, table `#bookings` with rows
+  `#booking-<id>` (time in the owner's zone, event type, name and email,
+  `Booked` or `Cancelled`) for bookings ending today or later, by start, at
+  most 500; none: `#no-bookings`.
+
+## Job
+
+- One job class, queue `booking_notice`, arguments `(booking id, kind,
+  sealed token)`, kind `confirmation` | `reschedule` | `cancel`. It runs
+  the calendar call, then `Mailing.deliver(kind, ...)`:
+  confirmation inserts the event and stores its id and Meet link;
+  reschedule updates the event, cancel deletes it, each only when an event
+  id is stored. A confirmation for a booking cancelled before the job ran
+  sends nothing.
+- `Calendar::Error` retries: 5 attempts in all, waiting `2^n` seconds
+  after attempt `n` (2, 4, 8, 16). After the fifth failure the mail is
+  sent anyway without a Meet link; the owner's copy says so (root V6).
+- The raw token reaches the booker's mail without being stored: the
+  request encrypts it (Rails `MessageEncryptor`, key derived from
+  `CALENDEX_SECRET_KEY`) into the job argument, and the job decrypts it to
+  build `http://localhost:$PORT/b/:token`. Only the booker's copy carries
+  that link (mail README).
+
+## Public API (Rails)
+
+- `Booking.find(id)` → `Booking::Summary(id, event_type_id, start_at,
+  end_at, name, email, tz, created_at, cancelled_at)` or nil;
+  `Summary#active?`.
+- `Booking.mail(id)` → `Mailing::Booking` without the token link, or nil.
+- `Booking.upcoming(range)` → active `Booking::Summary` starting in the
+  time range, by start.
+- `Booking::EVENTS`: `booked.booking`, `rescheduled.booking`,
+  `cancelled.booking`, each instrumented after the commit with payload
+  `{ id: }` (Rails `ActiveSupport::Notifications`; Phoenix
+  `Phoenix.PubSub` or `:telemetry`, Go a callback list), so reminder can
+  follow bookings without booking depending on it.
+
+## Seed
+
+`rails/db/seeds.rb` loads the contract suite's seed (`intro-30`, Monday
+to Friday 09:00-17:00), idempotent, and never in test (`contract_seed` in
+`config/booking.yml`): `parallel:setup` seeds every worker database, and
+seeded rows break the specs that build their own.
+
+## Routes
+
+`/:slug` matches one segment of `[a-z0-9-]+`; `/admin`, `/b/...`,
+`/login`, `/logout` and `/up` are drawn before it. A pack drawn after
+booking (by name) must not add a one-segment path.
