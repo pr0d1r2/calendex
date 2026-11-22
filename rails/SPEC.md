@@ -47,13 +47,16 @@ V4: ∀ node dep ∈ hub §C graph; violation refused by build's boundary tool.
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M2 | rails build | T1, T2 | ∀ hub node green; V1 green |
+| M2 | rails build | T1, T2, T3 | ∀ hub node green; V1 green |
 
 id|status|task|cites
 T1|x|scaffold app & gate rows (C5)|V2,V3,V4
 T2|.|waves: mail → auth → availability, calendar → slots → booking → reminder|V1
+T3|.|SimpleCov `cover_views`: measure ERB, ⊥ only mirrored view specs (paradigm `docs/RUBY.md` coverage row)|V2
 
 ## §B BUGS
 
 id|date|cause|fix
 B1|2026-11-22|gate `rspec` row ran `parallel_rspec` w/o `packs/*/spec` ∴ pack specs never ran in gate; coverage read 37%|V2
+B2|2026-11-22|gate `rails-schema`: Rails 8.1 `db:migrate` on empty DB loads leftover `SCHEMA` file ∴ migrations unchecked after 1st run; ∴ `rm -f` it first|V2
+B3|2026-11-22|gate `database-consistency` ran `db:prepare`, which rewrites `db/schema.rb` while parallel `rails-schema` diffs it; ∴ `db:schema:load` (read only)|V2

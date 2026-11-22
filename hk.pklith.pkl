@@ -219,7 +219,7 @@ push: Mapping<String, Config.Step> = new {
   }
   ["rails-schema"] {
     glob = List("rails/db/**/*.rb")
-    check = #"command -v bundle >/dev/null 2>&1 || { echo 'rails-schema: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'rails-schema: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && DATABASE_URL="postgres://postgres@localhost:5432/calendex_rails_schema_check${CALENDEX_WORKER:-}" bundle exec rails db:drop db:create db:migrate >/dev/null && diff -u db/schema.rb tmp/schema-from-empty.rb || { echo 'rails-schema: migrating an empty database does not reproduce db/schema.rb (rails C5, root V12)' >&2; exit 1; }"#
+    check = #"command -v rm >/dev/null 2>&1 || { echo 'rails-schema: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v bundle >/dev/null 2>&1 || { echo 'rails-schema: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'rails-schema: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && rm -f tmp/schema-from-empty.rb && DATABASE_URL="postgres://postgres@localhost:5432/calendex_rails_schema_check${CALENDEX_WORKER:-}" bundle exec rails db:drop db:create db:migrate >/dev/null && diff -u db/schema.rb tmp/schema-from-empty.rb || { echo 'rails-schema: migrating an empty database does not reproduce db/schema.rb (rails C5, root V12)' >&2; exit 1; }"#
     env {
       ["SCHEMA"] = "tmp/schema-from-empty.rb"
       ["SKIP_TEST_DATABASE"] = "true"
@@ -227,7 +227,7 @@ push: Mapping<String, Config.Step> = new {
   }
   ["database-consistency"] {
     glob = List("rails/**/*.rb")
-    check = #"command -v bundle >/dev/null 2>&1 || { echo 'database-consistency: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && export DATABASE_URL="postgres://postgres@localhost:5432/calendex_rails_consistency_check${CALENDEX_WORKER:-}" && bundle exec rails db:prepare >/dev/null && bundle exec database_consistency || { echo 'database-consistency: models and schema disagree (rails C5)' >&2; exit 1; }"#
+    check = #"command -v bundle >/dev/null 2>&1 || { echo 'database-consistency: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && export DATABASE_URL="postgres://postgres@localhost:5432/calendex_rails_consistency_check${CALENDEX_WORKER:-}" && bundle exec rails db:drop db:create db:schema:load >/dev/null && bundle exec database_consistency || { echo 'database-consistency: models and schema disagree (rails C5)' >&2; exit 1; }"#
     env {
       ["SKIP_TEST_DATABASE"] = "true"
     }

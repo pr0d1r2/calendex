@@ -11,7 +11,7 @@ default: &default
 
 development:
   <<: *default
-  database: calendex_rails_development
+  database: calendex_rails_development<%= ENV.fetch("CALENDEX_WORKER", "") %>
 
 test:
   <<: *default
