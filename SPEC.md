@@ -114,3 +114,4 @@ B1|2026-11-22|spec-run node writer added 2nd `§N` to 6 nodes that became parent
 B5|2026-11-22|unescaped `\|` in `booking` §F owns cell split the row ∴ sherd saw ⊥ `booking` node in 3 hubs; `mth check` & `sherd validate` passed, `sherd check` advisory only|-
 B6|2026-11-22|V2 index on `tstzrange(timestamptz - interval)` refused: not IMMUTABLE; ∴ UTC `timestamp` + `tsrange` (rails wave 6)|V2
 B7|2026-11-22|racing overlapping inserts deadlock (`40P01`) in exclusion check ∴ 49 × 500 over HTTP; in-process race passed (pool serialised) (phoenix wave 12)|V2
+B8|2026-11-22|exclusion-only + 40P01 retry: deadlock cycles cost 1 s each, retries exhaust the pool ∴ Go race 0 wins & 60 s timeouts in 2/7 runs, Phoenix race test flaked (bench smoke)|V2

@@ -15,8 +15,12 @@
 # DB pool per process = threads | schedulers | GOMAXPROCS (root C8).
 #
 # The fake Google (root C5) is not started here: it runs on 3110 with its
-# own FAKE_GOOGLE_LATENCY_MS, which bench runs need at 50 (root V13); the
-# latency this script measures is written to the config file.
+# own FAKE_GOOGLE_LATENCY_MS, which bench runs need at 50 (root V13:
+# `bench/fake-google.sh start 50`); the latency this script measures is
+# written to the config file. Once the server is up, the owner's calendar
+# is connected through the fake OAuth (bench/connect-calendar.sh,
+# bench:T6), so every slot page and booking POST pays the real free/busy
+# HTTP call (root V5).
 #
 # usage: bench/run.sh rails|phoenix|go
 set -euo pipefail
@@ -150,6 +154,12 @@ until up; do
 done
 say "up after ${waited}s (pid $(cat "$pidfile"))"
 
+say "connect calendar (fake OAuth)"
+if ! "${BENCH_CONNECT:-$here/connect-calendar.sh}" "$build" >>"$tmp/$build-build.log" 2>&1; then
+  say "calendar connect failed (log ${tmp}/$build-build.log); server left up: bench/stop.sh $build"
+  exit 1
+fi
+
 # Effective configuration (root C8), read from the running server where
 # the stack lets us, else from the same environment.
 pid=$(cat "$pidfile")
@@ -220,6 +230,7 @@ go_rows() {
   echo "| database | $db, migrated from empty, bench/seed.sql loaded |"
   echo "| port | $port |"
   echo "| fake Google | \`$GOOGLE_API_BASE\`, measured $latency ms per request; bench runs need FAKE_GOOGLE_LATENCY_MS=50 (root V13), set where the fake is started |"
+  echo "| calendar | connected through the fake OAuth (bench/connect-calendar.sh), free/busy fetched per slot page & booking POST (root V5) |"
   echo "| SMTP | \`$SMTP_URL\` (Mailpit) |"
   "${build}_rows"
 } >"$results/config-$build.md"

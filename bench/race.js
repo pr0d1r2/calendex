@@ -13,8 +13,9 @@
 // `unexpected=<status>`. The summary is one line:
 // `race 303=.. 409=.. other=..`.
 import { check, sleep } from "k6";
-import { Counter } from "k6/metrics";
+import { Counter, Trend } from "k6/metrics";
 import { contractWeek, formState, get, isoUtc, locationPath, post, slotIds } from "./contract/lib.js";
+import { emit, TREND_STATS, trend } from "./load.js";
 
 const VUS = 50;
 const SLUG = "intro-30";
@@ -26,6 +27,8 @@ const DELAY_MS = Number(__ENV.RACE_DELAY_MS || 5000);
 const won = new Counter("race_303");
 const taken = new Counter("race_409");
 const other = new Counter("race_other");
+// The 50 racing POSTs only, for bench/bench.sh's latency row (bench:T4).
+const postMs = new Trend("race_post_ms", true);
 
 export const options = CANCEL
   ? {
@@ -41,6 +44,7 @@ export const options = CANCEL
         race_409: [`count==${VUS - 1}`],
         race_other: ["count==0"],
       },
+      summaryTrendStats: TREND_STATS,
     };
 
 function slotPagePath(week) {
@@ -69,6 +73,7 @@ function race(data) {
     { start_at: data.startAt, tz: TZ, name: `Racer ${__VU}`, email: `racer-${__VU}@example.com` },
     state,
   );
+  postMs.add(res.timings.duration);
   won.add(res.status === 303 ? 1 : 0);
   taken.add(res.status === 409 ? 1 : 0);
   other.add(res.status === 303 || res.status === 409 ? 0 : 1);
@@ -101,5 +106,22 @@ export function handleSummary(data) {
   const line = ["race_303", "race_409", "race_other"]
     .map((name) => `${name.slice(5)}=${count(data, name)}`)
     .join(" ");
-  return { stdout: `race ${line}\n` };
+  const out = { stdout: `race ${line}\n` };
+  if (__ENV.ROW_JSON) {
+    const post = trend(data, "race_post_ms");
+    const row = emit({
+      scenario: "race",
+      p50: post.p50,
+      p95: post.p95,
+      p99: post.p99,
+      throughput: null,
+      peak: null,
+      won: count(data, "race_303"),
+      taken: count(data, "race_409"),
+      other: count(data, "race_other"),
+      error_rate: count(data, "race_other") / VUS,
+    });
+    out[__ENV.ROW_JSON] = row[__ENV.ROW_JSON];
+  }
+  return out;
 }
