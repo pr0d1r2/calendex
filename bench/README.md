@@ -1,0 +1,92 @@
+# bench
+
+The benchmark node (`bench/SPEC.md`). This file holds the detail the spec
+points at: what the seed contains, what a result directory holds, the
+`tests.md` columns, and each script's usage and environment. Each script's
+header comment is the full reference; this is the map.
+
+## Seed (bench:C2)
+
+`seed.sql` loads the same rows into any build's database (root V12): 3
+event types, weekly rules Monday to Friday 09:00–17:00 `Europe/Warsaw`, 200
+bookings. The contract week and the weeks `booking.js` books stay empty.
+
+## Results (bench:C4, bench:V3)
+
+`results/<date>/` holds, per build, each run's k6 JSON summary
+(`<scenario>-<n>.json`) and row (`<scenario>-<n>.row.json`), plus
+`summary.md`, `machine.md` (model, CPU, cores, RAM, OS, power, what else
+ran), `versions.md` and `config-<build>.md` (each build's effective server
+settings, root C8). The k6 logs and the raw `.mem` and `.cpu` samples stay
+local (`.gitignore`). A rerun of part of a run goes to its own directory
+(`BENCH_OUT`), so the published one stays as it was.
+
+`tests.md` (bench:V4, root V16), per build: examples, test:code LOC, suite
+time serial and parallel, coverage, gate time, mutation score, flaky
+reruns.
+
+## Slot page ladder (bench:C5, bench:C6)
+
+`slots.js` offers 25, 50, 100, 200, 400, 800, 1600, 3200 and 6400
+requests/s, 30 s each after 15 s of uncounted warm-up at 20/s. The steps
+up to 1600/s are the ones the first run published; 3200 and 6400 were
+added on the owner's request of 2026-11-22 to find where each build tops
+out. A step passes when p95 ≤ 200 ms, errors ≤ 1 % and k6 delivered
+≥ 95 % of the offered rate; a step k6 could not deliver fails. Peak = the
+top passing step. A peak at the top step is a lower bound, and the row
+says so (`peak_lower_bound`). For a build still passing 6400/s, a bounded
+extra run with higher `SLOTS_RATES` goes to its own `BENCH_OUT`.
+
+`SLOTS_MAX_VUS` (2000) caps the VUs a step may hold: within the budget
+2000 VUs carry 10000/s, so the cap only turns a step whose responses pile
+up into a delivery failure instead of thousands more VUs.
+
+## CPU per step (bench:C6)
+
+k6 runs on the machine it measures. `bench.sh` samples, every
+`BENCH_SAMPLE_S` seconds, the CPU time of k6's process tree, the fake
+Google's, the server's tree and of every process, and gives each slot
+step `k6_cpu_pct`, `fake_cpu_pct`, `server_cpu_pct` and `all_cpu_pct`
+(100 = one core; the row's `cores` says how many there are). The summary's
+"Slot page steps" table lists them. A step whose `all_cpu_pct` nears
+`cores` × 100 had no core to spare, so k6, the fake or PostgreSQL may have
+set its limit, not the server alone.
+
+## Fake Google latency (bench:C7, root V13)
+
+The bench runs the fake at 50 ms (`BENCH_FAKE_LATENCY_MS`, default 50):
+that is the condition root C17 decides on. `BENCH_FAKE_LATENCY_MS=0` is
+the supplementary low-latency mode, the same scenarios without the 50 ms
+floor; its summary says it is supplementary. Before trusting it, load the
+fake alone at the top rate:
+
+```sh
+FAKE_GOOGLE_PORT=3119 FAKE_GOOGLE_LATENCY_MS=0 fixtures/target/release/fake-google &
+k6 run -e TARGET=http://localhost:3119 bench/fake_google.js
+k6 run -e TARGET=http://localhost:3119 -e FAKE_NEW_CONN=1 bench/fake_google.js
+```
+
+`fake_google.js` posts the slot page's free/busy request at 1600 to
+12800/s (`FAKE_RATES`); `FAKE_NEW_CONN=1` opens a new TCP connection per
+request, as a client without keep-alive does.
+
+## Scripts
+
+| script | usage | environment |
+|---|---|---|
+| `bench.sh` | `[--smoke] [runs]` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `BENCH_COOLDOWN`, and each k6 script's own variables |
+| `run.sh` | `rails\|phoenix\|go` | `BENCH_RESULTS`, `BENCH_CORES`, `BENCH_BOOT_TIMEOUT` |
+| `stop.sh` | `rails\|phoenix\|go` | `BENCH_STOP_TIMEOUT` |
+| `run-race.sh` | `rails\|phoenix\|go [runs]` | `RACE_OUT` |
+| `run-contract.sh` | `rails\|phoenix\|go [k6 run args...]` | - |
+| `schema-check.sh` | `[rails\|phoenix\|go...]`, compares schemas (root V12) | - |
+| `connect-calendar.sh` | `rails\|phoenix\|go` | - |
+| `fake-google.sh` | `start [latency_ms]` \| `stop` | `BENCH_PC_PORT`, `FAKE_GOOGLE_PORT` |
+| `slots.js` | k6 | `SLOTS_RATES`, `SLOTS_STEP_S`, `SLOTS_REF_RATE`, `SLOTS_WARMUP_S`, `SLOTS_MAX_VUS` |
+| `booking.js` | k6 | `BOOKING_RATE`, `BOOKING_DURATION_S` |
+| `race.js` | k6, 50 VUs, one slot | `CANCEL`, `RACE_DELAY_MS` |
+| `liveview_join.js` | k6, Phoenix only | `LV_VUS`, `LV_RAMP_S`, `LV_HOLD_S` |
+| `fake_google.js` | k6, the fake alone | `FAKE_RATES`, `FAKE_STEP_S`, `FAKE_NEW_CONN` |
+| `load.js` | helpers the k6 scripts share | `P95_BUDGET_MS` |
+
+Every k6 script reads `TARGET` (base URL) and, from `bench.sh`, `ROW_JSON`.
