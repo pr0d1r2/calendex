@@ -22,6 +22,19 @@ config :calendex, Oban,
   repo: Calendex.Repo,
   queues: []
 
+# Mail over SMTP (root C7); Calendex.Mail passes the relay read from
+# SMTP_URL (config/runtime.exs) on every delivery. gen_smtp settles TLS and
+# AUTH with what the server offers: Mailpit offers neither by default.
+config :calendex, Calendex.Mail.Mailer,
+  adapter: Swoosh.Adapters.SMTP,
+  tls: :if_available,
+  auth: :if_available,
+  no_mx_lookups: true,
+  retries: 1
+
+# No Swoosh API adapter (no HTTP client) and no local mailbox preview.
+config :swoosh, api_client: false, local: false
+
 config :logger, :default_formatter,
   format: "$time $metadata[$level] $message\n",
   metadata: [:request_id]

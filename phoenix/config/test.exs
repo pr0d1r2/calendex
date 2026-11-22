@@ -13,6 +13,10 @@ config :calendex, CalendexWeb.Endpoint,
 # Jobs run inline in the test that enqueues them, or are asserted enqueued.
 config :calendex, Oban, testing: :manual
 
+# Mail stays in the test process (Swoosh.TestAssertions); the one SMTP test
+# passes the SMTP adapter itself.
+config :calendex, Calendex.Mail.Mailer, adapter: Swoosh.Adapters.Test
+
 config :logger, level: :warning
 
 config :phoenix, :plug_init_mode, :runtime

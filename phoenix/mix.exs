@@ -56,6 +56,11 @@ defmodule Calendex.MixProject do
       {:bandit, "~> 1.8"},
       {:oban, "~> 2.20"},
       {:boundary, "~> 0.10", runtime: false},
+      # mail node: Swoosh over gen_smtp to SMTP_URL (root C7); tz shows
+      # times in the booker's zone (root V4).
+      {:swoosh, "~> 1.29"},
+      {:gen_smtp, "~> 1.3"},
+      {:tz, "~> 0.28"},
       # test stack (phoenix C6)
       {:lazy_html, "~> 0.1", only: :test},
       {:excoveralls, "~> 0.18", only: :test},

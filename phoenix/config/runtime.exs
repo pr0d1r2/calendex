@@ -20,6 +20,12 @@ database =
       :prod -> nil
     end
 
+# The mail node's settings from root §I env, read once at boot; defaults
+# are the local Mailpit (root §I ports) and the contract suite's owner.
+config :calendex, Calendex.Mail,
+  owner_email: System.get_env("CALENDEX_OWNER_EMAIL", "owner@example.com"),
+  smtp_url: System.get_env("SMTP_URL", "smtp://localhost:1025")
+
 if database do
   database_url =
     server_url
