@@ -57,3 +57,32 @@ V11: `/admin/*` ⊥ reachable w/o owner session; ∀ state-changing form CSRF-pr
 V12: table & column names equal ∀ build (`bench` compares DBs); each build migrates own DB from empty to same shape.
 V13: fake Google deterministic: same request → same bytes; added latency `FAKE_GOOGLE_LATENCY_MS` (tests 0, bench 50, stated in results).
 V14: committed text ⊥ private names: paradigm `.private/denylist` rules, employer & offer names (D28, `paradigm/V37`).
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M1 | dev shell, gate, fake Google, contract suite | T1, T2, T3, T4 | `nix develop` gives ∀ toolchain; hk gate green; fake Google serves ∀ fixture |
+| M2 | Rails build, waves | T5, T6 | ∀ `rails/packs` node green; contract suite green on rails |
+| M3 | reconcile & freeze root spec | T7 | root spec frozen commit tagged `spec-frozen` |
+| M4 | Phoenix & Go builds, parallel waves | T8, T9 | ∀ node green; contract suite green on phoenix & go |
+| M5 | benchmark, parity, verdict | T10, T11, T12, T13 | `bench/results/<date>/` published w/ verdict |
+
+id|status|task|cites
+T1|.|nix dev shell: Ruby + Rails, Elixir + OTP, Go, Rust, PostgreSQL, Mailpit, k6, sherd, microlith, itok, hk|C1,C2,C3
+T2|.|gate: `.pklith` → `hk.pkl`, name guard, mirror tests per build|V14,C12
+T3|.|`fixtures`: fake Google server & forged JSON|C5,C6,V13
+T4|.|`bench/contract`: shared HTTP contract suite from §I|V1
+T5|.|`rails` scaffold: app shell, packwerk, gate rows from `docs/RUBY.md`|C1,C10
+T6|.|`rails` waves: mail → auth → availability, calendar → slots → booking → reminder|C11
+T7|.|reconcile root spec w/ Rails; freeze|C9,C11
+T8|.|`phoenix` scaffold & waves, same order as T6|C1,C10,C11
+T9|.|`go` scaffold & waves, same order as T6|C1,C10,C11
+T10|.|k6 scenarios: slot page, single booking, 50-way race; LiveView join row|V1,V2
+T11|.|runs: ≥ 5 per scenario per build, medians & spread, configs, machine, versions|C8
+T12|.|parity table Ruby → Elixir → Go, gaps & upstream issues|C12
+T13|.|verdict thresholds (open question 10) closed before T11 results read|-
+
+## §B BUGS
+
+id|date|cause|fix
