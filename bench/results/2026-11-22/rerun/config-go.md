@@ -1,0 +1,25 @@
+# go: effective server configuration
+
+Written by `bench/run.sh go` on 2026-11-22 15:25 UTC (root C8, bench:C4).
+
+| setting | value |
+|---|---|
+| machine | Mac16,12, Apple M4 |
+| OS | macOS 26.7.2 |
+| cores | 10 |
+| RAM | 16 GiB |
+| PostgreSQL | 18.7 |
+| database | calendex_bench_go, migrated from empty, bench/seed.sql loaded |
+| port | 3103 |
+| fake Google | `http://localhost:3110`, measured 53 ms per request; bench runs need FAKE_GOOGLE_LATENCY_MS=50 (root V13), set where the fake is started |
+| calendar | connected through the fake OAuth (bench/connect-calendar.sh), free/busy fetched per slot page & booking POST (root V5) |
+| SMTP | `smtp://localhost:1025` (Mailpit) |
+| go | go1.26.10 |
+| go-chi/chi/v5 | v5.5.0 |
+| a-h/templ | v0.3.1001 |
+| jackc/pgx/v5 | v5.13.0 |
+| riverqueue/river | v0.51.2 |
+| build | `go build -trimpath` (release, no race detector) |
+| GOMAXPROCS | 10 |
+| DB pool (pgxpool pool_max_conns) | 10 |
+| River queues | one per job kind, MaxWorkers from go/cmd/calendex/main.go: magicLinkJobs = 2, noticeJobs = 5, reminderJobs = 2 |
