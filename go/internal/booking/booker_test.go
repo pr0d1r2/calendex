@@ -658,6 +658,29 @@ func TestAMoveLocksTheOldAndNewDatesAscendingThenUpdates(t *testing.T) {
 	}
 }
 
+// A failing day lock fails the write: nothing booked, nothing moved.
+func TestABookingOrMoveWhoseDayLockFailsFails(t *testing.T) {
+	w := newWorld(t)
+	s := &site{Booking: w.b, jobs: w.jobs}
+
+	_, id, err := s.book(t.Context(), w.offering, valid(), at(9, 0), warsaw(t))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	w.b.db = failingExec{DB: w.db, match: "pg_advisory"}
+
+	_, _, err = s.book(t.Context(), w.offering, valid(), at(11, 0), warsaw(t))
+	if !errors.Is(err, errBoom) {
+		t.Errorf("book with the lock failing = %v; want errBoom", err)
+	}
+
+	moved, err := s.move(t.Context(), w.record(id), at(10, 0), "tok")
+	if !errors.Is(err, errBoom) || moved {
+		t.Errorf("move with the lock failing = %v, %v; want errBoom, not moved", moved, err)
+	}
+}
+
 func TestLockDatesAreTheUTCDatesAPaddedRangeTouchesAscendingOnce(t *testing.T) {
 	t.Parallel()
 
