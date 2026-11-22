@@ -63,7 +63,7 @@ same paths, form field names & element ids ∀ build. booker pages public; `/adm
 ## §V INVARIANTS
 
 V1: ∀ build serves §I paths, field names & element ids byte-equal; `bench` scripts ⊥ branch per build. test: 1 shared HTTP contract suite (`bench/contract`) green ∀ build.
-V2: ⊥ double booking: `bookings` has `EXCLUDE USING gist (tsrange(start_at - buffer_before, end_at + buffer_after) WITH &&) WHERE (cancelled_at IS NULL)`, times UTC `timestamp` (`timestamptz - interval` ⊥ IMMUTABLE). 50 concurrent POST same slot → exactly 1 × 303, 49 × 409 ∀ build.
+V2: ⊥ double booking: `bookings` has `EXCLUDE USING gist (tsrange(start_at - buffer_before, end_at + buffer_after) WITH &&) WHERE (cancelled_at IS NULL)`, times UTC `timestamp` (`timestamptz - interval` ⊥ IMMUTABLE). deadlock (`40P01`) between racing inserts → retry ≤ 3 then 409, ⊥ 500. 50 concurrent POST same slot over real HTTP → exactly 1 × 303, 49 × 409 ∀ build.
 V3: slot ∈ result ⇔ inside weekly availability ∪ added overrides, ∉ removed overrides, start ≥ now + min notice, start ≤ today + horizon, [start − buffer_before, end + buffer_after) ⊥ overlaps active booking | fake-Google busy interval. grid step = event duration, aligned to range start.
 V4: times stored UTC; availability in `CALENDEX_TIME_ZONE`; shown in booker `tz`. DST: nonexistent local time skipped, ambiguous → first occurrence. tests ! cover spring-forward & fall-back in `Europe/Warsaw`.
 V5: free/busy fetched from fake Google per slot page & per booking POST, ⊥ cached (C4). fake Google error | timeout (2 s) on slot page → slots w/o external busy + notice; on booking POST → 503, ⊥ booking.
@@ -113,3 +113,4 @@ id|date|cause|fix
 B1|2026-11-22|spec-run node writer added 2nd `§N` to 6 nodes that became parents; mth & sherd passed, markdownlint MD024 caught it|V15
 B5|2026-11-22|unescaped `\|` in `booking` §F owns cell split the row ∴ sherd saw ⊥ `booking` node in 3 hubs; `mth check` & `sherd validate` passed, `sherd check` advisory only|-
 B6|2026-11-22|V2 index on `tstzrange(timestamptz - interval)` refused: not IMMUTABLE; ∴ UTC `timestamp` + `tsrange` (rails wave 6)|V2
+B7|2026-11-22|racing overlapping inserts deadlock (`40P01`) in exclusion check ∴ 49 × 500 over HTTP; in-process race passed (pool serialised) (phoenix wave 12)|V2

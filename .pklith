@@ -289,6 +289,7 @@ path:phoenix/test/**/*.exs|mix-format, credo, sobelow, coveralls|-|-
 path:phoenix/config/*.exs|mix-format, mix-compile, credo, sobelow, prod-compile, coveralls|-|-
 path:phoenix/priv/repo/migrations/*.exs|mix-format, mix-compile, credo, sobelow, excellent-migrations, phoenix-schema, coveralls|-|-
 path:phoenix/priv/repo/structure.sql|phoenix-schema|-|-
+path:phoenix/priv/repo/seeds.exs|mix-format, credo, sobelow, phoenix-schema, coveralls|-|-
 path:phoenix/mix.exs|mix-format, mix-compile, credo, sobelow, dialyzer, prod-compile, coveralls|-|-
 path:phoenix/mix.lock|mix-compile, sobelow, dialyzer, mix-deps-audit, hex-audit, mix-licenses, prod-compile, coveralls|-|-
 path:phoenix/.formatter.exs|mix-format, mix-compile, credo, sobelow, coveralls|-|-

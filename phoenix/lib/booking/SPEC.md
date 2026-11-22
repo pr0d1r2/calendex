@@ -38,11 +38,13 @@ V4: token after start → 410 (`.:V9`).
 | M4 | booking node | T1, T2, T3, T4 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|slot page & booking POST|V1,V2
-T2|.|event-insert job & confirmation|V3
-T3|.|cancel & reschedule|V4
-T4|.|admin bookings list|-
+T1|x|slot page & booking POST|V1,V2
+T2|x|event-insert job & confirmation|V3
+T3|x|cancel & reschedule|V4
+T4|x|admin bookings list|-
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|`.:V2` constraint: insert waits on open txn w/ overlapping row ∴ async sandbox tests same time deadlock|factory: 1 day per test process
+B2|2026-11-22|HTTP race 1 × 303, 49 × 500: overlapping inserts wait on each other ∴ PG 40P01, unmapped; gate green|`Commit.run` retries txn, then 409 (V1)

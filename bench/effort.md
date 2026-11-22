@@ -33,3 +33,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-11 | phoenix | slots | 40 | 0 | 0 | 13 min | 31/31 shared cases unchanged; 6 Credo findings fixed pre-commit; DST via `DateTime.from_naive/3` (`:gap`, `:ambiguous`) |
 | 2026-11-22 | backprop | rails | availability (T3) | 43 | 2 | 0 | 14 min | question key per README; shared `fixtures/questions/keys.json` (15); phoenix & go letter tables are partial copies of I18n's (ħ ŧ ẞ ĳ ĸ ŀ ŋ ŉ × differ) |
 | 2026-11-22 | backprop | all | availability (T3 parity) | 86 | 0 | 0 | 13 min | one I18n letter table (195) generated into `fixtures/questions/transliterate.json`; 24 shared key cases pass ×3; Go embeds a gate-checked copy |
+| 2026-11-22 | wave-12 | phoenix | booking | 216 | 2 | 3 | 37 min | contract 50/50 ×2; HTTP race 1 × 303 / 49 × 409 ×4; defects: deadlock `40P01` → 500 under HTTP race (B7), sandboxed async tests deadlock on same slot, `assign/3` in controller template |

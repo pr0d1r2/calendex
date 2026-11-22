@@ -46,3 +46,7 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | rails | availability | key transliteration = I18n default table; Phoenix & Go hand-copied partial tables ∴ rare letters diverge; candidate: generate one table into `fixtures/` for all builds | phoenix, go | open |
 | 2026-11-22 | all | availability | data tables shared as generated fixtures beat hand copies; changing a shared fixture must trigger every build's tests (gate globs) | rails, phoenix, go | ported |
 | 2026-11-22 | all | availability | pklith drops a check row no `## types` row names (silently) | pklith (upstream) | open |
+| 2026-11-22 | phoenix | booking | race must run over real HTTP: in-process races serialise on the pool and hide `40P01` deadlocks | rails, go | open |
+| 2026-11-22 | phoenix | booking | `exclusion_constraint/3` returns the violation as an error, no rescue; Rails needs `rescue_from` | rails | open |
+| 2026-11-22 | phoenix | booking | async sandboxed tests expose exclusion blocking between parallel transactions; per-worker DBs hide it | rails, go | open |
+| 2026-11-22 | phoenix | booking | `mix format` inputs miss `priv/repo/seeds.exs` | phoenix (gate) | open |
