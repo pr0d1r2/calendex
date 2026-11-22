@@ -38,3 +38,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-13 | phoenix | reminder | 67 | 1 | 0 | 15 min | refusal: Credo (12 deps on facade, alias order, nested call); contract 50/50; phoenix build complete |
 | 2026-11-22 | wave-12 | go | booking (T5 lock removal) | 35 | 2 | 0 | 15 min | refusals: itok ×2 (spec ceiling); HTTP race 1/49 ×10; in-process worst case: deadlock chains up to 19 s (1 s `deadlock_timeout` each) — latency tail the lock hid |
 | 2026-11-22 | wave-13 | go | reminder | 55 | 0 | 0 | 45 min | contract 50/50; go build complete; tests use an in-memory Bookings (arch-lint applies to tests), real end to end in `cmd/calendex` |
+| 2026-11-22 | backprop | rails | booking (B7) + bench race | 90 | 2 | 0 | 27 min | HTTP race reproduced 40P01 on Rails (1/10 runs at 2 workers → 49 × 500); fixed, 50/50 runs clean; `bench/race.js` + `run-race.sh`; flaky coverage traced to calendar `show.html.erb` (16.67% in one parallel merge) |

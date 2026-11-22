@@ -20,17 +20,17 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 ## §C CONSTRAINTS
 
-- C1: one form `booking-form`, slot = submit `name=start_at`; token ✗ → 404, started → 410, cancelled → reschedule 303 `/b/:token`; job `NoticeJob(id, kind, sealed token)`; readings in README.
+- C1: form `booking-form`, slot = submit `start_at`; token ✗ → 404, started → 410, cancelled → reschedule 303; `NoticeJob(id, kind, sealed token)`; README.
 
 ## §I INTERFACES
 
 - http: GET `/`, GET `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel & reschedule, `/admin` list (`.:§I`).
-- table: `bookings` (event_type_id, start_at, end_at, buffer_before, buffer_after, name, email, answers jsonb, tz, token_sha256, google_event_id, meet_url, cancelled_at, sequence) + `.:V2` exclusion constraint.
-- job: insert event then confirm (`.:V6`).
+- table: `bookings` (event_type_id, start/end_at, buffer_before/after, name, email, answers jsonb, tz, token_sha256, google_event_id, meet_url, cancelled_at, sequence) + `.:V2` exclusion constraint.
+- job: insert event, confirm (`.:V6`).
 
 ## §V INVARIANTS
 
-V1: exclusion violation → 409 page, ⊥ 500 (`.:V2`).
+V1: exclusion violation ∨ 40P01 × 3 → 409, ⊥ 500 (`.:V2`).
 V2: booking POST re-reads busy & recomputes slot; slot ∉ result → 409.
 V3: confirmation only after event-insert job, retries per `.:V6`.
 V4: token after start → 410 (`.:V9`).
@@ -50,4 +50,5 @@ T4|x|admin bookings list|-
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|`.:V2` `tstzrange(start_at - buffer_before, …)` ⊥ indexable: `timestamptz - interval` STABLE ∴ PG refuses EXCLUDE; ∴ `timestamp` UTC + `tsrange`, same semantics|V2
+B1|2026-11-22|`.:V2` `tstzrange(timestamptz - interval)` STABLE, PG refuses EXCLUDE|UTC `timestamp` + `tsrange` (V2)
+B2|2026-11-22|HTTP race 49 × 500: 40P01 in exclusion check|retry ≤ 3 → 409 (V1)

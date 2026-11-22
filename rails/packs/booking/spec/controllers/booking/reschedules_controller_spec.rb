@@ -80,6 +80,13 @@ require_relative '../../support/booking'
       expect(response).to(have_http_status(:conflict))
     end
 
+    it 'is 409, not 500, when every try of the move deadlocks (40P01, booking B2)' do
+      allow(::Booking::Booking).to(receive(:with_token).and_return(booking))
+      allow(booking).to(receive(:update!).and_raise(::ActiveRecord::Deadlocked, 'deadlock detected'))
+      move(first + 2.hours)
+      expect([response.status, booking.reload.start_at]).to(eq([409, first]))
+    end
+
     it 'is 422 for a start that is not ISO 8601' do
       post "/b/#{token}/reschedule", params: { start_at: 'later' }
       expect([response.status, response.body]).to(match([422, include('not a valid time')]))

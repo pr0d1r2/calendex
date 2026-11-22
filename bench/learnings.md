@@ -59,3 +59,5 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | go | booking | exclusion-only + 40P01 retry has a latency tail: chained deadlocks wait `deadlock_timeout` (1 s) each; watch the race scenario's p99 in every build | rails, phoenix, go | open |
 | 2026-11-22 | go | reminder | arch-lint applies to tests ∴ node uses an interface + one wiring-level end-to-end test; Rails specs load the whole app | rails | open |
 | 2026-11-22 | go | reminder | River `Subscribe(EventKindJobCompleted)` runs a real scheduled job against the DB in tests; Rails' test adapter never touches Solid Queue tables | rails | open |
+| 2026-11-22 | rails | booking | deadlock needs real request parallelism: 1 Puma process never deadlocked in 15 runs, 2 workers did in 1/10 ∴ race only meaningful with ≥ 2 processes | rails, phoenix, go | ported |
+| 2026-11-22 | rails | booking | a real 40P01 is reproducible in a spec: two transactions each hold an uncommitted row, then insert over the other's | phoenix, go | open |

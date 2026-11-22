@@ -10,6 +10,9 @@ module Booking
     # The exclusion constraint refused the insert or move: another POST
     # took the slot first (booking:V1, .:V2).
     rescue_from ::ActiveRecord::ExclusionViolation, with: :taken
+    # PostgreSQL broke a deadlock with another racing write on every try
+    # (40P01, booking B2): taken, not 500.
+    rescue_from ::ActiveRecord::Deadlocked, with: :taken
     # The fake Google could not say what is busy (.:V5).
     rescue_from ::Calendar::Error, with: :unreachable
 

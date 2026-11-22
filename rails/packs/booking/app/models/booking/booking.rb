@@ -5,8 +5,13 @@ module Booking
   # A booked meeting (booking §I table). Times are UTC (.:V4). The exclusion
   # constraint bookings_no_overlap refuses an active booking whose padded
   # range overlaps another's (.:V2); callers rescue
-  # ActiveRecord::ExclusionViolation as "slot taken" (booking:V1).
+  # ActiveRecord::ExclusionViolation as "slot taken" (booking:V1), and
+  # ActiveRecord::Deadlocked once a write deadlocked on every try (B2).
   class Booking < ::ApplicationRecord
+    # Tries of a write PostgreSQL aborts with 40P01 before it is taken (B2).
+    TRIES = 3
+    public_constant :TRIES
+
     validates :event_type_id, :start_at, :end_at, :buffer_before, :buffer_after, presence: true
     validates :name, :email, :tz, presence: true, length: { maximum: 255 }
     validates :token_sha256, presence: true, uniqueness: true, length: { is: 64 }
@@ -24,7 +29,18 @@ module Booking
     def self.book!(offering, request)
       token = ::Booking::Token.generate
       fields = { **times(offering, request.start_time), **request.to_attributes, event_type_id: offering.id }
-      [create!(**fields, token_sha256: ::Booking::Token.digest(token)), token]
+      [retrying { create!(**fields, token_sha256: ::Booking::Token.digest(token)) }, token]
+    end
+
+    # Runs the write again when PostgreSQL broke a deadlock (40P01): two
+    # racing writes of overlapping ranges each wait on the other's
+    # uncommitted row in the exclusion check, and one is aborted (.:V2,
+    # B2). The next try meets the winner as an exclusion violation, or
+    # commits. Raises ActiveRecord::Deadlocked after the last try.
+    def self.retrying(tries = ::Booking::Booking::TRIES)
+      yield
+    rescue ::ActiveRecord::Deadlocked
+      (tries -= 1).positive? ? retry : raise
     end
 
     # The booking of a raw token, or nil.
@@ -52,7 +68,8 @@ module Booking
     # Moves it to start at that time, same length and buffers, SEQUENCE + 1
     # (.:V7). Raises ActiveRecord::ExclusionViolation when taken.
     def move_to(start_at)
-      update!(start_at:, end_at: start_at + (end_at - self.start_at), sequence: sequence + 1)
+      fields = { start_at:, end_at: start_at + (end_at - self.start_at), sequence: sequence + 1 }
+      self.class.retrying { update!(**fields) }
     end
   end
 end
