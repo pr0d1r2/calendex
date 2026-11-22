@@ -37,11 +37,12 @@ V2: 1 PostgreSQL major ∀ build (`.:C2`).
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M1 | dev shell & services | T1, T2 | V1 green; `process-compose up` → 3 services healthy |
+| M1 | dev shell & services | T1, T2, T3 | V1 green; `process-compose up` → 3 services healthy |
 
 id|status|task|cites
 T1|.|flake dev shell w/ C1 tools|V1,C1
 T2|.|process-compose services|C3,V2
+T3|.|bump `ruby_3_4` to ≥ 3.4.13 once nixpkgs-lock ships it (CVE-2026-132825); drop its `rails/config/brakeman.ignore` entry|C1
 
 ## §B BUGS
 

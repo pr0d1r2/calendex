@@ -71,7 +71,7 @@ V8: reminder job at start − 24 h to booker & owner; ⊥ sent if cancelled | bo
 V9: booking & magic-link tokens ≥ 128 bit random, only SHA-256 stored. booking token valid until start, then 410. magic link single use, 15 min, only for `CALENDEX_OWNER_EMAIL`; other email → same response, ⊥ mail.
 V10: OAuth `state` = random, bound to session, checked on callback; refresh token encrypted at rest w/ `CALENDEX_SECRET_KEY` by stack's standard mechanism; expired access token → 1 refresh then retry.
 V11: `/admin/*` ⊥ reachable w/o owner session; ∀ state-changing form CSRF-protected ∀ build.
-V12: table & column names equal ∀ build (`bench` compares DBs); each build migrates own DB from empty to same shape.
+V12: product table & column names equal ∀ build (`bench` compares DBs); each build migrates own DB from empty to same shape. job-queue tables (Solid Queue, Oban, River) exempt.
 V13: fake Google deterministic: same request → same bytes; added latency `FAKE_GOOGLE_LATENCY_MS` (tests 0, bench 50, stated in results).
 V14: committed text ⊥ private names: paradigm `.private/denylist` rules, employer & offer names (D28, `paradigm/V37`).
 V15: ∀ `SPEC.md` each § header once; markdownlint MD024 in gate refuses a duplicate.
