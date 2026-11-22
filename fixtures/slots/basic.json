@@ -1,0 +1,760 @@
+{
+  "cases": [
+    {
+      "name": "weekly range on the duration grid",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:30:00Z",
+        "2026-01-05T09:00:00Z",
+        "2026-01-05T09:30:00Z"
+      ]
+    },
+    {
+      "name": "a slot must end by the range end",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "10:40"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:30:00Z",
+        "2026-01-05T09:00:00Z"
+      ]
+    },
+    {
+      "name": "grid aligned to the range start",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:15",
+          "end_time": "10:45"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:15:00Z",
+        "2026-01-05T08:45:00Z",
+        "2026-01-05T09:15:00Z"
+      ]
+    },
+    {
+      "name": "two weekly ranges on one day, ascending",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "13:00",
+          "end_time": "14:00"
+        },
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "10:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:30:00Z",
+        "2026-01-05T12:00:00Z",
+        "2026-01-05T12:30:00Z"
+      ]
+    },
+    {
+      "name": "another weekday stays closed",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 2,
+          "start_time": "09:00",
+          "end_time": "17:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": []
+    },
+    {
+      "name": "an added override opens a closed date",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [],
+      "overrides": [
+        {
+          "date": "2026-01-05",
+          "start_time": "13:00",
+          "end_time": "14:00",
+          "kind": "add"
+        }
+      ],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T12:00:00Z",
+        "2026-01-05T12:30:00Z"
+      ]
+    },
+    {
+      "name": "an add touching a weekly range merges into one range, one grid",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 45,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "10:00"
+        }
+      ],
+      "overrides": [
+        {
+          "date": "2026-01-05",
+          "start_time": "10:00",
+          "end_time": "11:00",
+          "kind": "add"
+        }
+      ],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:45:00Z"
+      ]
+    },
+    {
+      "name": "an add overlapping a weekly range merges into one range",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "10:30"
+        }
+      ],
+      "overrides": [
+        {
+          "date": "2026-01-05",
+          "start_time": "10:00",
+          "end_time": "11:00",
+          "kind": "add"
+        }
+      ],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:30:00Z",
+        "2026-01-05T09:00:00Z",
+        "2026-01-05T09:30:00Z"
+      ]
+    },
+    {
+      "name": "a removed override drops every slot it overlaps",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [
+        {
+          "date": "2026-01-05",
+          "start_time": "09:45",
+          "end_time": "10:15",
+          "kind": "remove"
+        }
+      ],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T09:30:00Z"
+      ]
+    },
+    {
+      "name": "a remove touching a slot's end keeps it",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [
+        {
+          "date": "2026-01-05",
+          "start_time": "10:00",
+          "end_time": "11:00",
+          "kind": "remove"
+        }
+      ],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:30:00Z"
+      ]
+    },
+    {
+      "name": "remove beats add",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [],
+      "overrides": [
+        {
+          "date": "2026-01-05",
+          "start_time": "09:00",
+          "end_time": "10:00",
+          "kind": "add"
+        },
+        {
+          "date": "2026-01-05",
+          "start_time": "09:00",
+          "end_time": "10:00",
+          "kind": "remove"
+        }
+      ],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": []
+    },
+    {
+      "name": "an override on another date changes nothing",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "10:00"
+        }
+      ],
+      "overrides": [
+        {
+          "date": "2026-01-06",
+          "start_time": "09:00",
+          "end_time": "10:00",
+          "kind": "remove"
+        }
+      ],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:30:00Z"
+      ]
+    },
+    {
+      "name": "start >= now + min notice, equal kept",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 60,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-05T07:30:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:30:00Z",
+        "2026-01-05T09:00:00Z",
+        "2026-01-05T09:30:00Z"
+      ]
+    },
+    {
+      "name": "no slot before now",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-05T08:45:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T09:00:00Z",
+        "2026-01-05T09:30:00Z"
+      ]
+    },
+    {
+      "name": "horizon: start date <= today + horizon_days, inclusive",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 1
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "10:00"
+        },
+        {
+          "weekday": 2,
+          "start_time": "09:00",
+          "end_time": "10:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-04T12:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-06"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T08:30:00Z"
+      ]
+    },
+    {
+      "name": "horizon: today is the owner's date, not UTC's",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 1
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "09:30"
+        },
+        {
+          "weekday": 2,
+          "start_time": "09:00",
+          "end_time": "09:30"
+        },
+        {
+          "weekday": 3,
+          "start_time": "09:00",
+          "end_time": "09:30"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-04T23:30:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-07"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-06T08:00:00Z"
+      ]
+    },
+    {
+      "name": "busy interval blocks overlapping slots, ends exclusive",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [
+        {
+          "start": "2026-01-05T08:30:00Z",
+          "end": "2026-01-05T09:00:00Z"
+        }
+      ],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T09:00:00Z",
+        "2026-01-05T09:30:00Z"
+      ]
+    },
+    {
+      "name": "buffers pad the candidate against busy, not against hours",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 15,
+        "buffer_after_min": 15,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [
+        {
+          "start": "2026-01-05T09:00:00Z",
+          "end": "2026-01-05T09:30:00Z"
+        }
+      ],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z"
+      ]
+    },
+    {
+      "name": "buffer after touching busy keeps the slot",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 30,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "11:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [
+        {
+          "start": "2026-01-05T09:00:00Z",
+          "end": "2026-01-05T09:30:00Z"
+        }
+      ],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-05"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-05T09:30:00Z"
+      ]
+    },
+    {
+      "name": "range is local dates in the booker tz (behind owner)",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "00:00",
+          "end_time": "01:00"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-04",
+        "last": "2026-01-04"
+      },
+      "tz": "America/New_York",
+      "expected": [
+        "2026-01-04T23:00:00Z",
+        "2026-01-04T23:30:00Z"
+      ]
+    },
+    {
+      "name": "range is local dates in the booker tz (ahead of owner)",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "23:00",
+          "end_time": "23:59"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-06",
+        "last": "2026-01-06"
+      },
+      "tz": "Asia/Tokyo",
+      "expected": [
+        "2026-01-05T22:00:00Z"
+      ]
+    },
+    {
+      "name": "a week range holds each day's slots",
+      "time_zone": "Europe/Warsaw",
+      "event_type": {
+        "duration_min": 30,
+        "buffer_before_min": 0,
+        "buffer_after_min": 0,
+        "min_notice_min": 0,
+        "horizon_days": 60
+      },
+      "weekly": [
+        {
+          "weekday": 1,
+          "start_time": "09:00",
+          "end_time": "09:30"
+        },
+        {
+          "weekday": 3,
+          "start_time": "09:00",
+          "end_time": "09:30"
+        },
+        {
+          "weekday": 5,
+          "start_time": "09:00",
+          "end_time": "09:30"
+        },
+        {
+          "weekday": 0,
+          "start_time": "09:00",
+          "end_time": "09:30"
+        }
+      ],
+      "overrides": [],
+      "busy": [],
+      "now": "2026-01-01T00:00:00Z",
+      "range": {
+        "first": "2026-01-05",
+        "last": "2026-01-10"
+      },
+      "tz": "Europe/Warsaw",
+      "expected": [
+        "2026-01-05T08:00:00Z",
+        "2026-01-07T08:00:00Z",
+        "2026-01-09T08:00:00Z"
+      ]
+    }
+  ]
+}
