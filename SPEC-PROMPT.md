@@ -174,6 +174,11 @@ Environment only, the same names in both builds:
     machine model, OS and every tool version. Closes open question 7.
     Local.
 
+21. Reminder: one email to the booker and the owner 24 hours before
+    the call, sent by a background job (Solid Queue in Rails, Oban in
+    Phoenix) and skipped when the booking was cancelled or was made less
+    than 24 hours before the call. Closes open question 9. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -197,5 +202,4 @@ Environment only, the same names in both builds:
 6. Hosting. Closed by decision 16: deferred.
 7. Comparison method. Closed by decision 20.
 8. Licence. Closed by decision 15.
-9. Emails: provider closed by decision 19. Still open: is a reminder
-   before the call in scope?
+9. Emails. Provider closed by decision 19, reminder by decision 21.
