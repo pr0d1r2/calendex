@@ -1,0 +1,69 @@
+# booking node (Go): choices Rails did not fix
+
+The node spec (`SPEC.md`) is the law and `rails/packs/booking/README.md`
+the binding readings (root C16); ids, field names, status codes, formats
+and the table follow them. These are the choices the Go stack made where
+neither said, and the places it reads Rails differently.
+
+- API: `booking.New(booking.ConfigFromEnv(os.Getenv), pool,
+  booking.Deps{Hours, Calendar, Mailer})`; `Routes(jobs)` mounts `/`,
+  `/admin`, `/b/{token}` (+ `/cancel`, `/reschedule`), `/{slug}` and
+  `/{slug}/bookings`; `AddWorkers(workers)` registers the notice worker
+  (queue and kind `booking_notice`, `NoticeQueue`). `Calendar`, `Mailer`
+  and `Jobs` are interfaces that `*calendar.Calendar`, `*mail.Mailer` and
+  `*river.Client[pgx.Tx]` satisfy; `DB` is `queries.DBTX` plus `Begin`.
+- For other nodes (reminder): `Find(ctx, id)` → `(Summary, found, error)`,
+  `Mail(ctx, id)` → `(mail.Booking, found, error)` without the token
+  link, `Upcoming(ctx, since, until)` → active `[]Summary` starting in
+  `[since, until)` by start (Rails takes a Ruby range, either end), and
+  `Follow(Listener)`: `func(ctx, Event{Name, ID}) error`, names `Booked`,
+  `Rescheduled`, `Cancelled` = the Rails event strings, called after the
+  commit. A listener error answers 500 after the commit, as a raising
+  Rails subscriber would.
+- Transactional enqueue: the booking (or cancel, or move) and its notice
+  job are inserted in one transaction (`InsertTx`), so a refused insert
+  queues nothing and a committed one always has its job. Rails commits
+  first and enqueues after; the job still runs only after the commit
+  (root V6).
+- Race (root V2, booking V1): every insert or move first takes
+  `pg_advisory_xact_lock(hashtext('bookings'))`. Without it two
+  overlapping inserts each wait on the other's uncommitted row in the
+  exclusion check and PostgreSQL aborts one with a deadlock (40P01) after
+  `deadlock_timeout`: a real 50-way race gave 1 × 303 and 49 × 500 in
+  ~45 s (booking B1). Behind the lock the second insert meets the first
+  committed and is 23P01 at once. As a second guard a 40P01 reruns the
+  transaction (3 runs in all), and one left after that answers 409, never
+  500. The exclusion constraint stays the guard; the lock only orders.
+- Notice job: River `MaxAttempts` 5 and `NextRetry` 2^attempt s (2, 4,
+  8, 16). Only a `calendar.ErrGoogle` on the last attempt sends the mail
+  anyway; any other error retries and, on the last attempt, fails without
+  mail. An unknown kind or a missing booking cancels the job
+  (`river.JobCancel`). A confirmation whose event id is already stored
+  (a retry after its mail failed) inserts nothing again.
+- Sealed token: AES-256-GCM (`cipher.NewGCMWithRandomNonce`), key
+  HKDF-SHA256 of `CALENDEX_SECRET_KEY` with the info `calendex booking
+  token`, additional data `booking/token` (Rails' purpose), unpadded
+  base64url. Without the secret the key is random per process; a job
+  queued by another process then mails without the link.
+- `week` is read strictly as `YYYY-MM-DD` (`time.Parse`); Rails'
+  `Date.iso8601` also takes `2026-W49-1` and `20261207`. `start_at` is
+  RFC 3339 (fractions and any offset), Rails' `Time.iso8601`.
+- `tz`: `time.LoadLocation`, refusing `""` and `"Local"`. On a
+  case-insensitive file system (macOS) the system zoneinfo may also load
+  `europe/warsaw`, which TZInfo refuses; no page or test depends on it.
+- Validation messages are the Rails en messages in Rails' order, one per
+  failed rule (`Name can't be blank`, `Email is invalid`, `Start time is
+  invalid`, `Zone is invalid`, `<label> needs an answer`, the 255
+  character limits). A field sent twice takes its last value, as Rack.
+- `/admin` "today" is the UTC day, as Rails' `Time.current` with
+  `config.time_zone = 'UTC'`; the times are shown in the owner's zone.
+- Reschedule of a booking cancelled between the page's checks and the
+  move moves nothing and answers 303 `/b/:token` (the move's `UPDATE`
+  matches active rows only); Rails would move it.
+- `/:slug` is chi's `{slug:[a-z0-9-]+}`: static routes (`/up`, `/login`,
+  `/admin`) win over it in chi's tree, and two-segment paths never reach
+  it. No `_method` override: every booking form is a plain POST.
+- Seed: Go has no `db:seed`; the contract run loaded the seed (intro-30
+  and Mon-Fri 09:00-17:00, idempotent) with `psql` into the dev database
+  only, never a test one.
+- Page text is the Rails locale's, as constants; templ renders it.
