@@ -1,12 +1,17 @@
 package web
 
-// Layout wraps every page: server-rendered, htmx from /static (go C3).
+// Layout wraps every page: server-rendered, htmx from /static (go C3),
+// and the request's CSRF token as <meta name="csrf-token"> when it has
+// one, which a script sends back as X-CSRF-Token (.:V11).
 templ Layout(title string) {
 	<!DOCTYPE html>
 	<html lang="en">
 		<head>
 			<meta charset="utf-8"/>
 			<meta name="viewport" content="width=device-width, initial-scale=1"/>
+			if token := CSRFToken(ctx); token != "" {
+				<meta name="csrf-token" content={ token }/>
+			}
 			<title>{ title }</title>
 			<script src="/static/htmx.min.js"></script>
 		</head>
