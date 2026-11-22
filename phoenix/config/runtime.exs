@@ -1,0 +1,58 @@
+# Read at boot in every environment, including the release (phoenix C7).
+# One PostgreSQL server (root C2), reached through DATABASE_URL (root §I).
+# In dev and test the URL names the server and each environment names its
+# own database; CALENDEX_WORKER, set by the dev shell in a linked worktree,
+# keeps wave workers apart, and MIX_TEST_PARTITION keeps `mix test
+# --partitions` workers apart (root C2); CALENDEX_DATABASE names another
+# one (the gate's schema-from-empty check). In prod the URL names the
+# database.
+import Config
+
+server_url = System.get_env("DATABASE_URL", "postgres://postgres@localhost:5432")
+worker = System.get_env("CALENDEX_WORKER", "")
+port = String.to_integer(System.get_env("PORT") || "3102")
+
+database =
+  System.get_env("CALENDEX_DATABASE") ||
+    case config_env() do
+      :dev -> "calendex_phoenix_dev#{worker}"
+      :test -> "calendex_phoenix_test#{worker}#{System.get_env("MIX_TEST_PARTITION")}"
+      :prod -> nil
+    end
+
+if database do
+  database_url =
+    server_url
+    |> URI.parse()
+    |> Map.put(:path, "/" <> database)
+    |> URI.to_string()
+
+  config :calendex, Calendex.Repo, url: database_url
+  config :calendex, CalendexWeb.Endpoint, http: [port: port]
+end
+
+if config_env() == :prod do
+  # Phoenix production guidance sized to the machine (root C8): default
+  # schedulers, one database connection per scheduler.
+  pool_size =
+    "POOL_SIZE"
+    |> System.get_env("#{System.schedulers_online()}")
+    |> String.to_integer()
+
+  config :calendex, Calendex.Repo,
+    url: System.fetch_env!("DATABASE_URL"),
+    pool_size: pool_size
+
+  # CALENDEX_SECRET_KEY (root §I) seeds the cookie and LiveView signing key;
+  # SHA-512 stretches any length to the 64 bytes Phoenix requires.
+  secret_key_base =
+    :sha512
+    |> :crypto.hash(System.fetch_env!("CALENDEX_SECRET_KEY"))
+    |> Base.encode64()
+
+  config :calendex, CalendexWeb.Endpoint,
+    server: true,
+    url: [host: "localhost", port: port, scheme: "http"],
+    http: [ip: {127, 0, 0, 1}, port: port],
+    secret_key_base: secret_key_base
+end

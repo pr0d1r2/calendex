@@ -1,0 +1,15 @@
+[
+  verbose: false,
+  private: false,
+  skip: false,
+  router: "lib/calendex_web/router.ex",
+  exit: "low",
+  format: "txt",
+  out: "",
+  threshold: "low",
+  # Config.HTTPS: local only, no deploy and no domain (root C3); every build
+  # serves plain HTTP on localhost, as the benchmark requires.
+  ignore: ["Config.HTTPS"],
+  ignore_files: [],
+  version: false
+]

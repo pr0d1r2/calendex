@@ -1,0 +1,25 @@
+defmodule Calendex.Application do
+  @moduledoc """
+  Starts the Repo, Oban on the same database (phoenix C4), PubSub for
+  LiveView, and the endpoint on 3102 (phoenix C7).
+  """
+  use Boundary, top_level?: true, deps: [Calendex, CalendexWeb]
+  use Application
+
+  @impl Application
+  def start(_type, _args) do
+    children = [
+      Calendex.Repo,
+      {Oban, Application.fetch_env!(:calendex, Oban)},
+      {Phoenix.PubSub, name: Calendex.PubSub},
+      CalendexWeb.Endpoint
+    ]
+
+    Supervisor.start_link(children, strategy: :one_for_one, name: Calendex.Supervisor)
+  end
+
+  @impl Application
+  def config_change(changed, _new, removed) do
+    CalendexWeb.Endpoint.config_change(changed, removed)
+  end
+end
