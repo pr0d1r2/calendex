@@ -160,6 +160,10 @@ Environment only, the same names in both builds:
     Ruby page's recorded-cassette rule, because no real responses exist
     to record. Amends decision 12. Local.
 
+19. Mail is delivered locally: Rails to letter_opener_web, Phoenix to
+    the Swoosh local mailbox. No SMTP provider is chosen until
+    deployment (decision 16). Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -185,5 +189,5 @@ Environment only, the same names in both builds:
    booking under contention), which numbers are published, and on what
    hardware?
 8. Licence. Closed by decision 15.
-9. Emails: which SMTP provider, and is a reminder before the call in
-   scope?
+9. Emails: provider closed by decision 19. Still open: is a reminder
+   before the call in scope?
