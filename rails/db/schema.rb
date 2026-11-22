@@ -14,7 +14,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
-  create_table "calendar_credentials", comment: "Owner Google OAuth credentials, one row while connected (.:V10)", force: :cascade do |t|
+  create_table "calendar_credentials", comment: "Owner Google OAuth tokens, one row while connected (.:V10)", force: :cascade do |t|
     t.text "refresh_token", null: false, comment: "Active Record Encryption ciphertext of the refresh token (.:V10)"
     t.text "access_token", null: false, comment: "Bearer token for the calendar API"
     t.datetime "expires_at", null: false, comment: "When Google said the access token expires"
