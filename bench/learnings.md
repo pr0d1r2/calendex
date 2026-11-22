@@ -35,3 +35,7 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | phoenix | availability | shared executable fixture for question label → key (like `fixtures/slots`) would have caught Rails `parameterize` keeping `-` | rails, phoenix, go | open |
 | 2026-11-22 | phoenix | availability | Ecto 3.10+ turns a blank field into its default (blank buffer → 0) unless `empty_values: []`; check Go's form decoding too | go | open |
 | 2026-11-22 | phoenix | availability | Boundary `{Namespace, :all}` exports beat Rails' `app/public` folder; Credo counts the Boundary manifest as dependencies | rails | open |
+| 2026-11-22 | go | availability | uniqueness & overlap as one atomic statement ("no row" = refused): half the queries, never aborts a transaction | rails, phoenix | open |
+| 2026-11-22 | rails | availability | method override, flash, i18n, checkbox casting ship with Rails; Go copies locale words as constants that can drift | go | open |
+| 2026-11-22 | go | availability | tests insert rows that skip validation to prove DB checks refuse them | phoenix | open |
+| 2026-11-22 | go | availability | Go test step not in pre-commit hook; Rails & Phoenix run tests at push too ∴ same gap in all three by design (push stage) | - | rejected: push-stage by design (scripts C1) |

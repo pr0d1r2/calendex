@@ -1,0 +1,94 @@
+package availability
+
+import (
+	"calendex/internal/auth"
+	"calendex/internal/availability/queries"
+	"strconv"
+)
+
+// RulesPage is /admin/availability (rails availability README): the
+// weekly ranges #rules, rows #rule-<id> ("Monday 09:00-17:00"), and
+// #rule-form; the hours are wall-clock in zone, said in #time-zone.
+templ RulesPage(zone string, rows []queries.ListRulesRow, form ruleForm, errs []string, notice string) {
+	@AdminPage("Weekly availability", notice) {
+		<p id="time-zone">{ zoneNote(zone) }</p>
+		<table id="rules">
+			<tbody>
+				for _, row := range rows {
+					<tr id={ rowID("rule", row.ID) }>
+						<td>{ dayName(row.Weekday) }</td>
+						<td>{ hours(row.StartTime, row.EndTime) }</td>
+						<td>
+							@deleteButton(rowID("delete-rule", row.ID), rowPath(rulesPath, row.ID))
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		@errorList(errs)
+		<form id="rule-form" action={ templ.SafeURL(rulesPath) } accept-charset="UTF-8" method="post">
+			@auth.CSRFInput()
+			<label for="rule_weekday">Weekday</label>
+			<select autocomplete="off" name="rule[weekday]" id="rule_weekday">
+				for _, day := range weekdayOptions {
+					<option value={ strconv.Itoa(int(day)) } selected?={ form.Weekday == strconv.Itoa(int(day)) }>
+						{ day.String() }
+					</option>
+				}
+			</select>
+			@timeFields(ruleScope, form.StartTime, form.EndTime)
+			<input type="submit" name="commit" value="Add"/>
+		</form>
+	}
+}
+
+// OverridesPage is /admin/overrides (rails availability README): the
+// date overrides #overrides, rows #override-<id>, and #override-form.
+templ OverridesPage(zone string, rows []queries.ListOverridesRow, form overrideForm, errs []string, notice string) {
+	@AdminPage("Date overrides", notice) {
+		<p id="time-zone">{ zoneNote(zone) }</p>
+		<table id="overrides">
+			<tbody>
+				for _, row := range rows {
+					<tr id={ rowID("override", row.ID) }>
+						<td>{ row.Date.Format(longDate) }</td>
+						<td>{ hours(row.StartTime, row.EndTime) }</td>
+						<td>{ kindLabels[Kind(row.Kind)] }</td>
+						<td>
+							@deleteButton(rowID("delete-override", row.ID), rowPath(overridesPath, row.ID))
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+		@errorList(errs)
+		<form id="override-form" action={ templ.SafeURL(overridesPath) } accept-charset="UTF-8" method="post">
+			@auth.CSRFInput()
+			<label for="override_date">Date</label>
+			<input type="date" name="override[date]" id="override_date" value={ form.Date } required autocomplete="off"/>
+			@timeFields(overrideScope, form.StartTime, form.EndTime)
+			<label for="override_kind">Kind</label>
+			<select autocomplete="off" name="override[kind]" id="override_kind">
+				for _, kind := range kindOptions {
+					<option value={ string(kind) } selected?={ form.Kind == string(kind) }>{ kindLabels[kind] }</option>
+				}
+			</select>
+			<input type="submit" name="commit" value="Add"/>
+		</form>
+	}
+}
+
+// timeFields are scope[start_time] and scope[end_time], HH:MM.
+templ timeFields(scope, start, end string) {
+	<label for={ scope + "_start_time" }>From</label>
+	<input
+		type="time"
+		name={ scope + "[start_time]" }
+		id={ scope + "_start_time" }
+		value={ start }
+		required
+		autocomplete="off"
+	/>
+	<label for={ scope + "_end_time" }>To</label>
+	<input type="time" name={ scope + "[end_time]" } id={ scope + "_end_time" } value={ end } required autocomplete="off"/>
+}

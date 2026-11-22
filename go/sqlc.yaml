@@ -28,6 +28,22 @@ sql:
             nullable: true
   - engine: postgresql
     schema: db/migrations
+    queries: internal/availability/queries
+    gen:
+      go:
+        package: queries
+        out: internal/availability/queries
+        sql_package: pgx/v5
+        # Timestamps as auth's; a date override's date is a local
+        # calendar date (availability:V2), read as time.Time at midnight
+        # UTC. Range times travel as "HH:MM" text, cast in SQL.
+        overrides:
+          - db_type: pg_catalog.timestamp
+            go_type: time.Time
+          - db_type: date
+            go_type: time.Time
+  - engine: postgresql
+    schema: db/migrations
     queries: internal/calendar/queries
     gen:
       go:

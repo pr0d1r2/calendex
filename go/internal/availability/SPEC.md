@@ -36,8 +36,8 @@ V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
 | M4 | availability node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|event types CRUD|V1
-T2|.|weekly rules & overrides|V1,V2
+T1|x|event types CRUD|V1
+T2|x|weekly rules & overrides|V1,V2
 
 ## §B BUGS
 

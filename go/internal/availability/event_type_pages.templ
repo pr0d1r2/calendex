@@ -1,0 +1,139 @@
+package availability
+
+import (
+	"calendex/internal/auth"
+	"calendex/internal/availability/queries"
+	"strconv"
+)
+
+// EventTypesPage is GET /admin/event_types: every event type, active or
+// not, as #event-types rows #event-type-<id>, and #new-event-type.
+templ EventTypesPage(rows []queries.EventType, notice string) {
+	@AdminPage("Event types", notice) {
+		<p><a href="/admin/event_types/new" id="new-event-type">New event type</a></p>
+		<table id="event-types">
+			<thead>
+				<tr>
+					<th>Name</th>
+					<th>Slug</th>
+					<th>Duration</th>
+					<th>State</th>
+					<th></th>
+				</tr>
+			</thead>
+			<tbody>
+				for _, row := range rows {
+					<tr id={ rowID("event-type", row.ID) }>
+						<td><a href={ templ.SafeURL(rowPath(eventTypesPath, row.ID) + "/edit") }>{ row.Name }</a></td>
+						<td><a href={ templ.SafeURL("/" + row.Slug) }>{ row.Slug }</a></td>
+						<td>{ minutes(row.DurationMin) }</td>
+						<td>
+							if row.Active {
+								Active
+							} else {
+								Inactive
+							}
+						</td>
+						<td>
+							@deleteButton(rowID("delete-event-type", row.ID), rowPath(eventTypesPath, row.ID))
+						</td>
+					</tr>
+				}
+			</tbody>
+		</table>
+	}
+}
+
+// NewEventTypePage is GET /admin/event_types/new, and a refused create.
+templ NewEventTypePage(form eventTypeForm, errs []string, notice string) {
+	@AdminPage("New event type", notice) {
+		@eventTypeFields(form, errs, eventTypesPath, false)
+	}
+}
+
+// EditEventTypePage is GET /admin/event_types/:id/edit, and a refused
+// update; the heading names the stored name, not the refused one.
+templ EditEventTypePage(id int64, storedName string, form eventTypeForm, errs []string, notice string) {
+	@AdminPage("Edit "+storedName, notice) {
+		@eventTypeFields(form, errs, rowPath(eventTypesPath, id), true)
+	}
+}
+
+// eventTypeFields is #event-type-form, fields event_type[...] (rails
+// availability README); an edit sends PATCH in `_method`.
+templ eventTypeFields(form eventTypeForm, errs []string, action string, persisted bool) {
+	@errorList(errs)
+	<form id="event-type-form" action={ templ.SafeURL(action) } accept-charset="UTF-8" method="post">
+		if persisted {
+			<input type="hidden" name="_method" value="patch" autocomplete="off"/>
+		}
+		@auth.CSRFInput()
+		<p>
+			<label for="event_type_name">Name</label>
+			<input type="text" name="event_type[name]" id="event_type_name" value={ form.Name } required autocomplete="off"/>
+		</p>
+		<p>
+			<label for="event_type_slug">Slug</label>
+			<input
+				type="text"
+				name="event_type[slug]"
+				id="event_type_slug"
+				value={ form.Slug }
+				required
+				pattern="[a-z0-9\-]+"
+				autocomplete="off"
+			/>
+		</p>
+		@numberField("duration_min", "Duration (minutes)", form.DurationMin, minDuration, maxDuration)
+		@numberField("buffer_before_min", "Buffer before (minutes)", form.BufferBeforeMin, 0, 0)
+		@numberField("buffer_after_min", "Buffer after (minutes)", form.BufferAfterMin, 0, 0)
+		@numberField("min_notice_min", "Minimum notice (minutes)", form.MinNoticeMin, 0, 0)
+		@numberField("horizon_days", "Horizon (days)", form.HorizonDays, 1, 0)
+		<p>
+			<label for="event_type_questions_text">Questions (one per line, end with * if required)</label>
+			<textarea rows="4" name="event_type[questions_text]" id="event_type_questions_text" autocomplete="off">{ form.QuestionsText }</textarea>
+		</p>
+		<p>
+			<input name="event_type[active]" type="hidden" value="0" autocomplete="off"/>
+			<input
+				type="checkbox"
+				value="1"
+				name="event_type[active]"
+				id="event_type_active"
+				checked?={ form.checked() }
+				autocomplete="off"
+			/>
+			<label for="event_type_active">Active</label>
+		</p>
+		<input type="submit" name="commit" value="Save"/>
+	</form>
+}
+
+// numberField is one event_type[field] number input; max 0 is no max.
+templ numberField(field, label, value string, lowest, highest int) {
+	<p>
+		<label for={ "event_type_" + field }>{ label }</label>
+		if highest > 0 {
+			<input
+				type="number"
+				name={ "event_type[" + field + "]" }
+				id={ "event_type_" + field }
+				value={ value }
+				required
+				min={ strconv.Itoa(lowest) }
+				max={ strconv.Itoa(highest) }
+				autocomplete="off"
+			/>
+		} else {
+			<input
+				type="number"
+				name={ "event_type[" + field + "]" }
+				id={ "event_type_" + field }
+				value={ value }
+				required
+				min={ strconv.Itoa(lowest) }
+				autocomplete="off"
+			/>
+		}
+	</p>
+}
