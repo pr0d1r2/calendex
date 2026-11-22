@@ -49,10 +49,10 @@ id|status|task|cites
 T1|x|contract suite from root §I|V1
 T2|x|seed & run script|C2,C3
 T3|x|load scenarios; smoke ∀ build|V2,C5
-T4|.|results layout & publish; open until real run|V3
+T4|x|results layout & publish; open until real run|V3
 T5|x|contract: magic link from ∀ owner mail; contract week ⊥ seed bookings|V1
 T6|x|runs connect calendar, fake Google 50 ms (`.:V5`)|V3
-T7|.|memory = physical footprint, ⊥ RSS sum|V3
+T7|x|memory = physical footprint, ⊥ RSS sum|V3
 
 ## §B BUGS
 

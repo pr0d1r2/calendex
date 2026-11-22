@@ -100,12 +100,12 @@ T6|x|`rails` waves: mail → auth → availability, calendar → slots → booki
 T7|x|reconcile root spec w/ Rails; freeze|C9,C11
 T8|x|`phoenix` scaffold & waves, same order as T6|C1,C10,C11
 T9|x|`go` scaffold & waves, same order as T6|C1,C10,C11
-T10|.|k6 scenarios: slot page, single booking, 50-way race; LiveView join row|V1,V2
-T11|.|runs: ≥ 5 per scenario per build, medians & spread, configs, machine, versions|C8
+T10|x|k6 scenarios: slot page, single booking, 50-way race; LiveView join row|V1,V2
+T11|x|runs: ≥ 5 per scenario per build, medians & spread, configs, machine, versions|C8
 T12|.|parity table Ruby → Elixir → Go, gaps & upstream issues|C12
 T13|x|verdict thresholds (open question 10) fixed before T11 results read|C17
-T14|.|test-suite comparison table ∀ build → `bench/results/<date>/tests.md`|V16
-T15|.|cross-language learnings → `bench/parity.md` after each build's waves; port back; file tool ideas|V17,C12
+T14|x|test-suite comparison table ∀ build → `bench/results/<date>/tests.md`|V16
+T15|x|cross-language learnings → `bench/parity.md` after each build's waves; port back; file tool ideas|V17,C12
 
 ## §B BUGS
 
