@@ -1,0 +1,88 @@
+#!/usr/bin/env bash
+# Name guard (root V14, scripts:C2, paradigm/V37): refuses committed text that
+# holds a private name from the local .private/denylist, or that links a
+# repository missing from scripts/public-repos.txt, including the owner and
+# repo fields of flake.lock.
+#
+# usage: scripts/names.sh FILE...
+#
+# A denylist hit is reported by entry number only, so the guard never prints
+# the name it protects, and that line reports nothing else. The denylist is
+# never committed: without it the guard refuses, except in CI (CI set), where
+# only the allowlist half runs.
+set -euo pipefail
+shopt -s nocasematch
+
+root=$(git rev-parse --show-toplevel)
+deny=${NAMES_DENYLIST:-$root/.private/denylist}
+allow=${NAMES_ALLOWLIST:-$root/scripts/public-repos.txt}
+
+if [ ! -f "$deny" ] && [ -z "${CI:-}" ]; then
+  echo "names: $deny is missing, so private names were not checked" >&2
+  exit 1
+fi
+
+entries=()
+if [ -f "$deny" ]; then
+  while IFS= read -r line || [ -n "$line" ]; do
+    case $line in '' | '#'*) continue ;; esac
+    entries+=("$line")
+  done <"$deny"
+fi
+
+allowed=()
+while IFS='|' read -r repo date || [ -n "$repo" ]; do
+  case $repo in '' | '#'*) continue ;; esac
+  [[ $date =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}$ ]] || {
+    echo "names: $allow: row \`$repo\` has no public date" >&2
+    exit 1
+  }
+  allowed+=("$repo")
+done <"$allow"
+
+repo_re='github(\.com/|:)([A-Za-z0-9_.-]+/[A-Za-z0-9_-]+)'
+owner_re='"owner": *"([A-Za-z0-9_.-]+)"'
+lock_re='"repo": *"([A-Za-z0-9_.-]+)"'
+status=0
+
+# listed FILE LINE REPO: report REPO unless the allowlist holds it.
+listed() {
+  local a
+  for a in ${allowed[@]+"${allowed[@]}"}; do [ "$a" = "$3" ] && return 0; done
+  echo "$1:$2: repository \`$3\` is not in scripts/public-repos.txt"
+  status=1
+}
+
+# The loop reads "$file"; listed only names it in a message (SC2094 is a
+# false positive here).
+# shellcheck disable=SC2094
+for file in "$@"; do
+  [ -f "$file" ] || continue
+  n=0
+  owner=""
+  while IFS= read -r text || [ -n "$text" ]; do
+    n=$((n + 1))
+    hit=0
+    for i in ${entries[@]+"${!entries[@]}"}; do
+      if [[ $text == *"${entries[$i]}"* ]]; then
+        echo "$file:$n: private name (denylist entry $((i + 1)))"
+        hit=1
+        status=1
+        break
+      fi
+    done
+    [ "$hit" -eq 1 ] && continue
+    rest=$text
+    while [[ $rest =~ $repo_re ]]; do
+      rest=${rest#*"${BASH_REMATCH[0]}"}
+      listed "$file" "$n" "${BASH_REMATCH[2]}"
+    done
+    # flake.lock form: "owner" then "repo" on later lines of one node.
+    if [[ $text =~ $owner_re ]]; then
+      owner=${BASH_REMATCH[1]}
+    elif [[ $text =~ $lock_re ]] && [ -n "$owner" ]; then
+      listed "$file" "$n" "$owner/${BASH_REMATCH[1]}"
+    fi
+  done <"$file"
+done
+exit "$status"

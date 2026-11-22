@@ -89,17 +89,17 @@
               # Every tool and cache stays inside the checkout (nix C2): no
               # global gems, hex archives or Go module cache.
               shellHook = (old.shellHook or "") + ''
-            export CALENDEX_ROOT="$PWD"
-            export PGDATA="$PWD/.data/postgres"
-            export PGHOST="$PWD/.data"
-            export BUNDLE_PATH="$PWD/.data/bundle"
-            export GEM_HOME="$PWD/.data/gems"
-            export MIX_HOME="$PWD/.data/mix"
-            export HEX_HOME="$PWD/.data/hex"
-            export GOPATH="$PWD/.data/go"
-            export GOFLAGS="-modcacherw"
-            export CARGO_HOME="$PWD/.data/cargo"
-          '';
+                export CALENDEX_ROOT="$PWD"
+                export PGDATA="$PWD/.data/postgres"
+                export PGHOST="$PWD/.data"
+                export BUNDLE_PATH="$PWD/.data/bundle"
+                export GEM_HOME="$PWD/.data/gems"
+                export MIX_HOME="$PWD/.data/mix"
+                export HEX_HOME="$PWD/.data/hex"
+                export GOPATH="$PWD/.data/go"
+                export GOFLAGS="-modcacherw"
+                export CARGO_HOME="$PWD/.data/cargo"
+              '';
             });
       });
     };

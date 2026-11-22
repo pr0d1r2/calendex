@@ -1,0 +1,6 @@
+# Spec files keep one statement per line (microlith V3), so a line cap
+# would force the hard wraps mth fmt removes. Pages stay short by review.
+MD013: false
+# mth fmt owns spec table layout and writes compact rows under an aligned
+# header; aligning them by hand would fight the formatter (paradigm/V9).
+MD060: false

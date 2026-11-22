@@ -1,0 +1,17 @@
+# Repositories committed text may link (scripts:C2, paradigm/V37).
+# One row per repository: owner/name|date it was seen public (YYYY-MM-DD).
+NixOS/nixpkgs|2026-11-22
+calcom/cal.com|2026-11-22
+pr0d1r2/paradigm|2026-11-22
+pr0d1r2/pklith|2026-11-22
+pr0d1r2/sherd|2026-11-22
+pr0d1r2/microlith|2026-11-22
+pr0d1r2/itok|2026-11-22
+pr0d1r2/xenolith|2026-11-22
+pr0d1r2/actlith|2026-11-22
+pr0d1r2/nixpkgs-lock|2026-11-22
+pr0d1r2/calendex|2026-11-22
+pr0d1r2/nix-cargo-release|2026-11-22
+pr0d1r2/nix-hk|2026-11-22
+jdx/expr-rs|2026-11-22
+panva/jose|2026-11-22

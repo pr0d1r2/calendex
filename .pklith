@@ -1,0 +1,43 @@
+format 1
+
+# Seeded by `pklith seed --init` from the fragments this repository's
+# files switch on (`pklith detect`); edited by hand since. Custom rows below
+# are the guardrails stage's own checks (scripts:T1, T2). Build rows join
+# with each build's scaffold (rails:T1, phoenix:T1, go:T1).
+
+## checks
+id|category|nix|glob|check|fix|env|msg
+shellcheck|lint|shellcheck|.githooks/*, **/*.sh|shellcheck --shell=bash {{files}}|-|-|shell script finding
+flake-lock-graph|supply|jq|flake.lock|jq -e '[.nodes[] \| select(.locked.repo? == "nixpkgs")] \| length == 1' flake.lock|-|-|flake.lock holds more or fewer than one nixpkgs (paradigm/V20)
+no-stash|gate|gnugrep|-|! grep -nE 'stash *= *(true\|"git"\|"patch-file")' hk.pkl|-|-|hk.pkl stashes in a hook; parallel worktrees share git stash (paradigm/V15)
+no-core-worktree|gate|git|-|test -z "$(git config --local --get core.worktree)"|-|-|core.worktree is set in the shared .git/config, so every worktree acts on one checkout (paradigm/V15)
+gen-check|gate|-|-|pklith gen --check|-|-|a step in hk.pklith.pkl no longer matches .pklith; run `pklith gen`
+pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith, or a row matches nothing
+names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
+confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
+
+## rules
+id|kind|select|target|except
+unit-test|exists|**/*.sh|tests/unit/{dir}/{stem}.bats|tests/**
+
+## types
+type|checks|min|exempt
+*|bats-unit, names, no-core-worktree, trailing-whitespace, final-newline, line-endings, no-bom, no-merge-conflict, no-case-conflict, no-broken-symlinks, no-private-key, ripsecrets, typos, editorconfig-checker, no-local-paths, itok|-|-
+bats|bats-parse, bats-changed|-|-
+editorconfig|-|-|written by pklith (seed or gen)
+gitattributes|-|-|written by pklith (seed or gen)
+gitignore|-|-|git configuration; hygiene steps only
+md|markdownlint|-|-
+nix|nixfmt, statix, deadnix|-|-
+path:**/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-nav, sherd-budget|-|-
+path:.context-limits|sherd-budget|-|-
+path:flake.lock|flake-lock-graph|-|-
+pklith|gen-check, pklith-check, confirm|-|-
+pkl|no-stash|-|-
+pre-commit|-|-|written by pklith (seed or gen)
+pre-push|-|-|written by pklith (seed or gen)
+sh|shellcheck, bats-changed|-|-
+txt|-|-|data rows read by a script; names reads scripts/public-repos.txt
+yml|-|-|process-compose.yml, read by process-compose; validated when the services start (nix:V2)
+markdownlintignore|-|-|ignore patterns, no linter reads them
+yaml|-|-|.markdownlint.yaml only, read by markdownlint
