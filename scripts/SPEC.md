@@ -1,0 +1,43 @@
+# SPEC
+
+## §G GOAL
+
+gate this repo refuses on: hk steps rendered by pklith from `.pklith`; name guard; per-build rows (`.:C12`).
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+self|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
+sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
+
+## §C CONSTRAINTS
+
+- C1: ∀ gate row in `.pklith`, rendered by `pklith`; hand edits to `hk.pkl` ⊥.
+- C2: name guard reads `.private/denylist` (git-excluded) + employer & offer names; refuses commit & push (`.:V14`).
+- C3: build rows live w/ build (`rails`, `phoenix`, `go` §C), wired here.
+
+## §I INTERFACES
+
+- file: `.pklith`, `hk.pkl`, `.private/denylist` (local only).
+- cmd: `scripts/effort.sh <build> <wave> <node>` appends row to `bench/effort.md`.
+
+## §V INVARIANTS
+
+V1: staged text matching denylist → commit refused.
+V2: `hk.pkl` = `pklith` output of `.pklith` (drift refused).
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M1 | gate skeleton | T1, T2, T3 | hk green on clean tree; planted name refused |
+
+id|status|task|cites
+T1|.|`.pklith` skeleton, spec tools rows (mth, sherd, itok)|V2
+T2|.|name guard step|V1
+T3|.|effort recorder|-
+
+## §B BUGS
+
+id|date|cause|fix

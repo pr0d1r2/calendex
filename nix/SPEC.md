@@ -9,6 +9,7 @@
 rel|path|lens
 up|.|-
 self|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
+sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
 
 ## §C CONSTRAINTS
 
