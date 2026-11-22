@@ -37,8 +37,6 @@ require_relative '../../support/google'
   end
 
   describe 'GET /admin/calendar' do
-    render_views
-
     it 'shows the page with the connect link while disconnected' do
       get :show, session: owner
       expect([response.status, response.body]).to(match([200, include('id="calendar-connect"')]))

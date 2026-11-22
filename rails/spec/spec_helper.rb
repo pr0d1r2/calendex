@@ -9,8 +9,11 @@ require 'simplecov'
 ::SimpleCov.start('rails') do
   enable_coverage :branch
   enable_coverage :method
+  # Ruby files by glob, so the unloaded ones land at 0%; templates by
+  # pattern, since a glob would ask SimpleCov to simulate them and
+  # cover_views already compiles the unrendered ones to 0%.
   cover_views 'app/views/**/*.erb', 'packs/*/app/views/**/*.erb'
-  cover '{app,lib,packs/*/app}/**/*.{rb,erb}'
+  cover '{app,lib,packs/*/app}/**/*.rb', %r{\A(?:packs/[^/]+/)?app/views/.+\.erb\z}
   minimum_coverage line: 100, branch: 100, method: 100
   coverage(:line) { minimum 100, per: :file }
   coverage(:branch) { minimum 100, per: :file }

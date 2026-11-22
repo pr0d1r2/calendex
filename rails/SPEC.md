@@ -27,7 +27,7 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 - C2: packwerk + packs-rails; packs in `packs/<node>/` w/ `package.yml`, own `app/`, `spec/`, factories; app shell (`app/`, `config/`) names no pack.
 - C3: Hotwire: Turbo + Stimulus via importmap; ⊥ Node build.
 - C4: Solid Queue on same PostgreSQL; 1 queue per job class.
-- C5: gate = paradigm `docs/RUBY.md` rows: rubocop (all cops + plugins), reek, flog, flay, brakeman, bundler-audit, license allow-list, erb_lint, schema from empty = `db/schema.rb`, database_consistency, packwerk validate & check, SimpleCov 100% lines & branches & methods, mirror specs both ways, query budget & N+1 (`strict_loading` default), production eager-load.
+- C5: gate = paradigm `docs/RUBY.md` rows; list in README.
 - C6: tests: RSpec, FactoryBot, Capybara, shoulda-matchers, WebMock serving `fixtures/google` bytes, parallel_tests (DB per worker).
 - C7: serve on 3101; tuning per `.:C8`.
 
@@ -39,7 +39,7 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 ## §V INVARIANTS
 
 V1: `bench/contract` green against this build (`.:V1`).
-V2: SimpleCov 100% lines & branches & methods; ratchet ⊥ falls.
+V2: SimpleCov 100% lines & branches & methods; ratchet ⊥ falls; template compiles 1× per process.
 V3: mirror test ∀ source file & ⊥ orphan test.
 V4: ∀ node dep ∈ hub §C graph; violation refused by build's boundary tool.
 
@@ -52,9 +52,9 @@ V4: ∀ node dep ∈ hub §C graph; violation refused by build's boundary tool.
 id|status|task|cites
 T1|x|scaffold app & gate rows (C5)|V2,V3,V4
 T2|x|waves: mail → auth → availability, calendar → slots → booking → reminder|V1
-T3|.|SimpleCov `cover_views`: measure ERB, ⊥ only mirrored view specs (paradigm `docs/RUBY.md` coverage row)|V2
+T3|x|`cover_views`: ERB measured by ∀ spec, ⊥ view specs only (B4)|V2
 T4|.|integration row: specs vs running fake Google w/o WebMock (catches unrequired libs, calendar B1)|V1
-T5|.|flaky coverage: calendar `show.html.erb` 16.67% in 2 parallel merges|V2
+T5|x|flaky `show.html.erb` coverage (B4)|V2
 
 ## §B BUGS
 
@@ -62,3 +62,4 @@ id|date|cause|fix
 B1|2026-11-22|gate `rspec` row ran `parallel_rspec` w/o `packs/*/spec` ∴ pack specs never ran in gate; coverage read 37%|V2
 B2|2026-11-22|gate `rails-schema` loaded a leftover dump, ⊥ migrated; ∴ `rm -f` first|V2
 B3|2026-11-22|gate `database-consistency` rewrote `db/schema.rb` under parallel diff; ∴ `db:schema:load`|V2
+B4|2026-11-22|template recompile resets its coverage (rspec-rails `""` stub) ∴ 16.67% by order; README|V2
