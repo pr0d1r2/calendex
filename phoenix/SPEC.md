@@ -57,3 +57,4 @@ T2|x|waves: mail → auth → availability, calendar → slots → booking → r
 
 id|date|cause|fix
 B1|2026-11-22|licensir (C5) crashes on Elixir 1.19: `Mix.Dep.loaded/1` gone ∴ allow-list = own `mix gate.licenses` task|-
+B2|2026-11-22|18 timestamp columns `timestamp` ≠ Rails & Go `timestamp(6)`; root `.:V12`|-

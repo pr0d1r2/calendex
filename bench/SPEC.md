@@ -27,7 +27,7 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 
 - file: `contract/*.js` HTTP contract suite (1 VU, every check ! pass).
 - file: `slots.js`, `booking.js`, `race.js` (50 VUs, 1 slot), `liveview_join.js`.
-- file: `seed.sql`, `run.sh <build>`, `effort.md`, `results/<date>/`.
+- file: `seed.sql`, `run.sh <build>`, `stop.sh <build>`, `schema-check.sh` (`.:V12`), `results/config-<build>.md`, `effort.md`, `results/<date>/`.
 
 ## §V INVARIANTS
 
@@ -41,14 +41,15 @@ V4: `tests.md` per build: examples, test:code LOC, suite time serial & parallel,
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
 | M1 | contract suite | T1, T5 | suite runs; red against empty build |
-| M5 | benchmark | T2, T3, T4 | `results/<date>/` complete ∀ build |
+| M5 | benchmark | T2, T3, T4, T6 | `results/<date>/` complete ∀ build |
 
 id|status|task|cites
 T1|x|contract suite from root §I|V1
-T2|.|seed & run script|C2,C3
+T2|x|seed & run script|C2,C3
 T3|.|load scenarios|V2
 T4|.|results layout & publish|V3
 T5|~|contract: magic link from ∀ owner mail, ⊥ newest; contract week ⊥ `seed.sql` bookings|V1
+T6|.|bench runs connect each build's calendar (fake OAuth) & fake Google at 50 ms ∴ `.:V5` HTTP cost counts|V3
 
 ## §B BUGS
 
