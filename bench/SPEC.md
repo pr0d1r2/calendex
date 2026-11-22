@@ -43,15 +43,16 @@ V4: `tests.md` per build: examples, test:code LOC, suite time serial & parallel,
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
 | M1 | contract suite | T1, T5 | suite runs; red against empty build |
-| M5 | benchmark | T2, T3, T4, T6 | `results/<date>/` complete ∀ build |
+| M5 | benchmark | T2, T3, T4, T6, T7 | `results/<date>/` complete ∀ build |
 
 id|status|task|cites
 T1|x|contract suite from root §I|V1
 T2|x|seed & run script|C2,C3
 T3|x|load scenarios; smoke ∀ build|V2,C5
 T4|.|results layout & publish; open until real run|V3
-T5|~|contract: magic link from ∀ owner mail, ⊥ newest; contract week ⊥ `seed.sql` bookings|V1
-T6|x|bench runs connect each build's calendar (fake OAuth) & fake Google at 50 ms ∴ `.:V5` HTTP cost counts|V3
+T5|x|contract: magic link from ∀ owner mail; contract week ⊥ seed bookings|V1
+T6|x|runs connect calendar, fake Google 50 ms (`.:V5`)|V3
+T7|.|memory = physical footprint, ⊥ RSS sum|V3
 
 ## §B BUGS
 
