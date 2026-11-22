@@ -1,0 +1,120 @@
+defmodule Calendex.Booking.Booker do
+  @moduledoc """
+  What the booker's POSTs do (root §I): book, reschedule, cancel. Each
+  checks the slot is free right now, Google asked (booking:V2, .:V5),
+  then commits the row and its `NoticeJob` in one transaction, so the
+  booking commits first and the calendar call and mail follow it (.:V6);
+  the exclusion constraint settles a race between two such checks
+  (booking:V1, .:V2). Each change is announced after the commit
+  (`Calendex.Booking.Events`). `now` is the caller's.
+  """
+
+  alias Calendex.Booking.Bookings
+  alias Calendex.Booking.Events
+  alias Calendex.Booking.NoticeJob
+  alias Calendex.Booking.Openings
+  alias Calendex.Booking.Record
+  alias Calendex.Booking.Request
+  alias Calendex.Repo
+
+  @typedoc "Why a booking or a move did not happen."
+  @type refusal :: :taken | :google
+
+  @doc """
+  Books the offering for the request: `{:ok, raw token}`, `{:invalid,
+  reasons}` (422), `{:error, :taken}` (409) or `{:error, :google}` (503,
+  nothing stored).
+  """
+  @spec place(Openings.offering(), Request.t(), DateTime.t()) ::
+          {:ok, String.t()} | {:invalid, [String.t()]} | {:error, refusal()}
+  def place(offering, %Request{} = request, now) do
+    with {:ok, %{start_at: start_at, fields: fields}} <- check(request, offering),
+         :ok <- free(%Openings{offering: offering, zone: fields.tz, now: now}, start_at),
+         {:ok, {booking, token}} <- book(offering, start_at, fields) do
+      Events.announce(:booked, booking.id)
+      {:ok, token}
+    end
+  end
+
+  @doc """
+  Moves the booking to `start_at` (ISO 8601), its own slot counted free:
+  `:ok`, `{:error, :start_at}` (422), `{:error, :taken}` (409) or
+  `{:error, :google}` (503). Same length and buffers, SEQUENCE + 1 (.:V7).
+  """
+  @spec reschedule(Record.t(), Openings.offering(), term(), String.t(), DateTime.t()) ::
+          :ok | {:error, refusal() | :start_at}
+  def reschedule(%Record{} = booking, offering, start_param, token, now) do
+    openings = %Openings{offering: offering, zone: booking.tz, now: now, except: booking.id}
+
+    with {:ok, start_at} <- start_time(start_param),
+         :ok <- free(openings, start_at),
+         {:ok, moved} <- move(booking, start_at, token) do
+      Events.announce(:rescheduled, moved.id)
+    end
+  end
+
+  @doc """
+  Cancels the booking: true for the call that did, which queues the
+  calendar delete and the cancel mail; false when it was cancelled
+  already, which sends nothing (booking README).
+  """
+  @spec cancel(Record.t(), String.t(), DateTime.t()) :: boolean()
+  def cancel(%Record{} = booking, token, now) do
+    result =
+      Repo.transact(fn ->
+        case Bookings.cancel(booking, now) do
+          true -> Oban.insert(NoticeJob.job(booking.id, "cancel", token))
+          false -> {:error, :cancelled}
+        end
+      end)
+
+    announce_cancel(result, booking.id)
+  end
+
+  defp announce_cancel({:ok, _job}, id) do
+    Events.announce(:cancelled, id)
+    true
+  end
+
+  defp announce_cancel({:error, :cancelled}, _id), do: false
+
+  defp check(request, offering) do
+    case Request.check(request, offering.questions) do
+      {:ok, booking} -> {:ok, booking}
+      {:error, reasons} -> {:invalid, reasons}
+    end
+  end
+
+  defp start_time(param) do
+    case Request.start_time(param) do
+      nil -> {:error, :start_at}
+      start_at -> {:ok, start_at}
+    end
+  end
+
+  defp free(openings, start_at) do
+    case Openings.free?(openings, start_at) do
+      {:ok, true} -> :ok
+      {:ok, false} -> {:error, :taken}
+      {:error, _error} -> {:error, :google}
+    end
+  end
+
+  defp book(offering, start_at, fields) do
+    Repo.transact(fn ->
+      with {:ok, booking, token} <- Record.book(offering, start_at, fields),
+           {:ok, _job} <- Oban.insert(NoticeJob.job(booking.id, "confirmation", token)) do
+        {:ok, {booking, token}}
+      end
+    end)
+  end
+
+  defp move(booking, start_at, token) do
+    Repo.transact(fn ->
+      with {:ok, moved} <- Record.move(booking, start_at),
+           {:ok, _job} <- Oban.insert(NoticeJob.job(moved.id, "reschedule", token)) do
+        {:ok, moved}
+      end
+    end)
+  end
+end
