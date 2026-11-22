@@ -1,0 +1,40 @@
+# SPEC
+
+## §G GOAL
+
+owner edits event types, weekly availability & overrides in `CALENDEX_TIME_ZONE` (`.:V3`, `.:V4`).
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
+up|phoenix/lib|hub: 7 product nodes
+self|phoenix/lib/availability|event types, weekly rules, date overrides, their admin pages
+sib|phoenix/lib/mail|SMTP delivery, mail templates, `.ics` builder
+sib|phoenix/lib/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
+
+## §I INTERFACES
+
+- http: `/admin/event_types`, `/admin/availability`, `/admin/overrides` (`.:§I`).
+- table: `event_types` (slug, name, duration_min, buffer_before_min, buffer_after_min, min_notice_min, horizon_days, questions jsonb, active), `availability_rules` (weekday, start_time, end_time), `date_overrides` (date, start_time, end_time, kind add\|remove).
+- fn: rules(event_type) → rules & overrides for `slots`.
+
+## §V INVARIANTS
+
+V1: slug unique, `[a-z0-9-]+`; duration ∈ 5..480 min; ranges start < end.
+V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M4 | availability node | T1, T2 | ∀ V green, coverage floor held |
+
+id|status|task|cites
+T1|.|event types CRUD|V1
+T2|.|weekly rules & overrides|V1,V2
+
+## §B BUGS
+
+id|date|cause|fix
