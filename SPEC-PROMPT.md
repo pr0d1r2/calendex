@@ -242,7 +242,7 @@ Environment only, the same names in both builds:
     build has its own nodes, so three builds of about 7 nodes each,
     plus `bench/` and `fixtures/`, test sherd at a scale and language
     mix it has not seen; that is a goal, not a risk. Amends decision 25.
-    Local.
+    Local. Amended by decision 34: root spec frozen after Rails.
 
 28. Upstream asks from this repository (sherd, pklith, xenolith,
     the fleet's mutation tool, paradigm and any other Rust tool) are filed when a build
@@ -285,6 +285,13 @@ Environment only, the same names in both builds:
     the same rule. The benchmark machine is the owner's macOS machine,
     and the results say so. Every configuration is published with the
     numbers. Amends decision 17. Local.
+
+34. Build order biases effort numbers: Rails is built first and its
+    waves correct the root spec. The root spec is frozen after the
+    Rails reconciliation; Phoenix and Go are built from that frozen
+    spec with the same model and the same wave prompts, and any later
+    change to the root spec is applied to all three and logged. The
+    published result states the bias. Amends decision 27. Local.
 
 # Non-goals
 
