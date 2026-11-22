@@ -21,3 +21,22 @@
 - C13: MIT, 1 `LICENSE` (D15). paradigm `d771b5a`, deviations: C5, C6.
 - C14: non-goals: teams, round-robin, routing forms, payments, workflows, analytics, multi-tenant, mobile app, branding, production deploy.
 - C15: prompt decisions cited `D<n>` (`SPEC-PROMPT.md`, HISTORICAL).
+
+## §I INTERFACES
+
+same paths, form field names & element ids ∀ build. booker pages public; `/admin/*` owner only.
+
+- http: GET `/` → list of active event types.
+- http: GET `/:slug?week=YYYY-MM-DD&tz=Area/City` → slot page, 7 days from `week` (default today), times in `tz` (default `CALENDEX_TIME_ZONE`); each slot = `<button id="slot-<unix>">`.
+- http: POST `/:slug/bookings` fields `start_at` (ISO 8601 UTC), `tz`, `name`, `email`, `answers[<q>]` → 303 `/b/:token` | 409 slot taken page | 422 invalid.
+- http: GET `/b/:token` → confirmation; POST `/b/:token/cancel` → 303 `/b/:token`; GET `/b/:token/reschedule` → slot page; POST `/b/:token/reschedule` field `start_at` → 303 `/b/:token` | 409.
+- http: GET `/login`, POST `/login` field `email` → same page whatever email; GET `/login/:token` → session, 303 `/admin`; POST `/logout`.
+- http: `/admin`: bookings list · `/admin/availability` weekly ranges · `/admin/overrides` date overrides · `/admin/event_types` CRUD · `/admin/calendar` connect & disconnect.
+- http: GET `/admin/calendar/connect` → 302 fake authorize; GET `/oauth/callback?code&state` → token exchange, 303 `/admin/calendar`.
+- http: GET `/up` → 200 when DB reachable (bench readiness).
+- ws: Phoenix only, LiveView socket `/live` on slot page (D32).
+- mail: magic link · confirmation to booker & owner w/ `.ics` · cancel · reschedule · reminder 24 h before.
+- env: `PORT`, `DATABASE_URL`, `SMTP_URL`, `CALENDEX_OWNER_EMAIL`, `CALENDEX_TIME_ZONE`, `CALENDEX_SECRET_KEY`, `GOOGLE_API_BASE`, `GOOGLE_OAUTH_BASE`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
+- port: rails 3101 · phoenix 3102 · go 3103 · fake Google 3110 · Mailpit SMTP 1025, UI 8025 · PostgreSQL 5432.
+- file: `fixtures/google/*.json` forged responses (`fixtures` §I).
+- file: `bench/*.js` k6 scripts; `bench/results/<date>/` published numbers (`bench` §I).
