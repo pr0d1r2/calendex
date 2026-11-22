@@ -1,0 +1,458 @@
+package reminder
+
+import (
+	"calendex/internal/booking"
+	"calendex/internal/mail"
+	"calendex/internal/testdb"
+	"context"
+	"encoding/json"
+	"errors"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/riverqueue/river"
+	"github.com/riverqueue/river/riverdriver/riverpgxv5"
+	"github.com/riverqueue/river/rivertype"
+)
+
+// "Now" is Monday 30 November 2026, 08:00 UTC; the booking starts a week
+// later (rails reminder spec).
+var (
+	testNow   = time.Date(2026, 11, 30, 8, 0, 0, 0, time.UTC) //nolint:gochecknoglobals // a fixed clock, read only.
+	testStart = time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)  //nolint:gochecknoglobals // as above.
+)
+
+const (
+	bookerEmail = "booker@example.com"
+	missingID   = int64(0)
+)
+
+var errBoom = errors.New("boom")
+
+// fakeBookings is the booking node as reminder reads it: one booking per
+// id, moved and cancelled as booking does, or an error per call.
+type fakeBookings struct {
+	mu        sync.Mutex
+	bookings  map[int64]*booked
+	listeners []booking.Listener
+	findErr   error
+	mailErr   error
+	mailGone  bool
+}
+
+// booked is one booking's state.
+type booked struct {
+	start     time.Time
+	sequence  int
+	cancelled bool
+}
+
+func (f *fakeBookings) Find(_ context.Context, id int64) (booking.Summary, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	b, ok := f.bookings[id]
+	if f.findErr != nil || !ok {
+		return booking.Summary{}, false, f.findErr
+	}
+
+	summary := booking.Summary{ID: id, StartAt: b.start, EndAt: b.start.Add(30 * time.Minute), Email: bookerEmail}
+	if b.cancelled {
+		summary.CancelledAt = &testNow
+	}
+
+	return summary, true, nil
+}
+
+func (f *fakeBookings) Mail(_ context.Context, id int64) (mail.Booking, bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	b, ok := f.bookings[id]
+	if f.mailErr != nil || f.mailGone || !ok {
+		return mail.Booking{}, false, f.mailErr
+	}
+
+	return mail.Booking{ID: id, Email: bookerEmail, StartAt: b.start, Sequence: b.sequence}, true, nil
+}
+
+func (f *fakeBookings) Follow(listener booking.Listener) {
+	f.listeners = append(f.listeners, listener)
+}
+
+// announce tells every listener of a committed change, as booking does.
+func (f *fakeBookings) announce(t *testing.T, name string) {
+	t.Helper()
+
+	for _, listener := range f.listeners {
+		err := listener(t.Context(), booking.Event{Name: name, ID: bookingID})
+		if err != nil {
+			t.Fatal(name, err)
+		}
+	}
+}
+
+// move reschedules the booking as booking does: SEQUENCE + 1.
+func (f *fakeBookings) move(start time.Time) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.bookings[bookingID].start = start
+	f.bookings[bookingID].sequence++
+}
+
+// cancel cancels the booking as booking does.
+func (f *fakeBookings) cancel() {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	f.bookings[bookingID].cancelled = true
+}
+
+// fakeMailer records each reminder it is asked to send.
+type fakeMailer struct {
+	mu    sync.Mutex
+	sent  []mail.Booking
+	kinds []mail.Kind
+	err   error
+}
+
+func (f *fakeMailer) DeliverBooking(_ context.Context, kind mail.Kind, b mail.Booking) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	if f.err != nil {
+		return f.err
+	}
+
+	f.kinds = append(f.kinds, kind)
+	f.sent = append(f.sent, b)
+
+	return nil
+}
+
+// count is how many reminders went.
+func (f *fakeMailer) count() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return len(f.sent)
+}
+
+// queued is one inserted job.
+type queued struct {
+	args Args
+	at   time.Time
+}
+
+// fakeJobs records each insert, or answers err.
+type fakeJobs struct {
+	queued []queued
+	err    error
+}
+
+func (f *fakeJobs) Insert(_ context.Context, args river.JobArgs, opts *river.InsertOpts) (
+	*rivertype.JobInsertResult, error,
+) {
+	if f.err != nil {
+		return nil, f.err
+	}
+
+	reminder, _ := args.(Args)
+	f.queued = append(f.queued, queued{args: reminder, at: opts.ScheduledAt})
+
+	return &rivertype.JobInsertResult{}, nil
+}
+
+// world is one booking (id 1, at testStart, SEQUENCE 0) and the reminder
+// node over it at testNow, following its events.
+type world struct {
+	t        *testing.T
+	bookings *fakeBookings
+	mailer   *fakeMailer
+	jobs     *fakeJobs
+	r        *Reminder
+}
+
+const bookingID = int64(1)
+
+func newWorld(t *testing.T) *world {
+	t.Helper()
+
+	w := &world{
+		t:        t,
+		bookings: &fakeBookings{bookings: map[int64]*booked{bookingID: {start: testStart}}},
+		mailer:   &fakeMailer{},
+		jobs:     &fakeJobs{},
+	}
+	w.r = New(w.bookings, w.mailer)
+	w.r.now = func() time.Time { return testNow }
+	w.r.Follow(w.bookings, w.jobs)
+
+	return w
+}
+
+// at moves the world's "now".
+func (w *world) at(now time.Time) {
+	w.r.now = func() time.Time { return now }
+}
+
+// schedule runs Schedule for id or fails the test.
+func (w *world) schedule(id int64) {
+	w.t.Helper()
+
+	err := w.r.Schedule(w.t.Context(), w.jobs, id)
+	if err != nil {
+		w.t.Fatal(err)
+	}
+}
+
+// runDue runs every queued reminder once, as River does when both the
+// old and the new times are past.
+func (w *world) runDue() {
+	w.t.Helper()
+
+	for _, job := range w.jobs.queued {
+		err := w.work(job.args)
+		if err != nil {
+			w.t.Fatal(err)
+		}
+	}
+}
+
+// work runs the reminder worker on those args.
+func (w *world) work(args Args) error {
+	return (&worker{reminder: w.r}).Work(w.t.Context(), &river.Job[Args]{JobRow: &rivertype.JobRow{}, Args: args})
+}
+
+// wantQueued fails unless exactly the one job (args, at) was queued.
+func (w *world) wantQueued(args Args, at time.Time) {
+	w.t.Helper()
+
+	if len(w.jobs.queued) != 1 || w.jobs.queued[0].args != args || !w.jobs.queued[0].at.Equal(at) {
+		w.t.Fatalf("queued %+v; want one %+v at %v", w.jobs.queued, args, at)
+	}
+}
+
+// wantNone fails if anything was queued.
+func (w *world) wantNone() {
+	w.t.Helper()
+
+	if len(w.jobs.queued) != 0 {
+		w.t.Fatalf("queued %+v; want nothing", w.jobs.queued)
+	}
+}
+
+func TestTheLeadIsTwentyFourHours(t *testing.T) {
+	t.Parallel()
+
+	if Lead != 24*time.Hour {
+		t.Fatalf("Lead = %v; want 24h (.:V8)", Lead)
+	}
+}
+
+func TestScheduleQueuesTheReminderAtStartLessTwentyFourHours(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.schedule(bookingID)
+	w.wantQueued(Args{ID: bookingID}, testStart.Add(-24*time.Hour))
+}
+
+func TestScheduleQueuesOneForABookingMadeExactlyTwentyFourHoursAhead(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.at(testStart.Add(-24 * time.Hour))
+	w.schedule(bookingID)
+	w.wantQueued(Args{ID: bookingID}, testStart.Add(-24*time.Hour))
+}
+
+func TestScheduleQueuesNothingForABookingMadeLessThanTwentyFourHoursAhead(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.at(testStart.Add(-23 * time.Hour))
+	w.schedule(bookingID)
+	w.wantNone()
+}
+
+func TestScheduleQueuesNothingForACancelledBooking(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.cancel()
+	w.schedule(bookingID)
+	w.wantNone()
+}
+
+func TestScheduleQueuesNothingForNoBooking(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.schedule(missingID)
+	w.wantNone()
+}
+
+func TestScheduleQueuesNothingForABookingGoneBeforeItsMailIsRead(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.mailGone = true
+	w.schedule(bookingID)
+	w.wantNone()
+}
+
+func TestScheduleReportsEachFailingStep(t *testing.T) {
+	t.Parallel()
+
+	cases := map[string]func(*world){
+		"reminder: find: boom":  func(w *world) { w.bookings.findErr = errBoom },
+		"reminder: read: boom":  func(w *world) { w.bookings.mailErr = errBoom },
+		"reminder: queue: boom": func(w *world) { w.jobs.err = errBoom },
+	}
+	for want, breaks := range cases {
+		w := newWorld(t)
+		breaks(w)
+
+		err := w.r.Schedule(t.Context(), w.jobs, bookingID)
+		if !errors.Is(err, errBoom) || err.Error() != want {
+			t.Errorf("Schedule() = %v; want %q", err, want)
+		}
+	}
+}
+
+func TestFollowingSchedulesOnBooked(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.announce(t, booking.Booked)
+	w.wantQueued(Args{ID: bookingID}, testStart.Add(-24*time.Hour))
+}
+
+func TestFollowingSchedulesAtTheNewStartOnRescheduled(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.move(testStart.Add(24 * time.Hour))
+	w.bookings.announce(t, booking.Rescheduled)
+	w.wantQueued(Args{ID: bookingID, Sequence: 1}, testStart)
+}
+
+func TestFollowingSchedulesNothingOnCancelled(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.cancel()
+	w.bookings.announce(t, booking.Cancelled)
+	w.wantNone()
+}
+
+func TestFollowingIgnoresAnEventItDoesNotKnow(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.announce(t, "noted.booking")
+	w.wantNone()
+}
+
+func TestEndToEndMailsTheReminderOnce(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.announce(t, booking.Booked)
+	w.runDue()
+
+	if w.mailer.count() != 1 || w.mailer.kinds[0] != mail.Reminder || w.mailer.sent[0].Email != bookerEmail {
+		t.Fatalf("sent %v %+v; want one reminder to booker and owner (.:V8)", w.mailer.kinds, w.mailer.sent)
+	}
+}
+
+func TestEndToEndMailsOnceAfterARescheduleTheOldReminderVoid(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.announce(t, booking.Booked)
+	w.bookings.move(testStart.Add(24 * time.Hour))
+	w.bookings.announce(t, booking.Rescheduled)
+	w.runDue()
+
+	if w.mailer.count() != 1 || w.mailer.sent[0].Sequence != 1 {
+		t.Fatalf("sent %+v; want only the moved booking's reminder (reminder:V2)", w.mailer.sent)
+	}
+}
+
+func TestEndToEndMailsOnceAfterAMoveAwayAndBack(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.announce(t, booking.Booked)
+	w.bookings.move(testStart.Add(24 * time.Hour))
+	w.bookings.announce(t, booking.Rescheduled)
+	w.bookings.move(testStart)
+	w.bookings.announce(t, booking.Rescheduled)
+	w.runDue()
+
+	if w.mailer.count() != 1 || w.mailer.sent[0].Sequence != 2 {
+		t.Fatalf("sent %+v; want one reminder, at SEQUENCE 2 (rails reminder README)", w.mailer.sent)
+	}
+}
+
+func TestEndToEndMailsNothingAfterACancel(t *testing.T) {
+	t.Parallel()
+
+	w := newWorld(t)
+	w.bookings.announce(t, booking.Booked)
+	w.bookings.cancel()
+	w.bookings.announce(t, booking.Cancelled)
+	w.runDue()
+
+	if w.mailer.count() != 0 {
+		t.Fatalf("sent %+v; want nothing (reminder:V1)", w.mailer.sent)
+	}
+}
+
+func TestScheduleQueuesARiverJobOnTheReminderQueueAtItsTime(t *testing.T) {
+	t.Parallel()
+
+	pool, _ := testdb.Pool(t)
+
+	jobs, err := river.NewClient(riverpgxv5.New(pool), &river.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// Far ahead, so no running worker takes it; the id is this test's own.
+	start := time.Date(2040, 1, 7, 9, 0, 0, 0, time.UTC)
+	id := int64(4040)
+	w := newWorld(t)
+	w.bookings.bookings[id] = &booked{start: start, sequence: 3}
+
+	err = w.r.Schedule(t.Context(), jobs, id)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var (
+		queue, kind string
+		at          time.Time
+		raw         []byte
+	)
+
+	err = pool.QueryRow(t.Context(), `DELETE FROM river_job WHERE kind = 'reminder' AND (args->>'id')::bigint = $1
+		RETURNING queue, kind, scheduled_at, args`, id).Scan(&queue, &kind, &at, &raw)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var args Args
+
+	want := Args{ID: id, Sequence: 3}
+
+	err = json.Unmarshal(raw, &args)
+	if err != nil || queue != Queue || kind != Queue || !at.Equal(start.Add(-Lead)) || args != want {
+		t.Fatalf("river_job %s %s at %v args %s (%v); want reminder at start - 24 h with id and SEQUENCE",
+			queue, kind, at, raw, err)
+	}
+}

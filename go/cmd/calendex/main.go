@@ -8,6 +8,7 @@ import (
 	"calendex/internal/booking"
 	"calendex/internal/calendar"
 	"calendex/internal/mail"
+	"calendex/internal/reminder"
 	"calendex/internal/web"
 	"cmp"
 	"context"
@@ -34,6 +35,7 @@ const (
 	shutdownTimeout = 10 * time.Second
 	magicLinkJobs   = 2 // workers on the auth magic-link queue.
 	noticeJobs      = 5 // workers on the booking notice queue.
+	reminderJobs    = 2 // workers on the reminder queue.
 )
 
 // exit ends the process; tests swap it to read the status main gives.
@@ -48,6 +50,7 @@ var listen = new(net.ListenConfig).Listen //nolint:gochecknoglobals // the seam 
 var queues = map[string]river.QueueConfig{
 	auth.MagicLinkQueue: {MaxWorkers: magicLinkJobs},
 	booking.NoticeQueue: {MaxWorkers: noticeJobs},
+	reminder.Queue:      {MaxWorkers: reminderJobs},
 }
 
 func main() {
@@ -160,14 +163,21 @@ func wire(pool *pgxpool.Pool, getenv func(string) string) (nodes, error) {
 	n.cal = calendar.New(calendar.ConfigFromEnv(getenv), pool)
 	n.book = booking.New(booking.ConfigFromEnv(getenv), pool, booking.Deps{Hours: hours, Calendar: n.cal, Mailer: mailer})
 
+	remind := reminder.New(n.book, mailer)
+
 	workers := river.NewWorkers()
 	n.signIn.AddWorkers(workers)
 	n.book.AddWorkers(workers)
+	remind.AddWorkers(workers)
 
 	n.jobs, err = river.NewClient(riverpgxv5.New(pool), &river.Config{Queues: queues, Workers: workers})
 	if err != nil {
 		return nodes{}, fmt.Errorf("jobs: %w", err)
 	}
+
+	// Reminder follows booking's committed changes; booking never names
+	// reminder (go/internal C1, rails reminder README).
+	remind.Follow(n.book, n.jobs)
 
 	return n, nil
 }

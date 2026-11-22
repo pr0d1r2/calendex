@@ -98,8 +98,8 @@ T4|x|`bench/contract`: shared HTTP contract suite from §I|V1
 T5|x|`rails` scaffold: app shell, packwerk, gate rows from `docs/RUBY.md`|C1,C10
 T6|x|`rails` waves: mail → auth → availability, calendar → slots → booking → reminder|C11
 T7|x|reconcile root spec w/ Rails; freeze|C9,C11
-T8|.|`phoenix` scaffold & waves, same order as T6|C1,C10,C11
-T9|.|`go` scaffold & waves, same order as T6|C1,C10,C11
+T8|x|`phoenix` scaffold & waves, same order as T6|C1,C10,C11
+T9|x|`go` scaffold & waves, same order as T6|C1,C10,C11
 T10|.|k6 scenarios: slot page, single booking, 50-way race; LiveView join row|V1,V2
 T11|.|runs: ≥ 5 per scenario per build, medians & spread, configs, machine, versions|C8
 T12|.|parity table Ruby → Elixir → Go, gaps & upstream issues|C12
