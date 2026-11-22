@@ -42,7 +42,7 @@ V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
 id|status|task|cites
 T1|x|event types CRUD|V1
 T2|x|weekly rules & overrides|V1,V2
-T3|.|question key per README (B1)|V1
+T3|x|question key per README (B1)|V1
 
 ## §B BUGS
 

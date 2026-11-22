@@ -6,7 +6,7 @@ module Availability
   # root §I `answers[<q>]`), stored as [{key, label, required}] with the
   # string keys jsonb reads back. The admin form edits them as text: one
   # label per line, a trailing `*` marks a required one; the key is the
-  # label parameterized with `_`.
+  # label as `key` reads it (B1).
   module Questions
     KEY = /\A[a-z0-9_]+\z/
     public_constant :KEY
@@ -38,7 +38,16 @@ module Availability
     def question(line)
       required = line.end_with?(::Availability::Questions::REQUIRED)
       label = line.delete_suffix(::Availability::Questions::REQUIRED).strip
-      { key: label.parameterize(separator: '_'), label:, required: }.stringify_keys
+      { key: key(label), label:, required: }.stringify_keys
+    end
+
+    # The answer key for a label (availability README): lowercased,
+    # transliterated to ASCII (NFD, marks dropped, then I18n's table for the
+    # letters NFD leaves whole; any other letter is `?`), every run of other
+    # characters turned into `_` and trimmed of `_`. "" when nothing is left.
+    def key(label)
+      bare = label.downcase.unicode_normalize(:nfd).gsub(/\p{Mn}/, '')
+      ::I18n.transliterate(bare, locale: :en).gsub(/[^a-z0-9]+/, '_').delete_prefix('_').delete_suffix('_')
     end
 
     # One line of the admin form's text for a stored question.
