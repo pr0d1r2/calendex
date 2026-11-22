@@ -67,6 +67,15 @@ EOF
   [ "$(grep -c '^run --quiet -e TARGET=http://localhost:3101 /' "$calls")" -eq 2 ]
 }
 
+@test "RACE_OUT keeps each run's k6 summary and row beside the stem" {
+  RACE_OUT="$BATS_TEST_TMPDIR/out/race" run bash "$script" go 2
+  [ "$status" -eq 0 ]
+  stem="$BATS_TEST_TMPDIR/out/race"
+  grep -q "^run --quiet --summary-export $stem-1.json -e ROW_JSON=$stem-1.row.json -e TARGET=http://localhost:3103 $race$" "$calls"
+  grep -q "^run --quiet --summary-export $stem-2.json -e ROW_JSON=$stem-2.row.json -e TARGET=http://localhost:3103 $race$" "$calls"
+  ! grep -q "CANCEL=.*summary-export\|summary-export.*CANCEL=" "$calls"
+}
+
 @test "a failed cancel fails the script" {
   export FAKE_CANCEL_STATUS=99
   run bash "$script" rails 1

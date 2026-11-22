@@ -43,6 +43,9 @@ setup() {
     *"/up"*) if [ -n "${STUB_UP:-}" ] || [ -f "$UP" ]; then printf 200; else printf 000; fi ;;
     *) printf 0.050 ;;
   esac'
+  # The calendar connect (bench/connect-calendar.sh): logs, fails on STUB_NO_CONNECT.
+  stub connect-calendar 'log; [ -z "${STUB_NO_CONNECT:-}" ]'
+  export BENCH_CONNECT="$bin/connect-calendar"
   PATH="$bin:$PATH"
 }
 
@@ -128,4 +131,21 @@ teardown() {
   [ "$status" -eq 1 ]
   [[ "$output" == *"exited before /up answered 200"* ]]
   [ ! -f "$BENCH_TMP/go.pid" ]
+}
+
+@test "the calendar is connected once the server is up, and the config says so" {
+  run bash "$script" go
+  [ "$status" -eq 0 ]
+  start=$(grep -n '^calendex-go env ' "$CALLS" | cut -d: -f1)
+  connect=$(grep -n '^connect-calendar go$' "$CALLS" | cut -d: -f1)
+  [ "$start" -lt "$connect" ]
+  grep -q '^| calendar | connected through the fake OAuth' "$BENCH_RESULTS/config-go.md"
+}
+
+@test "a failed calendar connect fails the run and names stop.sh" {
+  STUB_NO_CONNECT=1 run bash "$script" rails
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"calendar connect failed"* ]]
+  [[ "$output" == *"bench/stop.sh rails"* ]]
+  [ ! -f "$BENCH_RESULTS/config-rails.md" ]
 }

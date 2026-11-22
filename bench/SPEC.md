@@ -22,12 +22,14 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 - C2: `seed.sql` loads same data into any build DB (`.:V12`): 3 event types, weekly rules Mon–Fri 09:00–17:00 `Europe/Warsaw`, 200 bookings.
 - C3: 1 build running at a time; others stopped; ≥ 5 runs per scenario; report median & spread (min, max).
 - C4: result dir `results/<date>/` holds k6 JSON summaries, `machine.md` (model, OS, cores, RAM), `versions.md`, each build's server config.
+- C5: p95 budget 200 ms (D20): peak = top rate w/ p95 ≤ 200, errors ≤ 1 %.
 
 ## §I INTERFACES
 
 - file: `contract/*.js` HTTP contract suite (1 VU, every check ! pass).
-- file: `slots.js`, `booking.js`, `race.js` (50 VUs, 1 slot), `liveview_join.js`.
+- file: `slots.js`, `booking.js`, `race.js` (50 VUs, 1 slot), `liveview_join.js`, `load.js`.
 - file: `seed.sql`, `run.sh <build>`, `stop.sh <build>`, `schema-check.sh` (`.:V12`), `results/config-<build>.md`, `effort.md`, `results/<date>/`.
+- file: `bench.sh [--smoke] [runs]`, `connect-calendar.sh`, `fake-google.sh`.
 
 ## §V INVARIANTS
 
@@ -46,10 +48,10 @@ V4: `tests.md` per build: examples, test:code LOC, suite time serial & parallel,
 id|status|task|cites
 T1|x|contract suite from root §I|V1
 T2|x|seed & run script|C2,C3
-T3|.|load scenarios|V2
-T4|.|results layout & publish|V3
+T3|x|load scenarios; smoke ∀ build|V2,C5
+T4|.|results layout & publish; open until real run|V3
 T5|~|contract: magic link from ∀ owner mail, ⊥ newest; contract week ⊥ `seed.sql` bookings|V1
-T6|.|bench runs connect each build's calendar (fake OAuth) & fake Google at 50 ms ∴ `.:V5` HTTP cost counts|V3
+T6|x|bench runs connect each build's calendar (fake OAuth) & fake Google at 50 ms ∴ `.:V5` HTTP cost counts|V3
 
 ## §B BUGS
 

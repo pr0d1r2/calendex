@@ -34,7 +34,11 @@ trap 'rm -f "$log"' EXIT
 failed=0
 for run in $(seq 1 "$runs"); do
   status=0
-  k6 run --quiet -e "TARGET=$target" "$here/race.js" >"$log" 2>&1 || status=$?
+  # RACE_OUT=<stem> (bench/bench.sh) keeps each run's k6 JSON summary as
+  # <stem>-<run>.json and its row as <stem>-<run>.row.json (bench:T4).
+  out=()
+  [ -z "${RACE_OUT:-}" ] || out=(--summary-export "$RACE_OUT-$run.json" -e "ROW_JSON=$RACE_OUT-$run.row.json")
+  k6 run --quiet ${out[@]+"${out[@]}"} -e "TARGET=$target" "$here/race.js" >"$log" 2>&1 || status=$?
   echo "run $run: $(grep -m1 '^race ' "$log" || echo 'race no summary')"
   grep -o 'unexpected=[0-9]*' "$log" | sort | uniq -c | sed 's/^/  /' || true
   [ "$status" -eq 0 ] || failed=1
