@@ -15,6 +15,4 @@ pr0d1r2/nix-cargo-release|2026-11-22
 pr0d1r2/nix-hk|2026-11-22
 jdx/expr-rs|2026-11-22
 panva/jose|2026-11-22
-# crates.io index, named in every Cargo.lock source line; names.sh reads
-# rust-lang/crates.io-index as rust-lang/crates (its repo pattern stops at a dot).
-rust-lang/crates|2026-11-22
+rust-lang/crates.io-index|2026-11-22

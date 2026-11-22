@@ -44,7 +44,9 @@ while IFS='|' read -r repo date || [ -n "$repo" ]; do
   allowed+=("$repo")
 done <"$allow"
 
-repo_re='github(\.com/|:)([A-Za-z0-9_.-]+/[A-Za-z0-9_-]+)'
+# Repo names may hold dots (crates.io-index), so the name part allows them;
+# a trailing dot is sentence punctuation, not part of the name (B3).
+repo_re='github(\.com/|:)([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]*[A-Za-z0-9_-])'
 owner_re='"owner": *"([A-Za-z0-9_.-]+)"'
 lock_re='"repo": *"([A-Za-z0-9_.-]+)"'
 status=0

@@ -84,3 +84,14 @@ setup() {
   [ "$status" -eq 1 ]
   [ "$output" = "f.md:1: private name (denylist entry 1)" ]
 }
+
+@test "repository name with a dot is read whole, trailing dot is not" {
+  printf 'owner/public.io|2026-11-25\n' >>allow
+  printf 'see %s/owner/public.io and %s/owner/public.\n' "$gh" "$gh" >f.md
+  run bash "$script" f.md
+  [ "$status" -eq 0 ]
+  printf 'see %s/owner/public.io-x\n' "$gh" >g.md
+  run bash "$script" g.md
+  [ "$status" -eq 1 ]
+  [ "$output" = 'g.md:1: repository `owner/public.io-x` is not in scripts/public-repos.txt' ]
+}
