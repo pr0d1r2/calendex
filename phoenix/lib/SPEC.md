@@ -4,6 +4,18 @@
 
 hub of phoenix product nodes; dependency graph below = wave order (`.:C10`, `.:C11`).
 
+## §F FEDERATION
+
+dir|owns|⊥owns|tokens
+mail|SMTP delivery, mail templates, `.ics` builder|other nodes' tables & pages|-
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
+self|phoenix/lib|hub: 7 product nodes
+
 ## §N NAV
 
 rel|path|lens
