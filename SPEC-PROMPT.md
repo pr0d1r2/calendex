@@ -1,0 +1,144 @@
+DRAFT INPUT
+
+Paradigm: paradigm d771b5a (no tag yet), with the Ruby language page
+(`docs/RUBY.md`) for the Rails build. There is no Elixir language page
+yet; this repository is expected to write the first one. This file states
+only the product and its deviations.
+
+# calendex
+
+A minimal, self-hosted scheduling page: one owner publishes a few kinds of
+call, people pick a free slot, and both sides get the booking. Built twice
+from one spec, first in Rails, then in Phoenix LiveView, and both builds
+are published so they can be compared side by side.
+
+# Problem and goals
+
+The owner takes many short calls with recruiters and hiring teams. Hosted
+schedulers solve this, but they are someone else's product, branded as
+theirs, and they say nothing about how a stack behaves under load. The
+owner wants:
+
+- a working scheduler for real calls, live in the Rails build first
+- the same product, rebuilt in Phoenix LiveView from the same spec, and
+  brought to production parity, so it can replace the Rails build
+- both builds open source, on the owner's own domain
+- a published, reproducible comparison of the two: runtime performance
+  (latency, throughput, memory under load), and agent effort and defects
+  caught while building each one from the same spec
+- the Elixir build doubles as public evidence of production Elixir work
+
+The owner expects the Elixir build to be clearly faster. The comparison
+must be built so it can disprove that, not only confirm it.
+
+Branding comes later. Until then the UI is plain and functional.
+
+# Naming
+
+- `calendex`: calendar plus index. Short, says what it is, not a
+  `-lith` name (local deviation: a product, not a fleet tool).
+- Availability, 2026-11-22:
+  - GitHub `pr0d1r2/calendex`: free
+    (`gh repo view pr0d1r2/calendex` fails with "Could not resolve").
+  - `gh search repos calendex`: 10 or more unrelated repositories, all
+    with 0 stars; none is a scheduler in active use.
+  - rubygems.org `calendex`: free (`/api/v1/gems/calendex.json` returns
+    404).
+  - hex.pm `calendex`: free (`/api/packages/calendex` returns 404).
+- Rejected: any name built on a hosted scheduler's brand, to stay clear
+  of its trademark.
+
+# Survey (2026-11-22)
+
+- cal.com (`calcom/cal.com`): the reference open source scheduler, 50,363
+  stars, last push 2026-11-13. Recount with
+  `gh repo view calcom/cal.com --json stargazerCount,licenseInfo,pushedAt`.
+  It is a multi-tenant product with teams, routing and many integrations,
+  far beyond what one owner needs. calendex copies its core flow, not its
+  scope.
+- The core flow every scheduler shares, and the scope of this repository:
+  event types, weekly availability, slot computation against existing
+  busy time, a public booking page, confirmation, cancel and reschedule
+  links, calendar invites.
+
+# Product sketch
+
+Single owner. Nobody else signs up.
+
+- Owner: signs in, edits weekly availability (per weekday, time ranges,
+  in the owner's time zone), date overrides (a day off, extra hours),
+  and event types (name, slug, duration, buffer before and after,
+  minimum notice, booking horizon, location or video link, a few
+  questions).
+- Booker: opens `/<event-slug>`, sees free slots in their own time zone,
+  picks one, gives name, email and answers, gets a confirmation page and
+  an email with an `.ics` invite, plus cancel and reschedule links.
+- Owner gets the same booking by email and in a bookings list.
+- Slots exclude existing bookings and, if decided, the owner's busy time
+  from an external calendar.
+- No double booking, even under concurrent requests for the same slot.
+
+# Config sketch
+
+Environment only, the same names in both builds:
+
+    CALENDEX_HOST=cal.example.com
+    CALENDEX_OWNER_EMAIL=...
+    CALENDEX_TIME_ZONE=Europe/Warsaw
+    DATABASE_URL=...
+    SMTP_URL=...
+
+# Decisions, round 1 (2026-11-22): the owner's stated intent
+
+1. Two builds of one product: Rails first, Phoenix LiveView second. Local.
+2. Rails build: Rails 8 with Hotwire. Elixir build: Phoenix with
+   LiveView, Ecto and Oban, in the same shape (server-rendered, one
+   database, background jobs in the database). Local.
+3. Minimal functionality only: enough to book real calls with
+   recruiters. Local.
+4. The Rails build goes to production first and books the owner's real
+   calls. Local.
+5. The Elixir build reaches production parity with the Rails build and
+   may replace it. Local.
+6. Both builds are open source. Local.
+7. Hosted on the owner's own domain. Local.
+8. No branding until both builds work; plain UI. Local.
+9. Both builds are compared side by side and the comparison is
+   published. Local.
+10. The Elixir build is expected to feed a paradigm Elixir language
+    page. Candidate.
+
+# Non-goals
+
+- Teams, round-robin, routing forms, payments, workflows, analytics.
+- Multi-tenant sign-up.
+- A native mobile app.
+- Branding before parity.
+
+# Prior art and rejected designs
+
+- Run cal.com itself: rejected, it is far larger than needed and teaches
+  nothing about either stack.
+- Use a hosted scheduler: rejected, see Problem and goals.
+
+# Open questions
+
+1. Layout: one repository with a shared product spec at the root and one
+   node per build (`rails/`, `phoenix/`), or two repositories that share
+   a spec by reference?
+2. External calendar: read the owner's busy time from Google Calendar
+   (and write bookings into it), or stand alone with `.ics` invites only?
+3. Video link: a Google Meet link created per booking, or a fixed link
+   per event type?
+4. Database: PostgreSQL for both builds (fair comparison), or each
+   stack's default (SQLite for Rails 8)?
+5. Owner sign-in: a single password from the environment, a magic link
+   by email, or Google sign-in?
+6. Hosting: which machine or provider, and is it deployed through nix?
+   Which domain and subdomain?
+7. Comparison method: which load tool, which scenarios (slot page,
+   booking under contention), which numbers are published, and on what
+   hardware?
+8. Licence: MIT, as the rest of the public fleet?
+9. Emails: which SMTP provider, and is a reminder before the call in
+   scope?
