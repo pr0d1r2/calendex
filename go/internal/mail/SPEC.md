@@ -13,6 +13,7 @@ up|go/internal|hub: 7 product nodes
 self|go/internal/mail|SMTP delivery, mail templates, `.ics` builder
 sib|go/internal/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
 sib|go/internal/availability|event types, weekly rules, date overrides, their admin pages
+sib|go/internal/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
 
 ## §I INTERFACES
 

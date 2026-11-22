@@ -10,6 +10,7 @@ dir|owns|⊥owns|tokens
 mail|SMTP delivery, mail templates, `.ics` builder|other nodes' tables & pages|-
 auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard|other nodes' tables & pages|-
 availability|event types, weekly rules, date overrides, their admin pages|other nodes' tables & pages|-
+calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google|other nodes' tables & pages|-
 
 ## §N NAV
 
