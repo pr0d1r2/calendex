@@ -59,6 +59,11 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v cargo >/dev/null 2>&1 || { echo 'rustfmt: cargo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v cargo-fmt >/dev/null 2>&1 || { echo 'rustfmt: cargo-fmt is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo fmt --check) || { echo 'rustfmt: Rust not formatted' >&2; exit 1; }"
     fix = "(cd fixtures && cargo fmt)"
   }
+  ["mix-format"] {
+    glob = List("phoenix/**/*.ex", "phoenix/**/*.exs")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'mix-format: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix format --check-formatted || { echo 'mix-format: Elixir or HEEx not formatted (phoenix C5)' >&2; exit 1; }"
+    fix = "cd phoenix && mix format"
+  }
   ["typos"] {
     glob = List("**/*")
     check = "command -v typos >/dev/null 2>&1 || { echo 'typos: typos is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; typos --force-exclude {{files}} || { echo 'typos: misspelling; fix it or teach .typos.toml' >&2; exit 1; }"
@@ -142,6 +147,29 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("rails/**/*.rb", "rails/**/*.rake", "rails/**/*.erb", "rails/**/package.yml")
     check = #"command -v bundle >/dev/null 2>&1 || { echo 'packwerk-check: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec packwerk check || { echo 'packwerk-check: a pack reaches a pack its package.yml does not list, or another pack'\''s private constant (rails V4)' >&2; exit 1; }"#
   }
+  ["mix-compile"] {
+    glob = List("phoenix/**/*.ex", "phoenix/**/*.exs", "phoenix/mix.lock")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'mix-compile: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix compile --force --warnings-as-errors || { echo 'mix-compile: a compiler warning, or Boundary refused a call: a node reaches a node phoenix/lib C1 does not allow (phoenix V4, phoenix/lib V1)' >&2; exit 1; }"
+    env {
+      ["MIX_BUILD_ROOT"] = "_build/strict"
+    }
+  }
+  ["credo"] {
+    glob = List("phoenix/**/*.ex", "phoenix/**/*.exs")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'credo: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix credo --strict || { echo 'credo: Credo finding; every check is on, a disabled one carries its reason in .credo.exs (phoenix C5)' >&2; exit 1; }"
+  }
+  ["sobelow"] {
+    glob = List("phoenix/**/*.ex", "phoenix/**/*.exs", "phoenix/mix.lock", "phoenix/.sobelow-conf")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'sobelow: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix sobelow --config || { echo 'sobelow: security finding; an accepted one goes in .sobelow-conf with its reason (phoenix C5)' >&2; exit 1; }"
+  }
+  ["dialyzer"] {
+    glob = List("phoenix/**/*.ex", "phoenix/mix.exs", "phoenix/mix.lock")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'dialyzer: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix dialyzer --quiet || { echo 'dialyzer: Dialyzer finding: a call, a return or a @spec disagrees with the code (phoenix C5)' >&2; exit 1; }"
+  }
+  ["excellent-migrations"] {
+    glob = List("phoenix/priv/repo/migrations/*.exs")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'excellent-migrations: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix excellent_migrations.check_safety || { echo 'excellent-migrations: a migration step is unsafe on a live table (phoenix C5)' >&2; exit 1; }"
+  }
   ["mth-fmt"] {
     glob = List("**/SPEC.md")
     check = #"command -v mth >/dev/null 2>&1 || { echo 'mth-fmt: mth is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (for f in {{files}}; do mth fmt --check "$f" || exit 1; done) || { echo 'mth-fmt: SPEC.md is hard-wrapped or over the line cap' >&2; exit 1; }"#
@@ -179,6 +207,18 @@ steps: Mapping<String, Config.Step> = new {
   ["licenses"] {
     glob = List("rails/Gemfile.lock", "rails/config/licenses.yml")
     check = #"command -v bundle >/dev/null 2>&1 || { echo 'licenses: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rake gate:licenses || { echo 'licenses: a bundled gem'\''s licence is not on config/licenses.yml (rails C5)' >&2; exit 1; }"#
+  }
+  ["mix-deps-audit"] {
+    glob = List("phoenix/mix.lock")
+    check = "command -v env >/dev/null 2>&1 || { echo 'mix-deps-audit: env is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE mix deps.audit || { echo 'mix-deps-audit: a dependency has a known vulnerability (phoenix C5)' >&2; exit 1; }"
+  }
+  ["hex-audit"] {
+    glob = List("phoenix/mix.lock")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'hex-audit: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix hex.audit || { echo 'hex-audit: a dependency is retired by its maintainers (phoenix C5)' >&2; exit 1; }"
+  }
+  ["mix-licenses"] {
+    glob = List("phoenix/mix.lock", "phoenix/lib/mix/tasks/gate.licenses.ex")
+    check = #"command -v mix >/dev/null 2>&1 || { echo 'mix-licenses: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix gate.licenses || { echo 'mix-licenses: a dependency'\''s licence is not on the allow-list in lib/mix/tasks/gate.licenses.ex (phoenix C5)' >&2; exit 1; }"#
   }
   ["no-stash"] {
     check = #"command -v grep >/dev/null 2>&1 || { echo 'no-stash: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; ! grep -nE 'stash *= *(true|"git"|"patch-file")' hk.pkl || { echo 'no-stash: hk.pkl stashes in a hook; parallel worktrees share git stash (paradigm/V15)' >&2; exit 1; }"#
@@ -244,5 +284,23 @@ push: Mapping<String, Config.Step> = new {
   ["rspec"] {
     glob = List("rails/**/*.rb", "rails/**/*.erb", "rails/**/*.yml", "rails/.rspec", "rails/Gemfile.lock")
     check = "command -v rm >/dev/null 2>&1 || { echo 'rspec: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v bundle >/dev/null 2>&1 || { echo 'rspec: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 spec packs/*/spec || { echo 'rspec: a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)' >&2; exit 1; }"
+  }
+  ["phoenix-schema"] {
+    glob = List("phoenix/priv/repo/**/*.exs", "phoenix/priv/repo/structure.sql")
+    check = #"command -v rm >/dev/null 2>&1 || { echo 'phoenix-schema: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v mix >/dev/null 2>&1 || { echo 'phoenix-schema: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'phoenix-schema: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && export CALENDEX_DATABASE="calendex_phoenix_schema_check${CALENDEX_WORKER:-}" && rm -f tmp/structure-from-empty.sql && mix ecto.drop --quiet && mix ecto.create --quiet && mix ecto.migrate --quiet && mix ecto.dump --quiet -d tmp/structure-from-empty.sql && diff -u priv/repo/structure.sql tmp/structure-from-empty.sql || { echo 'phoenix-schema: migrating an empty database does not reproduce priv/repo/structure.sql; regenerate it with `mix ecto.dump` (phoenix C5, root V12)' >&2; exit 1; }"#
+  }
+  ["prod-compile"] {
+    glob = List("phoenix/**/*.ex", "phoenix/config/*.exs", "phoenix/mix.exs", "phoenix/mix.lock")
+    check = "command -v mix >/dev/null 2>&1 || { echo 'prod-compile: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && mix compile --warnings-as-errors || { echo 'prod-compile: production does not compile without the dev and test deps (phoenix C7)' >&2; exit 1; }"
+    env {
+      ["MIX_ENV"] = "prod"
+    }
+  }
+  ["coveralls"] {
+    glob = List("phoenix/**/*.ex", "phoenix/**/*.exs", "phoenix/coveralls.json", "phoenix/mix.lock", "phoenix/lib/SPEC.md")
+    check = "command -v rm >/dev/null 2>&1 || { echo 'coveralls: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v mix >/dev/null 2>&1 || { echo 'coveralls: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && rm -rf cover && mix coveralls || { echo 'coveralls: a test failed, or line coverage fell under 100% (phoenix V2)' >&2; exit 1; }"
+    env {
+      ["MIX_ENV"] = "test"
+    }
   }
 }

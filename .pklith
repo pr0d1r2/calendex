@@ -67,6 +67,56 @@ rspec|test|-|rails/**/*.rb, rails/**/*.erb, rails/**/*.yml, rails/.rspec, rails/
 #   paradigm docs/RUBY.md; no job class exists yet. Land with the first job.
 # TODO js-lint-and-mirror: app/javascript holds only the Stimulus and Turbo
 #   bootstrap; no JS linter or test runner without a Node build (rails C3).
+#
+# phoenix build (phoenix:T1, phoenix:C5 = the rails rows above mapped one by
+# one; bench/parity.md holds the map and every gap). Every row runs inside
+# phoenix/ through Mix (nix `-`: the flake's Elixir), on the whole app, each
+# reading its config from phoenix/: .formatter.exs, .credo.exs,
+# .sobelow-conf, coveralls.json, mix.exs, lib/mix/tasks/gate.licenses.ex.
+# hk runs steps in parallel, so a row writes only under _build/, cover/ or
+# tmp/, never a tracked file another row reads (rails B3); mix-compile builds
+# in its own _build/strict, so --force never rewrites beams another row reads.
+# rubocop -> mix-format + credo; reek, flog, flay -> credo's design checks,
+# ABCSize and DuplicatedCode; brakeman -> sobelow; packwerk validate and
+# check -> mix-compile (the Boundary compiler refuses an unknown dep, a cycle
+# and a forbidden call); bundler-audit -> mix-deps-audit + hex-audit;
+# licenses -> mix-licenses; rails-schema -> phoenix-schema; eager-load ->
+# prod-compile; rspec -> coveralls. dialyzer, mix-compile's warnings and
+# excellent-migrations have no rails row (bench/parity.md, root V17).
+mix-format|format|-|phoenix/**/*.ex, phoenix/**/*.exs|cd phoenix && mix format --check-formatted|cd phoenix && mix format|-|Elixir or HEEx not formatted (phoenix C5)
+mix-compile|lint|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/mix.lock|cd phoenix && mix compile --force --warnings-as-errors|-|MIX_BUILD_ROOT=_build/strict|a compiler warning, or Boundary refused a call: a node reaches a node phoenix/lib C1 does not allow (phoenix V4, phoenix/lib V1)
+credo|lint|-|phoenix/**/*.ex, phoenix/**/*.exs|cd phoenix && mix credo --strict|-|-|Credo finding; every check is on, a disabled one carries its reason in .credo.exs (phoenix C5)
+sobelow|lint|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/mix.lock, phoenix/.sobelow-conf|cd phoenix && mix sobelow --config|-|-|security finding; an accepted one goes in .sobelow-conf with its reason (phoenix C5)
+dialyzer|lint|-|phoenix/**/*.ex, phoenix/mix.exs, phoenix/mix.lock|cd phoenix && mix dialyzer --quiet|-|-|Dialyzer finding: a call, a return or a @spec disagrees with the code (phoenix C5)
+excellent-migrations|lint|-|phoenix/priv/repo/migrations/*.exs|cd phoenix && mix excellent_migrations.check_safety|-|-|a migration step is unsafe on a live table (phoenix C5)
+mix-deps-audit|supply|-|phoenix/mix.lock|cd phoenix && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE mix deps.audit|-|-|a dependency has a known vulnerability (phoenix C5)
+hex-audit|supply|-|phoenix/mix.lock|cd phoenix && mix hex.audit|-|-|a dependency is retired by its maintainers (phoenix C5)
+mix-licenses|supply|-|phoenix/mix.lock, phoenix/lib/mix/tasks/gate.licenses.ex|cd phoenix && mix gate.licenses|-|-|a dependency's licence is not on the allow-list in lib/mix/tasks/gate.licenses.ex (phoenix C5)
+phoenix-schema|test|-|phoenix/priv/repo/**/*.exs, phoenix/priv/repo/structure.sql|cd phoenix && export CALENDEX_DATABASE="calendex_phoenix_schema_check${CALENDEX_WORKER:-}" && rm -f tmp/structure-from-empty.sql && mix ecto.drop --quiet && mix ecto.create --quiet && mix ecto.migrate --quiet && mix ecto.dump --quiet -d tmp/structure-from-empty.sql && diff -u priv/repo/structure.sql tmp/structure-from-empty.sql|-|-|migrating an empty database does not reproduce priv/repo/structure.sql; regenerate it with `mix ecto.dump` (phoenix C5, root V12)
+prod-compile|test|-|phoenix/**/*.ex, phoenix/config/*.exs, phoenix/mix.exs, phoenix/mix.lock|cd phoenix && mix compile --warnings-as-errors|-|MIX_ENV=prod|production does not compile without the dev and test deps (phoenix C7)
+coveralls|test|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/coveralls.json, phoenix/mix.lock, phoenix/lib/SPEC.md|cd phoenix && rm -rf cover && mix coveralls|-|MIX_ENV=test|a test failed, or line coverage fell under 100% (phoenix V2)
+#
+# rails rows with no honest phoenix equivalent yet (phoenix C5), each for its
+# reason; bench/parity.md names the candidate tool:
+# TODO heex-lint (erb-lint): HEEx has no linter. mix format's HTMLFormatter
+#   and LiveView's compile-time template checks catch layout and unknown
+#   attributes, not erb_lint's rules. Templates stay in ~H inside .ex files,
+#   so credo, coverage and the mirror tests reach them.
+# TODO database-consistency: no Ecto tool compares schemas with the database
+#   (nullability, lengths, unique indexes against validations). Land with a
+#   new tool, or a test per schema, with the first node that has one.
+# TODO branch-and-method-coverage (rspec): ExCoveralls measures lines only;
+#   the Erlang cover tool has no branch or function counter.
+# TODO deps-nix (rails gemset-nix): phoenix C1 vendors mix.lock through
+#   deps_nix, but the dev shell fetches Hex packages into deps/; a sync row
+#   needs deps_nix wired into the flake (nix node) first.
+# TODO query-budget: a per-test query budget via Ecto telemetry needs tests
+#   that query; land with the first node that has a schema.
+# TODO job-queue-check (rails job-queue-cop): one queue per Oban worker
+#   (phoenix C4) is a custom Credo check; no worker exists yet. Land with the
+#   first worker.
+# TODO js-lint-and-mirror: priv/static/assets/app.js only connects LiveView;
+#   no JS linter or test runner without a Node build (rails C3 likewise).
 
 ## rules
 id|kind|select|target|except
@@ -106,6 +156,11 @@ rails-reminder-spec|exists|rails/packs/reminder/app/**/*.rb|rails/packs/reminder
 rails-reminder-orphan|orphan|rails/packs/reminder/spec/**/*_spec.rb|rails/packs/reminder/app/{dir\|strip:rails/packs/reminder/spec}/{stem\|chop:_spec}.rb|rails/**/*.erb_spec.rb
 rails-reminder-view-spec|exists|rails/packs/reminder/app/**/*.erb|rails/packs/reminder/spec/{dir\|strip:rails/packs/reminder/app}/{stem}.erb_spec.rb|-
 rails-reminder-view-orphan|orphan|rails/packs/reminder/spec/**/*.erb_spec.rb|rails/packs/reminder/app/{dir\|strip:rails/packs/reminder/spec}/{stem\|chop:_spec}|-
+# phoenix mirror tests, both ways (phoenix V3): one pair covers the shells
+# and every node, since a node's lib/<node>/ mirrors to test/<node>/. HEEx
+# lives in ~H inside .ex files, so no view rule is needed.
+phoenix-lib-test|exists|phoenix/lib/**/*.ex|phoenix/test/{dir\|strip:phoenix/lib}/{stem}_test.exs|-
+phoenix-lib-orphan|orphan|phoenix/test/**/*_test.exs|phoenix/lib/{dir\|strip:phoenix/test}/{stem\|chop:_test}.ex|phoenix/test/support/**
 
 ## types
 type|checks|min|exempt
@@ -176,3 +231,20 @@ path:rails/app/javascript/**/*.js|-|-|Stimulus and Turbo bootstrap from their in
 path:rails/app/assets/**/*.css|-|-|one comment line served as is by Propshaft (rails C3); no CSS linter in the dev shell
 path:rails/public/*|-|-|static error pages and robots.txt Rails serves as is
 keep|-|-|empty-directory placeholders for each pack's app/ and spec/ (rails C2)
+# phoenix build (phoenix:T1).
+path:phoenix/lib/**/*.ex|mix-format, mix-compile, credo, sobelow, dialyzer, prod-compile, coveralls|-|-
+path:phoenix/test/**/*.ex|mix-format, mix-compile, credo, sobelow, coveralls|-|-
+path:phoenix/test/**/*.exs|mix-format, credo, sobelow, coveralls|-|-
+path:phoenix/config/*.exs|mix-format, mix-compile, credo, sobelow, prod-compile, coveralls|-|-
+path:phoenix/priv/repo/migrations/*.exs|mix-format, mix-compile, credo, sobelow, excellent-migrations, phoenix-schema, coveralls|-|-
+path:phoenix/priv/repo/structure.sql|phoenix-schema|-|-
+path:phoenix/mix.exs|mix-format, mix-compile, credo, sobelow, dialyzer, prod-compile, coveralls|-|-
+path:phoenix/mix.lock|mix-compile, sobelow, dialyzer, mix-deps-audit, hex-audit, mix-licenses, prod-compile, coveralls|-|-
+path:phoenix/.formatter.exs|mix-format, mix-compile, credo, sobelow, coveralls|-|-
+path:phoenix/.credo.exs|mix-format, mix-compile, credo, sobelow, coveralls|-|-
+path:phoenix/.sobelow-conf|sobelow|-|-
+path:phoenix/coveralls.json|json-parse, coveralls|-|-
+path:phoenix/lib/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-nav, sherd-budget, coveralls|-|-
+path:phoenix/priv/static/assets/app.js|-|-|connects LiveView only; no JS linter or runner without a Node build, recorded as a TODO row above
+path:phoenix/priv/static/assets/app.css|-|-|plain CSS served as is (no asset build); no CSS linter in the dev shell
+path:phoenix/priv/static/robots.txt|-|-|static file Plug.Static serves as is
