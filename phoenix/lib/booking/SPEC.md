@@ -10,7 +10,7 @@ rel|path|lens
 up|.|-
 up|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
 up|phoenix/lib|hub: 7 product nodes
-self|phoenix/lib/booking|-
+self|phoenix/lib/booking|`bookings` table, booker pages, booking create \| cancel \| reschedule, admin bookings list, event-insert job
 sib|phoenix/lib/mail|SMTP delivery, mail templates, `.ics` builder
 sib|phoenix/lib/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
 sib|phoenix/lib/availability|event types, weekly rules, date overrides, their admin pages

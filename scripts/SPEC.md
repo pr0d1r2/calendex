@@ -18,9 +18,9 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 
 ## §C CONSTRAINTS
 
-- C1: ∀ gate row in `.pklith`, rendered by `pklith`; hand edits to `hk.pkl` ⊥.
+- C1: ∀ gate row in `.pklith`, rendered by `pklith`.
 - C2: name guard reads `.private/denylist` (git-excluded) + employer & offer names; refuses commit & push (`.:V14`).
-- C3: build rows live w/ build (`rails`, `phoenix`, `go` §C), wired here.
+- C3: build rows per build §C, wired here.
 
 ## §I INTERFACES
 
@@ -46,3 +46,5 @@ T3|.|effort recorder|-
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|`names.sh` sought denylist in worktree root ∴ worktree commits refused (root B2)|`.:V14`
+B2|2026-11-22|`names.sh` repo pattern cut at dot: `crates.io-index` → `crates` (root B3)|`.:V14`

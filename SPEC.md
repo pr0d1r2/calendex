@@ -109,6 +109,4 @@ T15|.|cross-language learnings → `bench/parity.md` after each build's waves; p
 
 id|date|cause|fix
 B1|2026-11-22|spec-run node writer added 2nd `§N` to 6 nodes that became parents; mth & sherd passed, markdownlint MD024 caught it|V15
-B2|2026-11-22|`scripts/names.sh` read `.private/denylist` from worktree root; linked worktrees have none ∴ every wave commit refused|V14
-B3|2026-11-22|`scripts/names.sh` repo pattern stopped at a dot ∴ `rust-lang/crates.io-index` read as `rust-lang/crates`, allowlisted under wrong name|V14
-B4|2026-11-22|wave workers share 1 PostgreSQL & fixed test DB names ∴ parallel runs overwrite each other; `CALENDEX_WORKER` suffix from dev shell|C11
+B5|2026-11-22|unescaped `\|` in `booking` §F owns cell split the row ∴ sherd saw ⊥ `booking` node in 3 hubs; `mth check` & `sherd validate` passed, `sherd check` advisory only|-

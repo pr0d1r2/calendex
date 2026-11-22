@@ -15,6 +15,7 @@ sib|go/internal/mail|SMTP delivery, mail templates, `.ics` builder
 sib|go/internal/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
 sib|go/internal/availability|event types, weekly rules, date overrides, their admin pages
 sib|go/internal/slots|pure slot computation
+sib|go/internal/booking|`bookings` table, booker pages, booking create \| cancel \| reschedule, admin bookings list, event-insert job
 sib|go/internal/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES

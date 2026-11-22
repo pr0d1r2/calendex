@@ -15,6 +15,7 @@ sib|phoenix/lib/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout
 sib|phoenix/lib/availability|event types, weekly rules, date overrides, their admin pages
 sib|phoenix/lib/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
 sib|phoenix/lib/slots|pure slot computation
+sib|phoenix/lib/booking|`bookings` table, booker pages, booking create \| cancel \| reschedule, admin bookings list, event-insert job
 sib|phoenix/lib/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES
