@@ -4,6 +4,22 @@
 
 Phoenix LiveView build of root spec, copies `rails` product, nodes & gate (`.:C11`, D22).
 
+## §F FEDERATION
+
+dir|owns|⊥owns|tokens
+lib|hub: 7 product nodes|build wiring (`phoenix` root)|-
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+self|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
+sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
+sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
+sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
+sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
+sib|rails|rails build: Rails 8, Hotwire, Solid Queue
+
 ## §N NAV
 
 rel|path|lens
