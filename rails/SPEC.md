@@ -4,6 +4,21 @@
 
 Rails 8 build of root spec; model for `phoenix` & `go` (`.:C11`).
 
+## §F FEDERATION
+
+dir|owns|⊥owns|tokens
+packs|hub: 7 product nodes|build wiring (`rails` root)|-
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+self|rails|rails build: Rails 8, Hotwire, Solid Queue
+sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
+sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
+sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
+sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
+
 ## §N NAV
 
 rel|path|lens

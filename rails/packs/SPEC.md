@@ -1,0 +1,34 @@
+# SPEC
+
+## §G GOAL
+
+hub of rails product nodes; dependency graph below = wave order (`.:C10`, `.:C11`).
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|rails|rails build: Rails 8, Hotwire, Solid Queue
+self|rails/packs|hub: 7 product nodes
+
+## §C CONSTRAINTS
+
+- C1: deps (node → may use): mail → -; auth → mail; availability → auth; calendar → auth; slots → availability; booking → slots, calendar, mail; reminder → booking, mail
+- C2: graph acyclic; enforced by packwerk `package.yml`.
+
+## §V INVARIANTS
+
+V1: boundary tool config = C1 graph exactly.
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M2 | hub config | T1 | V1 green |
+
+id|status|task|cites
+T1|.|boundary config from C1|V1
+
+## §B BUGS
+
+id|date|cause|fix
