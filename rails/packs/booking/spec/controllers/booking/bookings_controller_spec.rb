@@ -91,6 +91,18 @@ require_relative '../../support/booking'
       expect(response).to(have_http_status(:conflict))
     end
 
+    it 'is 409, not 500, when every try of the insert deadlocks (40P01, booking B2)' do
+      allow(::Booking::Booking).to(receive(:create!).and_raise(::ActiveRecord::Deadlocked, 'deadlock detected'))
+      book
+      expect([response.status, response.body]).to(match([409, include('no longer free')]))
+    end
+
+    it 'tries a deadlocked insert 3 times (booking B2)' do
+      allow(::Booking::Booking).to(receive(:create!).and_raise(::ActiveRecord::Deadlocked, 'deadlock detected'))
+      book
+      expect(::Booking::Booking).to(have_received(:create!).exactly(3).times)
+    end
+
     it 'is 404 for an unknown slug' do
       post '/nothing-here/bookings', params: fields
       expect(response).to(have_http_status(:not_found))

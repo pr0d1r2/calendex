@@ -146,4 +146,84 @@ require_relative '../../support/booking'
         .to(raise_error(::ActiveRecord::ExclusionViolation))
     end
   end
+
+  # Two racing writes of overlapping ranges can each wait on the other's
+  # uncommitted row in the exclusion check; PostgreSQL then aborts one with
+  # 40P01 (.:V2, booking B2). The write runs again, 3 tries in all.
+  describe 'a deadlocked write (40P01, booking B2)' do
+    let(:form) { ::Booking::Request.new(start_at: start.iso8601, tz: 'UTC', name: 'Ada', email: 'ada@example.com') }
+
+    # Makes the first `times` calls of receiver.method raise Deadlocked.
+    def deadlock(receiver, method, times)
+      raises = ::Array.new(times) { proc { raise(::ActiveRecord::Deadlocked) } }
+      allow(receiver).to(receive(method).and_wrap_original { |call, **fields| (raises.shift || call).call(**fields) })
+    end
+
+    it 'books on the third try of the insert' do
+      deadlock(described_class, :create!, 2)
+      expect { described_class.book!(offering, form) }
+        .to(change(described_class, :count).by(1))
+    end
+
+    it 'raises Deadlocked after the third' do
+      deadlock(described_class, :create!, 3)
+      expect { described_class.book!(offering, form) }
+        .to(raise_error(::ActiveRecord::Deadlocked))
+    end
+
+    it 'moves on the third try of the update, length and sequence kept' do
+      booking = ::BookingSpec.book(offering, start)
+      deadlock(booking, :update!, 2)
+      booking.move_to(start + 2.hours)
+      expect(booking.reload.slice(:start_at, :end_at, :sequence).values).to(eq([start + 2.hours, start + 2.5.hours, 1]))
+    end
+
+    it 'raises Deadlocked after the third try of the move' do
+      booking = ::BookingSpec.book(offering, start)
+      deadlock(booking, :update!, 3)
+      expect { booking.move_to(start + 2.hours) }
+        .to(raise_error(::ActiveRecord::Deadlocked))
+    end
+  end
+
+  # The real 40P01: two transactions on their own connections, each holding
+  # one uncommitted row and then inserting over the other's. The exclusion
+  # check makes each wait on the other; PostgreSQL aborts one (booking B2).
+  describe 'PostgreSQL breaking an exclusion-check deadlock', :race do
+    self.use_transactional_tests = false
+
+    before { empty }
+    after { empty }
+
+    # Empties the table this example commits to.
+    def empty = ::ApplicationRecord.connection.truncate_tables('bookings')
+
+    # One racer on its own thread and connection: nil when it committed,
+    # else the class of the error it raised.
+    def holder(gate, mine, theirs) = ::Thread.new { outcome { cross(gate, mine, theirs) } }
+
+    # nil when the block ran, else the class of what it raised.
+    def outcome
+      yield && nil
+    rescue ::ActiveRecord::ActiveRecordError => e
+      e.class
+    end
+
+    # One transaction: a row at `mine`, held uncommitted until the other
+    # racer holds its own, then a row over `theirs`.
+    def cross(gate, mine, theirs)
+      described_class.transaction do
+        ::BookingSpec.book(offering, mine)
+        gate.tap(&:count_down).wait
+        ::BookingSpec.book(offering, theirs + 10.minutes)
+      end
+    end
+
+    it 'raises ActiveRecord::Deadlocked in one of them' do
+      gate = ::Concurrent::CountDownLatch.new(2)
+      later = start + 2.hours
+      outcomes = [holder(gate, start, later), holder(gate, later, start)].map(&:value)
+      expect(outcomes).to(contain_exactly(nil, ::ActiveRecord::Deadlocked))
+    end
+  end
 end

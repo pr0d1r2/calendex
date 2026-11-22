@@ -55,6 +55,11 @@ serve the same booker pages and hold the same rows.
 - A slot is free when it is in the computed slots right now (booking V2):
   the booking's local date in `tz` is computed with Google asked. The
   exclusion constraint settles a race between two such checks (409).
+  Two racing writes of overlapping ranges can each wait on the other's
+  uncommitted row in that check, and PostgreSQL aborts one with `40P01`
+  (`ActiveRecord::Deadlocked`): `Booking::Booking.retrying` runs the insert
+  or move again (3 tries), and a deadlock on the last try is 409 too, not
+  500 (B2; Phoenix `Commit.run/2`).
 - Cancel is idempotent: a second cancel answers 303 and sends nothing. A
   cancelled booking cannot be rescheduled: GET and POST reschedule answer
   `303 /b/:token`. A reschedule keeps the booking's length and buffers and
