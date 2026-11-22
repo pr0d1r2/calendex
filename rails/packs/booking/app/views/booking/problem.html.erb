@@ -1,0 +1,6 @@
+<%# locals: (message:) -%>
+<% content_for(:title, t('booking.problem.title')) %>
+<main>
+  <p id="problem"><%= message %></p>
+  <p><%= link_to(t('booking.problem.back'), root_path) %></p>
+</main>

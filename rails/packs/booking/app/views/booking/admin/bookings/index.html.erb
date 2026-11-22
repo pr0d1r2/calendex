@@ -1,0 +1,40 @@
+<%# locals: (bookings:, titles:) -%>
+<% content_for(:title, t('.title')) %>
+<% zone = ::Availability.time_zone %>
+<header>
+  <nav id="admin-nav" aria-label="<%= t('.nav') %>">
+    <%= link_to(t('.event_types'), '/admin/event_types') %>
+    <%= link_to(t('.availability'), '/admin/availability') %>
+    <%= link_to(t('.overrides'), '/admin/overrides') %>
+    <%= link_to(t('.calendar'), '/admin/calendar') %>
+  </nav>
+  <%= render('auth/logout') %>
+</header>
+<main>
+  <h1><%= t('.heading') %></h1>
+  <% if bookings.empty? %>
+    <p id="no-bookings"><%= t('.none') %></p>
+  <% else %>
+    <table id="bookings">
+      <thead>
+        <tr>
+          <th><%= t('.when', zone:) %></th>
+          <th><%= t('.what') %></th>
+          <th><%= t('.who') %></th>
+          <th><%= t('.status') %></th>
+        </tr>
+      </thead>
+      <tbody>
+        <% bookings.each do |booking| %>
+          <tr id="booking-<%= booking.id %>">
+            <% finish = l(booking.end_at.in_time_zone(zone), format: :booking_clock) %>
+            <td><%= l(booking.start_at.in_time_zone(zone), format: :booking_moment) %>-<%= finish %></td>
+            <td><%= titles[booking.event_type_id] || t('booking.untitled') %></td>
+            <td><%= booking.name %> &lt;<%= mail_to(booking.email) %>&gt;</td>
+            <td><%= booking.cancelled? ? t('.cancelled') : t('.active') %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+  <% end %>
+</main>

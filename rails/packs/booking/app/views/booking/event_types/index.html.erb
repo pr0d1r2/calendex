@@ -1,0 +1,17 @@
+<%# locals: (offerings:) -%>
+<% content_for(:title, t('.title')) %>
+<main>
+  <h1><%= t('.heading') %></h1>
+  <% if offerings.empty? %>
+    <p id="no-event-types"><%= t('.none') %></p>
+  <% else %>
+    <ul id="event-types">
+      <% offerings.each do |offering| %>
+        <li id="event-type-<%= offering.slug %>">
+          <%= link_to(offering.name, event_type_path(offering.slug)) %>
+          <%= t('booking.minutes', count: offering.duration_min) %>
+        </li>
+      <% end %>
+    </ul>
+  <% end %>
+</main>

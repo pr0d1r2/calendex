@@ -6,10 +6,10 @@
 require 'etc'
 
 production = ::ENV.fetch('RAILS_ENV', 'development') == 'production'
-threads_count = Integer(::ENV.fetch('RAILS_MAX_THREADS', 3), 10)
+threads_count = Integer(::ENV.fetch('RAILS_MAX_THREADS', '3'), 10)
 threads threads_count, threads_count
-port Integer(::ENV.fetch('PORT', 3101), 10)
-workers Integer(::ENV.fetch('WEB_CONCURRENCY', production ? ::Etc.nprocessors : 0), 10)
+port Integer(::ENV.fetch('PORT', '3101'), 10)
+workers Integer(::ENV.fetch('WEB_CONCURRENCY', (production ? ::Etc.nprocessors : 0).to_s), 10)
 preload_app!
 
 plugin :tmp_restart

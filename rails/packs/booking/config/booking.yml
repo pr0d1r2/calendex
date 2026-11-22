@@ -1,0 +1,12 @@
+# The booking pack's settings from root §I env, read once at boot by
+# config/initializers/booking.rb (the one place booking reads ENV). The
+# booker's /b/:token link in mail is on this local server (root C3, §I
+# port), never the request Host header. `contract_seed` lets db/seeds.rb
+# load the contract suite's seed; never in test, where `parallel:setup`
+# seeds every worker database and specs build their own rows.
+shared:
+  base_url: http://localhost:<%= ENV.fetch("PORT", "3101") %>
+  contract_seed: true
+
+test:
+  contract_seed: false

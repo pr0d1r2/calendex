@@ -4,6 +4,8 @@ enforce_dependencies: strict
 enforce_privacy: strict
 dependencies:
   - .
+  - packs/auth
+  - packs/availability
   - packs/slots
   - packs/calendar
   - packs/mail
