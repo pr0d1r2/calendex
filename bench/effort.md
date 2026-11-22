@@ -40,3 +40,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-13 | go | reminder | 55 | 0 | 0 | 45 min | contract 50/50; go build complete; tests use an in-memory Bookings (arch-lint applies to tests), real end to end in `cmd/calendex` |
 | 2026-11-22 | backprop | rails | booking (B7) + bench race | 90 | 2 | 0 | 27 min | HTTP race reproduced 40P01 on Rails (1/10 runs at 2 workers → 49 × 500); fixed, 50/50 runs clean; `bench/race.js` + `run-race.sh`; flaky coverage traced to calendar `show.html.erb` (16.67% in one parallel merge) |
 | 2026-11-22 | wave-14 | - | bench (T2 + V12 check) | 75 | 0 | 0 | 20 min | one `seed.sql` for every build; contract 50/50 ×3 in production mode; V12: Go = Rails, Phoenix differs on 18 timestamp declarations (`timestamp` vs `timestamp(6)`) |
+| 2026-11-22 | backprop | phoenix | B2 timestamp(6) | 23 | 1 | 0 | 6 min | schema check: all three product schemas equal (root V12) |
