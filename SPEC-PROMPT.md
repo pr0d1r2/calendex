@@ -115,6 +115,13 @@ Environment only, the same names in both builds:
     own `SPEC.md`, and `bench/` holds the comparison. Closes open
     question 1. Local.
 
+12. Google Calendar is the owner's calendar of record. Both builds read
+    busy time through the free/busy API before offering slots, and write
+    each booking into it as an event with a Google Meet link, which the
+    booker's invite carries. Recorded cassettes stand in for Google in
+    tests and in the benchmark, so both builds see the same responses.
+    Closes open questions 2 and 3. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -131,10 +138,8 @@ Environment only, the same names in both builds:
 # Open questions
 
 1. Layout. Closed by decision 11.
-2. External calendar: read the owner's busy time from Google Calendar
-   (and write bookings into it), or stand alone with `.ics` invites only?
-3. Video link: a Google Meet link created per booking, or a fixed link
-   per event type?
+2. External calendar. Closed by decision 12.
+3. Video link. Closed by decision 12.
 4. Database: PostgreSQL for both builds (fair comparison), or each
    stack's default (SQLite for Rails 8)?
 5. Owner sign-in: a single password from the environment, a magic link
