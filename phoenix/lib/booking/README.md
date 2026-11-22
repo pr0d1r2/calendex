@@ -33,7 +33,21 @@ what the Phoenix build had to choose where Rails did not already fix it.
   overlapping ranges can each wait on the other's uncommitted row in the
   exclusion check, and PostgreSQL aborts one with `40P01`: `Commit.run/2`
   runs that transaction again (3 tries, then taken), so a race answers
-  409, not 500 (B2; Rails maps only `ExclusionViolation`). Cancel is one
+  409, not 500 (B2; Rails maps only `ExclusionViolation`). Those waits
+  form cycles PostgreSQL breaks only after `deadlock_timeout` (1 s), so
+  the insert's and the move's transaction first run, for every UTC
+  calendar date d that the padded range `[start_at - buffer_before,
+  end_at + buffer_after)` touches, ascending (a move: the old and the
+  new range's dates together, each once), the same SQL as Rails and Go
+  (root V2, root B8, B3; `Bookings.lock_days/1`):
+
+  ```sql
+  SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))
+  -- $1 = d as 'YYYY-MM-DD'
+  ```
+
+  Overlapping writes then queue on a shared date; the retry stays. The
+  in-process race no longer exhausts the test pool. Cancel is one
   `UPDATE ... WHERE cancelled_at IS NULL` (Rails: a row lock), so only
   one of two concurrent cancels queues mail.
 - Job: `Calendex.Booking.NoticeJob`, Oban queue `booking_notice` (limit

@@ -48,3 +48,4 @@ T4|x|admin bookings list|-
 id|date|cause|fix
 B1|2026-11-22|`.:V2` constraint: insert waits on open txn w/ overlapping row ∴ async sandbox tests same time deadlock|factory: 1 day per test process
 B2|2026-11-22|HTTP race 1 × 303, 49 × 500: overlapping inserts wait on each other ∴ PG 40P01, unmapped; gate green|`Commit.run` retries txn, then 409 (V1)
+B3|2026-11-22|root B8|day locks

@@ -25,6 +25,50 @@ defmodule Calendex.Booking.Bookings do
   def find(id) when is_integer(id), do: Repo.get(Record, id)
   def find(_id), do: nil
 
+  # One statement per UTC date, the same SQL in every build (root V2,
+  # root B8, booking B3).
+  @lock_sql "SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))"
+
+  @doc "The day lock statement, its one parameter the date as `YYYY-MM-DD`."
+  @spec lock_sql() :: String.t()
+  def lock_sql, do: @lock_sql
+
+  @doc """
+  Takes the transaction's advisory lock of every UTC date the padded
+  intervals touch, ascending: an insert or a move runs it as its
+  transaction's first statements, so overlapping writes queue on a
+  shared date instead of waiting on each other in the exclusion check
+  until PostgreSQL breaks the cycle (root B8). The locks end with the
+  transaction. Answers the dates locked.
+  """
+  @spec lock_days([interval()]) :: [Date.t()]
+  def lock_days(intervals) do
+    dates = days(intervals)
+    Enum.each(dates, &Repo.query!(@lock_sql, [Date.to_iso8601(&1)]))
+    dates
+  end
+
+  @doc "The UTC dates the end-exclusive intervals touch, ascending, each once."
+  @spec days([interval()]) :: [Date.t()]
+  def days(intervals) do
+    intervals
+    |> Enum.flat_map(&dates_of/1)
+    |> Enum.uniq()
+    |> Enum.sort(Date)
+  end
+
+  defp dates_of({from, to}) do
+    last =
+      to
+      |> DateTime.add(-1, :microsecond)
+      |> DateTime.to_date()
+
+    from
+    |> DateTime.to_date()
+    |> Date.range(last)
+    |> Enum.to_list()
+  end
+
   @doc "The range the exclusion constraint guards: buffers included (.:V2)."
   @spec padded(Record.t()) :: interval()
   def padded(%Record{} = booking) do
