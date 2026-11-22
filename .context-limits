@@ -3,77 +3,81 @@
 # lablith.
 #
 # A ceiling caps ENTRY COST: what a session loads before work begins. Set
-# 12% over measured, rounded up to 10, so ordinary edits fit
+# 25% over measured (owner, 2026-11-22), rounded up to 10, so ordinary edits fit
 # (paradigm/V12). Raising one is a reviewed commit with its reason; a node
 # that would pass its cap splits instead.
 #
 # MEASURED 2026-11-22 at the spec run: file rows with `itok estimate --bpe`,
 # chain rows with `sherd budget`.
+#
+# RE-MEASURED 2026-11-22 after B5 regenerated every §N with the booking
+# line, at 25% headroom by owner decision: 12% left no room for a wave's
+# choices and bug rows.
 
 # Files
-SPEC.md                                  3300
-bench/SPEC.md                            750
-fixtures/SPEC.md                         760
-go/SPEC.md                               1030
-go/internal/SPEC.md                      540
-go/internal/auth/SPEC.md                 460
-go/internal/availability/SPEC.md         530
-go/internal/booking/SPEC.md              610
-go/internal/calendar/SPEC.md             510
-go/internal/mail/SPEC.md                 460
-go/internal/reminder/SPEC.md             400
-go/internal/slots/SPEC.md                450
-nix/SPEC.md                              650
-phoenix/SPEC.md                          1060
-phoenix/lib/SPEC.md                      530
-phoenix/lib/auth/SPEC.md                 460
-phoenix/lib/availability/SPEC.md         540
-phoenix/lib/booking/SPEC.md              610
-phoenix/lib/calendar/SPEC.md             510
-phoenix/lib/mail/SPEC.md                 470
-phoenix/lib/reminder/SPEC.md             400
-phoenix/lib/slots/SPEC.md                450
-rails/SPEC.md                            1040
-rails/packs/SPEC.md                      530
-rails/packs/auth/SPEC.md                 460
-rails/packs/availability/SPEC.md         530
-rails/packs/booking/SPEC.md              610
-rails/packs/calendar/SPEC.md             510
-rails/packs/mail/SPEC.md                 460
-rails/packs/reminder/SPEC.md             400
-rails/packs/slots/SPEC.md                450
-scripts/SPEC.md                          600
+SPEC.md                                  4040
+bench/SPEC.md                            920
+fixtures/SPEC.md                         950
+go/SPEC.md                               940
+go/internal/SPEC.md                      550
+go/internal/auth/SPEC.md                 550
+go/internal/availability/SPEC.md         640
+go/internal/booking/SPEC.md              710
+go/internal/calendar/SPEC.md             610
+go/internal/mail/SPEC.md                 560
+go/internal/reminder/SPEC.md             490
+go/internal/slots/SPEC.md                550
+nix/SPEC.md                              790
+phoenix/SPEC.md                          970
+phoenix/lib/SPEC.md                      540
+phoenix/lib/auth/SPEC.md                 560
+phoenix/lib/availability/SPEC.md         640
+phoenix/lib/booking/SPEC.md              720
+phoenix/lib/calendar/SPEC.md             610
+phoenix/lib/mail/SPEC.md                 560
+phoenix/lib/reminder/SPEC.md             490
+phoenix/lib/slots/SPEC.md                550
+rails/SPEC.md                            1010
+rails/packs/SPEC.md                      540
+rails/packs/auth/SPEC.md                 630
+rails/packs/availability/SPEC.md         640
+rails/packs/booking/SPEC.md              720
+rails/packs/calendar/SPEC.md             610
+rails/packs/mail/SPEC.md                 560
+rails/packs/reminder/SPEC.md             490
+rails/packs/slots/SPEC.md                550
+scripts/SPEC.md                          740
 
 # Chains
-.                                        3010
-bench                                    3540
-fixtures                                 3560
-go                                       3600
-go/internal                              3800
-go/internal/auth                         4060
-go/internal/availability                 4130
-go/internal/booking                      4200
-go/internal/calendar                     4110
-go/internal/mail                         4060
-go/internal/reminder                     4000
-go/internal/slots                        4050
-nix                                      3440
-phoenix                                  3630
-phoenix/lib                              3830
-phoenix/lib/auth                         4090
-phoenix/lib/availability                 4170
-phoenix/lib/booking                      4230
-phoenix/lib/calendar                     4140
-phoenix/lib/mail                         4090
-phoenix/lib/reminder                     4030
-phoenix/lib/slots                        4080
-rails                                    3610
-rails/packs                              3810
-rails/packs/auth                         4070
-rails/packs/availability                 4150
-rails/packs/booking                      4210
-rails/packs/calendar                     4120
-rails/packs/mail                         4080
-rails/packs/reminder                     4010
-rails/packs/slots                        4060
-scripts                                  3400
+.                                        3560
+bench                                    4250
+fixtures                                 4250
+go                                       4220
+go/internal                              4450
+go/internal/auth                         4730
+go/internal/availability                 4820
+go/internal/booking                      4890
+go/internal/calendar                     4790
+go/internal/mail                         4740
+go/internal/reminder                     4670
+go/internal/slots                        4730
+nix                                      4070
+phoenix                                  4260
+phoenix/lib                              4480
+phoenix/lib/auth                         4770
+phoenix/lib/availability                 4850
+phoenix/lib/booking                      4930
+phoenix/lib/calendar                     4820
+phoenix/lib/mail                         4770
+phoenix/lib/reminder                     4700
+phoenix/lib/slots                        4760
+rails                                    4230
+rails/packs                              4460
+rails/packs/auth                         4820
+rails/packs/availability                 4840
+rails/packs/booking                      4910
+rails/packs/calendar                     4810
+rails/packs/mail                         4760
+rails/packs/reminder                     4690
+rails/packs/slots                        4740
+scripts                                  3970
