@@ -195,7 +195,15 @@ Environment only, the same names in both builds:
     upstream as an issue on the tool that owns it (pklith for gate rows,
     sherd for nodes, the fleet's mutation tool for mutation, paradigm for the Elixir
     page), as the Ruby rows were. The parity table is part of the
-    published result. Feeds decision 10. Local.
+    published result. Feeds decision 10. Local. Amended by decision 24:
+    pklith and paradigm are asked now.
+
+24. Elixir tooling is asked for upstream now, not after the Phoenix
+    gate is green: pklith#162 asks for an `elixir` catalog fragment,
+    paradigm#50 asks for `docs/ELIXIR.md` and is labelled `hold` until
+    the Phoenix node has a green gate, and the fleet's mutation tool gets an Elixir
+    milestone in its own spec. sherd and xenolith are asked only when
+    the Phoenix build hits their gap. Amends decision 23. Local.
 
 # Non-goals
 
