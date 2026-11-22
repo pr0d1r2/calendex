@@ -10,9 +10,28 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "event_types", comment: "What the owner offers to book (availability §I)", force: :cascade do |t|
+    t.string "slug", null: false, comment: "Booker path /:slug, [a-z0-9-]+, unique"
+    t.string "name", null: false, comment: "Title shown to the booker"
+    t.integer "duration_min", null: false, comment: "Meeting length in minutes, 5..480"
+    t.integer "buffer_before_min", default: 0, null: false, comment: "Free minutes kept before"
+    t.integer "buffer_after_min", default: 0, null: false, comment: "Free minutes kept after"
+    t.integer "min_notice_min", default: 0, null: false, comment: "Earliest start, minutes from now"
+    t.integer "horizon_days", default: 60, null: false, comment: "Latest start, days from today"
+    t.jsonb "questions", default: [], null: false, comment: "Booker questions: [{key, label, required}]"
+    t.boolean "active", default: true, null: false, comment: "Listed on / and bookable"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["slug"], name: "index_event_types_on_slug", unique: true
+    t.check_constraint "buffer_before_min >= 0 AND buffer_after_min >= 0 AND min_notice_min >= 0", name: "event_types_minutes_not_negative"
+    t.check_constraint "duration_min >= 5 AND duration_min <= 480", name: "event_types_duration_range"
+    t.check_constraint "horizon_days >= 1", name: "event_types_horizon_positive"
+    t.check_constraint "slug::text ~ '^[a-z0-9-]+$'::text", name: "event_types_slug_format"
+  end
 
   create_table "login_tokens", comment: "Owner magic-link tokens, SHA-256 only (.:V9)", force: :cascade do |t|
     t.string "token_sha256", limit: 64, null: false, comment: "Hex SHA-256 of the mailed token"

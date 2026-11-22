@@ -1,0 +1,5 @@
+# The availability pack's settings from root §I env, read once at boot by
+# config/initializers/availability.rb (the one place availability reads
+# ENV). The default zone is the contract suite's (bench/contract).
+shared:
+  time_zone: <%= ENV.fetch("CALENDEX_TIME_ZONE", "Europe/Warsaw") %>
