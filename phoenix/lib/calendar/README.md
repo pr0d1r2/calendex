@@ -24,8 +24,9 @@ what the Phoenix build had to choose where Rails did not already fix it.
   (`GOOGLE_*`, redirect `http://localhost:$PORT/oauth/callback`, PORT
   default 3102), read through `Calendex.Calendar.Settings.get/0`.
   `Settings.override/1` replaces some for the calling process only;
-  tests point both bases at their own Bypass and shorten the timeout to
-  200 ms, so every test stays `async: true`. Controller tests run the
+  tests point both bases at their own Bypass, so every test stays
+  `async: true`; only a test that waits a timeout out shortens it to
+  200 ms (a shorter timeout everywhere flaked under `hk check --all`). Controller tests run the
   endpoint in the test process, so the override reaches them.
 - Encryption (.:V10): `Calendex.Calendar.Encrypted`, an Ecto type over
   `Plug.Crypto.MessageEncryptor` (XChaCha20-Poly1305, what Phoenix's
