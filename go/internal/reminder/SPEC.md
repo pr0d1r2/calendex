@@ -34,8 +34,8 @@ V2: reschedule → old reminder void, new one at new start − 24 h.
 | M4 | reminder node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|schedule & send|V1
-T2|.|reschedule & cancel paths|V2
+T1|x|schedule & send|V1
+T2|x|reschedule & cancel paths|V2
 
 ## §B BUGS
 
