@@ -95,3 +95,14 @@ setup() {
   [ "$status" -eq 1 ]
   [ "$output" = 'g.md:1: repository `owner/public.io-x` is not in scripts/public-repos.txt' ]
 }
+
+@test "re: entry matches a whole word only" {
+  printf 're:(^|[^a-z0-9])acme([^a-z0-9]|$)\n' >deny
+  printf 'webkitAcmeSelector stays\n' >f.md
+  run bash "$script" f.md
+  [ "$status" -eq 0 ]
+  printf 'ask Acme today\n' >g.md
+  run bash "$script" g.md
+  [ "$status" -eq 1 ]
+  [ "$output" = "g.md:1: private name (denylist entry 1)" ]
+}

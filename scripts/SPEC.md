@@ -48,3 +48,4 @@ T3|.|effort recorder|-
 id|date|cause|fix
 B1|2026-11-22|`names.sh` sought denylist in worktree root ∴ worktree commits refused (root B2)|`.:V14`
 B2|2026-11-22|`names.sh` repo pattern cut at dot: `crates.io-index` → `crates` (root B3)|`.:V14`
+B3|2026-11-22|denylist substring hit a browser API name inside vendored htmx; `re:` entries match whole words|`.:V14`

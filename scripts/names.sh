@@ -70,12 +70,19 @@ for file in "$@"; do
     n=$((n + 1))
     hit=0
     for i in ${entries[@]+"${!entries[@]}"}; do
-      if [[ $text == *"${entries[$i]}"* ]]; then
-        echo "$file:$n: private name (denylist entry $((i + 1)))"
-        hit=1
-        status=1
-        break
+      entry=${entries[$i]}
+      # A `re:` entry is an extended regex, so a name can be matched as a
+      # whole word (one matched inside an htmx API name); the rest match as
+      # plain substrings. nocasematch applies to both.
+      if [[ $entry == re:* ]]; then
+        [[ $text =~ ${entry#re:} ]] || continue
+      else
+        [[ $text == *"$entry"* ]] || continue
       fi
+      echo "$file:$n: private name (denylist entry $((i + 1)))"
+      hit=1
+      status=1
+      break
     done
     [ "$hit" -eq 1 ] && continue
     rest=$text
