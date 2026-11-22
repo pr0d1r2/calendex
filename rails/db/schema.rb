@@ -10,9 +10,17 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_100000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_200000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "calendar_credentials", comment: "Owner Google OAuth credentials, one row while connected (.:V10)", force: :cascade do |t|
+    t.text "refresh_token", null: false, comment: "Active Record Encryption ciphertext of the refresh token (.:V10)"
+    t.text "access_token", null: false, comment: "Bearer token for the calendar API"
+    t.datetime "expires_at", null: false, comment: "When Google said the access token expires"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+  end
 
   create_table "login_tokens", comment: "Owner magic-link tokens, SHA-256 only (.:V9)", force: :cascade do |t|
     t.string "token_sha256", limit: 64, null: false, comment: "Hex SHA-256 of the mailed token"

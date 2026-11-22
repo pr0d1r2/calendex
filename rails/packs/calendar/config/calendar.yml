@@ -1,0 +1,11 @@
+# The calendar pack's settings from root §I env, read once at boot by
+# config/initializers/calendar.rb (the one place calendar reads ENV).
+# Defaults are the local fake Google (root C5, §I port 3110), which serves
+# the API and OAuth on one host; real Google splits them, hence two bases.
+# The OAuth redirect is this local server (root C3), never the request Host.
+shared:
+  api_base: <%= ENV.fetch("GOOGLE_API_BASE", "http://localhost:3110") %>
+  oauth_base: <%= ENV.fetch("GOOGLE_OAUTH_BASE", "http://localhost:3110") %>
+  client_id: <%= ENV.fetch("GOOGLE_CLIENT_ID", "calendex-local") %>
+  client_secret: <%= ENV.fetch("GOOGLE_CLIENT_SECRET", "calendex-local-secret") %>
+  redirect_uri: http://localhost:<%= ENV.fetch("PORT", "3101") %>/oauth/callback
