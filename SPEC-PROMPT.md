@@ -1,4 +1,6 @@
-DRAFT INPUT
+HISTORICAL INPUT. This file was the prompt for the first ck:spec run,
+which landed SPEC.md and its node specs on 2026-11-22. They are the law
+now; where they differ from this file, they win.
 
 Paradigm: paradigm d771b5a (no tag yet), with the Ruby language page
 (`docs/RUBY.md`) for the Rails build. There is no Elixir language page
