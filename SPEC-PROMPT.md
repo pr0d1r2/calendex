@@ -327,5 +327,5 @@ the owner amends them.
 9. Emails. Provider closed by decision 19, reminder by decision 21.
 10. Verdict: which results mean "replace Rails with Phoenix", "replace
     Rails with Go", "keep Rails" or "no clear answer"? Thresholds on
-    runtime numbers, agent effort, defects and tooling gaps. Does not block the spec run; must
-    close before the comparison publishes.
+    runtime numbers, agent effort, defects and tooling gaps. Does not
+    block the spec run; must close before the comparison publishes.
