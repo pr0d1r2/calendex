@@ -1,0 +1,58 @@
+# frozen_string_literal: true
+
+# SPDX-License-Identifier: MIT
+module Booking
+  # A booked meeting (booking §I table). Times are UTC (.:V4). The exclusion
+  # constraint bookings_no_overlap refuses an active booking whose padded
+  # range overlaps another's (.:V2); callers rescue
+  # ActiveRecord::ExclusionViolation as "slot taken" (booking:V1).
+  class Booking < ::ApplicationRecord
+    validates :event_type_id, :start_at, :end_at, :buffer_before, :buffer_after, presence: true
+    validates :name, :email, :tz, presence: true, length: { maximum: 255 }
+    validates :token_sha256, presence: true, uniqueness: true, length: { is: 64 }
+    validates :sequence, numericality: { only_integer: true, greater_than_or_equal_to: 0 }
+    validates :answers, exclusion: { in: [nil] }
+
+    scope :active, -> { where(cancelled_at: nil) }
+
+    # Active bookings whose padded range may touch the time range: what the
+    # slot computation must keep free (.:V3).
+    scope :near, ->(range) { active.where('start_at < ? AND end_at > ?', range.end + 1.day, range.begin - 1.day) }
+
+    # Books the offering for a valid Booking::Request: [booking, raw token].
+    # Raises ActiveRecord::ExclusionViolation when the slot was taken.
+    def self.book!(offering, request)
+      token = ::Booking::Token.generate
+      fields = { **times(offering, request.start_time), **request.to_attributes, event_type_id: offering.id }
+      [create!(**fields, token_sha256: ::Booking::Token.digest(token)), token]
+    end
+
+    # The booking of a raw token, or nil.
+    def self.with_token(token) = find_by(token_sha256: ::Booking::Token.digest(token))
+
+    # Start, end and buffers of an offering's slot at that start.
+    def self.times(offering, start_at)
+      length, before, after = offering.to_h.values_at(:duration_min, :buffer_before_min, :buffer_after_min)
+      { start_at:, end_at: start_at + length.minutes, buffer_before: before.minutes, buffer_after: after.minutes }
+    end
+
+    # The range the exclusion constraint guards: buffers included (.:V2).
+    def padded = (start_at - buffer_before)...(end_at + buffer_after)
+
+    # Whether the booker cancelled it.
+    def cancelled? = cancelled_at.present?
+
+    # Whether its start has passed: the token is gone (.:V9, booking:V4).
+    def started?(now = ::Time.current) = start_at <= now
+
+    # Cancels it: true for the one call that did, under a row lock, false
+    # for every later or concurrent one.
+    def cancel = with_lock { !cancelled? && update!(cancelled_at: ::Time.current) }
+
+    # Moves it to start at that time, same length and buffers, SEQUENCE + 1
+    # (.:V7). Raises ActiveRecord::ExclusionViolation when taken.
+    def move_to(start_at)
+      update!(start_at:, end_at: start_at + (end_at - self.start_at), sequence: sequence + 1)
+    end
+  end
+end

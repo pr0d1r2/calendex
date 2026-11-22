@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_200300) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_210458) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
 
@@ -23,6 +23,30 @@ ActiveRecord::Schema[8.1].define(version: 2026_11_25_200300) do
     t.index ["weekday", "start_time"], name: "index_availability_rules_on_weekday_and_start_time"
     t.check_constraint "start_time < end_time", name: "availability_rules_start_before_end"
     t.check_constraint "weekday >= 0 AND weekday <= 6", name: "availability_rules_weekday_range"
+  end
+
+  create_table "bookings", comment: "Booked meetings of the booker pages (booking §I)", force: :cascade do |t|
+    t.bigint "event_type_id", null: false, comment: "Event type booked; no foreign key, see booking README"
+    t.datetime "start_at", null: false, comment: "Meeting start, UTC (.:V4)"
+    t.datetime "end_at", null: false, comment: "Meeting end, UTC, exclusive"
+    t.interval "buffer_before", default: "PT0S", null: false, comment: "Event type buffer before, kept free"
+    t.interval "buffer_after", default: "PT0S", null: false, comment: "Event type buffer after, kept free"
+    t.string "name", null: false, comment: "Booker name"
+    t.string "email", null: false, comment: "Booker email"
+    t.jsonb "answers", default: {}, null: false, comment: "Answers to the event type questions by key"
+    t.string "tz", null: false, comment: "Booker zone, Area/City, for pages and mail (.:V4)"
+    t.string "token_sha256", null: false, comment: "Hex SHA-256 of the booker token (.:V9)"
+    t.string "google_event_id", comment: "Google event id once inserted (.:V6)"
+    t.string "meet_url", comment: "Meet link of the Google event (.:V6)"
+    t.datetime "cancelled_at", comment: "When the booker cancelled; null while active"
+    t.integer "sequence", default: 0, null: false, comment: ".ics SEQUENCE, +1 per reschedule (.:V7)"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["event_type_id"], name: "index_bookings_on_event_type_id"
+    t.index ["token_sha256"], name: "index_bookings_on_token_sha256", unique: true
+    t.check_constraint "sequence >= 0", name: "bookings_sequence_not_negative"
+    t.check_constraint "start_at < end_at", name: "bookings_start_before_end"
+    t.exclusion_constraint "tsrange((start_at - buffer_before), (end_at + buffer_after)) WITH &&", where: "cancelled_at IS NULL", using: :gist, name: "bookings_no_overlap"
   end
 
   create_table "calendar_credentials", comment: "Owner Google OAuth tokens, one row while connected (.:V10)", force: :cascade do |t|
