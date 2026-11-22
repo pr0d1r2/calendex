@@ -1,0 +1,38 @@
+{
+  "scenario": "slots",
+  "budget_ms": 200,
+  "ref_rate": 5,
+  "p50": 57.463,
+  "p95": 121.47719999999991,
+  "p99": 204.52183999999997,
+  "throughput": 10,
+  "peak": 10,
+  "error_rate": 0,
+  "steps": [
+    {
+      "rate": 5,
+      "count": 15,
+      "achieved": 5,
+      "p50": 57.463,
+      "p95": 121.47719999999991,
+      "p99": 204.52183999999997,
+      "error_rate": 0
+    },
+    {
+      "rate": 10,
+      "count": 30,
+      "achieved": 10,
+      "p50": 57.058499999999995,
+      "p95": 64.8495,
+      "p99": 66.91976,
+      "error_rate": 0
+    }
+  ],
+  "build": "phoenix",
+  "run": 1,
+  "status": 0,
+  "error_pct": 0,
+  "rss_before_mib": 224.828125,
+  "rss_max_mib": 224.828125,
+  "rss_mean_mib": 208.431640625
+}

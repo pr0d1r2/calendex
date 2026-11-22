@@ -1,0 +1,21 @@
+{
+  "scenario": "booking",
+  "budget_ms": 200,
+  "rate": 2,
+  "p50": 57.22,
+  "p95": 62.7512,
+  "p99": 63.60944,
+  "flow_p95": 128.1726,
+  "page_p95": 64.6816,
+  "throughput": 2.3333333333333335,
+  "peak": null,
+  "booked": 7,
+  "error_rate": 0,
+  "build": "phoenix",
+  "run": 1,
+  "status": 0,
+  "error_pct": 0,
+  "rss_before_mib": 201.8125,
+  "rss_max_mib": 201.828125,
+  "rss_mean_mib": 201.546875
+}

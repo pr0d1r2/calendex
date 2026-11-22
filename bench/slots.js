@@ -10,6 +10,8 @@
 // SLOTS_RATES   offered rates, requests/s, in order (25,50,100,200,400,800,1600)
 // SLOTS_STEP_S  seconds per step (30)
 // SLOTS_REF_RATE  the step whose p50/p95/p99 are the run's latency (50)
+// SLOTS_WARMUP_S  seconds at 20/s before the first step, not counted (15):
+//               every worker, JIT and pool warm on each build alike
 // ROW_JSON      file for bench/bench.sh's row
 import http from "k6/http";
 import exec from "k6/execution";
@@ -38,7 +40,19 @@ for (const rate of RATES) {
   errors[rate] = new Counter(`slots_errors_${rate}`);
 }
 
+const WARMUP_S = Number(__ENV.SLOTS_WARMUP_S === undefined ? 15 : __ENV.SLOTS_WARMUP_S);
 const scenarios = {};
+if (WARMUP_S > 0) {
+  scenarios.warmup = {
+    executor: "constant-arrival-rate",
+    rate: 20,
+    timeUnit: "1s",
+    duration: `${WARMUP_S}s`,
+    preAllocatedVUs: 10,
+    maxVUs: 50,
+    gracefulStop: "5s",
+  };
+}
 RATES.forEach((rate, i) => {
   scenarios[`step_${rate}`] = {
     executor: "constant-arrival-rate",
@@ -47,7 +61,7 @@ RATES.forEach((rate, i) => {
     duration: `${STEP_S}s`,
     preAllocatedVUs: Math.min(Math.ceil(rate / 4) + 5, 500),
     maxVUs: Math.max(rate, 20),
-    startTime: `${i * STEP_S}s`,
+    startTime: `${WARMUP_S + i * STEP_S}s`,
     gracefulStop: "10s",
     env: { STEP_RATE: String(rate) },
   };
@@ -62,6 +76,7 @@ export default function () {
   const rate = Number(__ENV.STEP_RATE);
   const path = PATHS[exec.scenario.iterationInTest % PATHS.length];
   const res = http.get(`${TARGET}${path}`, { redirects: 0, timeout: "10s", tags: { name: "slot page" } });
+  if (!rate) return; // warm-up
   durations[rate].add(res.timings.duration);
   errors[rate].add(res.status === 200 ? 0 : 1);
 }

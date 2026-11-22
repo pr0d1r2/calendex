@@ -63,10 +63,10 @@ if [ "$smoke" = 1 ]; then
   runs=${runs:-1}
   out=${BENCH_OUT:-$here/results/smoke}
   cooldown=${BENCH_COOLDOWN:-1}
-  export SLOTS_RATES=${SLOTS_RATES:-5,10} SLOTS_STEP_S=${SLOTS_STEP_S:-3} SLOTS_REF_RATE=${SLOTS_REF_RATE:-5}
+  export SLOTS_RATES=${SLOTS_RATES:-5,10} SLOTS_STEP_S=${SLOTS_STEP_S:-3} SLOTS_REF_RATE=${SLOTS_REF_RATE:-5} SLOTS_WARMUP_S=${SLOTS_WARMUP_S:-2}
   export BOOKING_RATE=${BOOKING_RATE:-2} BOOKING_DURATION_S=${BOOKING_DURATION_S:-3}
   export RACE_DELAY_MS=${RACE_DELAY_MS:-3000}
-  export LV_VUS=${LV_VUS:-5} LV_RAMP_S=${LV_RAMP_S:-1} LV_HOLD_S=${LV_HOLD_S:-3}
+  export LV_VUS=${LV_VUS:-20} LV_RAMP_S=${LV_RAMP_S:-2} LV_HOLD_S=${LV_HOLD_S:-3}
 else
   runs=${runs:-5}
   out=${BENCH_OUT:-$here/results/$day}
@@ -303,7 +303,7 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
   echo "- fake Google latency $latency ms (root V13); calendar connected (bench:T6)"
   echo "- $runs run(s) per scenario per build, one build running at a time (bench:C3)"
   echo "- p95 budget for peak throughput: ${P95_BUDGET_MS:-200} ms (bench:C5)"
-  echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600}/s, ${SLOTS_STEP_S:-30} s each; latency at ${SLOTS_REF_RATE:-50}/s"
+  echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600}/s, ${SLOTS_STEP_S:-30} s each after ${SLOTS_WARMUP_S:-15} s uncounted warm-up at 20/s; latency at ${SLOTS_REF_RATE:-50}/s"
   echo "- booking: ${BOOKING_RATE:-5}/s for ${BOOKING_DURATION_S:-30} s; LiveView: ${LV_VUS:-200} bookers"
   echo
   echo "Each cell: median (min-max) over the runs. RSS: summed resident set of"
