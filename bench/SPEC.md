@@ -54,7 +54,7 @@ T4|x|results layout & publish|V3
 T5|x|contract robustness (B1)|V1
 T6|x|calendar connected, fake 50 ms (`.:V5`)|V3
 T7|x|memory = footprint, ⊥ RSS sum|V3
-T8|.|ceiling: ladder, 0 ms, headroom, rerun|C5,C6,C7
+T8|x|ceiling: ladder, 0 ms mode, rerun|C5,C6,C7
 
 ## §B BUGS
 

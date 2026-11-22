@@ -238,6 +238,7 @@ pre-commit|-|-|written by pklith (seed or gen)
 pre-push|-|-|written by pklith (seed or gen)
 sh|shellcheck, bats-changed|-|-
 txt|-|-|data rows read by a script; names reads scripts/public-repos.txt
+tsv|-|-|bench/bench.sh's times.tsv: generated run and step windows, data only (bench:V3)
 yml|-|-|process-compose.yml, read by process-compose; validated when the services start (nix:V2)
 markdownlintignore|-|-|ignore patterns, no linter reads them
 yaml|-|-|.markdownlint.yaml only, read by markdownlint
