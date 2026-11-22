@@ -14,7 +14,8 @@ setup() {
   mkdir -p "$BENCH_TMP" "$BENCH_SCRIPTS" "$BATS_TEST_TMPDIR/bin"
   : >"$CALLS"
   s=$BENCH_SCRIPTS
-  stub "$s/fake-google.sh" 'log'
+  # fake-google.sh records its "fake" (a sleep) as the real one does.
+  stub "$s/fake-google.sh" 'log; if [ "$1" = start ]; then sleep 30 >/dev/null 2>&1 & echo "$!" >"$BENCH_TMP/fake-google.pid"; fi'
   stub "$s/run.sh" 'log; [ "${STUB_RUN_FAIL:-}" != "$1" ] || exit 1
     if [ -n "${STUB_TREE:-}" ]; then bash -c "sleep 30 & wait" >/dev/null 2>&1 & else sleep 30 >/dev/null 2>&1 & fi; echo "$!" >"$BENCH_TMP/$1.pid"; echo "# config" >"$BENCH_RESULTS/config-$1.md"'
   stub "$s/stop.sh" 'log; [ ! -f "$BENCH_TMP/$1.pid" ] || kill "$(cat "$BENCH_TMP/$1.pid")" 2>/dev/null; rm -f "$BENCH_TMP/$1.pid"'
@@ -22,10 +23,22 @@ setup() {
   stub "$s/run-race.sh" 'log "$* RACE_OUT=${RACE_OUT##*/}"; echo "{\"scenario\": \"race\", \"p50\": 9, \"p95\": 10, \"p99\": 11, \"won\": 1, \"taken\": 49, \"other\": 0, \"error_rate\": 0}" >"$RACE_OUT-1.row.json"; echo "{}" >"$RACE_OUT-1.json"; echo "run 1: race 303=1 409=49 other=0"'
   # k6: the script name is the last argument; ROW_JSON and --summary-export
   # name the files to write; STUB_K6_FAIL=<scenario> exits 99 for it.
+  # STUB_K6_STEPS=1: slots writes two 1 s ladder steps (5/s passes, 10/s
+  # does not) timed from its start, and lasts 2.4 s so the CPU sampler sees
+  # both; its pid goes to $BENCH_TMP/k6.pid for the ps stub.
   stub "$BATS_TEST_TMPDIR/bin/k6" 'name=$(basename "${@: -1}" .js); log "$name $(printf "%s\n" "$@" | grep -o "TARGET=.*")"
+    echo "$$" >"$BENCH_TMP/k6.pid"
     row=$(printf "%s\n" "$@" | sed -n "s/^ROW_JSON=//p"); summary=$(printf "%s\n" "$@" | sed -n "/^--summary-export$/{n;p;}")
     printf "{}" >"$summary"
-    echo "{\"scenario\": \"$name\", \"p50\": 1, \"p95\": 2, \"p99\": 3, \"throughput\": 100, \"peak\": 50, \"joined\": 4, \"error_rate\": 0}" >"$row"
+    if [ -n "${STUB_K6_STEPS:-}" ] && [ "$name" = slots ]; then
+      t0=$(( ${EPOCHREALTIME/[.,]/} / 1000 + 200 ))
+      echo "{\"scenario\": \"slots\", \"p50\": 1, \"p95\": 2, \"p99\": 3, \"throughput\": 10, \"peak\": 5, \"peak_lower_bound\": false, \"error_rate\": 0, \"t0_ms\": $t0, \"warmup_s\": 0, \"step_s\": 1,
+        \"steps\": [{\"rate\": 5, \"achieved\": 5, \"p95\": 20, \"error_rate\": 0, \"pass\": true}, {\"rate\": 10, \"achieved\": 9, \"p95\": 250, \"error_rate\": 0, \"pass\": false}]}" >"$row"
+      sleep 2.4
+    else
+      sleep "${STUB_K6_SLEEP:-0}"
+      echo "{\"scenario\": \"$name\", \"p50\": 1, \"p95\": 2, \"p99\": 3, \"throughput\": 100, \"peak\": 50, \"peak_lower_bound\": true, \"joined\": 4, \"error_rate\": 0}" >"$row"
+    fi
     echo "$name p50=1 p95=2"
     [ "${STUB_K6_FAIL:-}" != "$name" ] || exit 99'
   stub "$BATS_TEST_TMPDIR/bin/psql" 'log'
@@ -209,4 +222,110 @@ teardown() {
   BENCH_SCENARIOS=" " run bash "$script" --smoke
   [ "$status" -eq 2 ]
   [ ! -s "$CALLS" ]
+}
+
+@test "the default slot ladder keeps the published steps and climbs to 6400/s (bench:C6)" {
+  BENCH_SCENARIOS=slots BENCH_BUILDS=go SLOTS_RATES= run bash "$script" 1
+  [ "$status" -eq 0 ]
+  grep -q '^- slot page rates: 25,50,100,200,400,800,1600,3200,6400/s,' "$BENCH_OUT/summary.md"
+}
+
+@test "the slot table counts the runs whose peak is the top step: a lower bound (bench:C6)" {
+  BENCH_SCENARIOS=slots BENCH_BUILDS=go run bash "$script" --smoke 2
+  [ "$status" -eq 0 ]
+  grep -q 'peak at top step (lower bound)' "$BENCH_OUT/summary.md"
+  grep -q '^| go | 2 | .* | 2 of 2 |$' "$BENCH_OUT/summary.md"
+}
+
+@test "BENCH_FAKE_LATENCY_MS=0 starts the fake at 0 ms and marks the run supplementary (bench:C7)" {
+  BENCH_FAKE_LATENCY_MS=0 BENCH_SCENARIOS=booking BENCH_BUILDS=go run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  [ "$(head -n 1 "$CALLS")" = "fake-google.sh start 0" ]
+  grep -q '^- fake Google latency 0 ms (root V13): supplementary, root C17 decides at 50 ms (bench:C7)' "$BENCH_OUT/summary.md"
+}
+
+@test "--summary rebuilds summary.md from the rows already in BENCH_OUT and runs nothing" {
+  BENCH_SCENARIOS="slots booking" BENCH_BUILDS="go rails" run bash "$script" --smoke 2
+  [ "$status" -eq 0 ]
+  cp "$BENCH_OUT/summary.md" "$BATS_TEST_TMPDIR/summary.before"
+  rm "$BENCH_OUT/summary.md"
+  : >"$CALLS"
+  BENCH_SCENARIOS="slots booking" run bash "$script" --summary
+  [ "$status" -eq 0 ]
+  [ ! -s "$CALLS" ]
+  grep -q '^| rails | 2 |' "$BENCH_OUT/summary.md"
+  grep -q '^| go | 2 |' "$BENCH_OUT/summary.md"
+  grep -q '^## Single booking' "$BENCH_OUT/summary.md"
+  grep -q '^- 2 run(s) per scenario per build' "$BENCH_OUT/summary.md"
+  grep -q '^Rebuilt from the rows in this directory' "$BENCH_OUT/summary.md"
+}
+
+@test "every run and every slot step gets start and end epoch seconds in times.tsv" {
+  STUB_K6_STEPS=1 BENCH_SCENARIOS="slots race" BENCH_BUILDS=go run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  t=$BENCH_OUT/times.tsv
+  [ "$(head -n 1 "$t")" = "$(printf 'build\tscenario\trun\tstep_rate\tstart_epoch_s\tend_epoch_s')" ]
+  jq -e '(.start_epoch_s | type == "number") and .end_epoch_s > .start_epoch_s' "$BENCH_OUT/go/race-1.row.json"
+  awk -F'\t' '$1 == "go" && $2 == "race" && $3 == 1 && $4 == "-" && $6 > $5 { ok = 1 } END { exit !ok }' "$t"
+  awk -F'\t' '$2 == "slots" && $4 == "-" { run = 1 } $2 == "slots" && $4 == 5 { s5 = $5; e5 = $6 } $2 == "slots" && $4 == 10 { s10 = $5 }
+    function near(a, b) { return a - b < 0.01 && b - a < 0.01 }
+    END { exit !(run && near(e5 - s5, 1) && near(s10, e5)) }' "$t"
+}
+
+@test "--summary without an existing BENCH_OUT, or with a run count, is refused" {
+  run bash "$script" --summary
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"no rows"* ]]
+  run bash "$script" --summary 3
+  [ "$status" -eq 2 ]
+}
+
+@test "a fake latency that is not whole milliseconds is refused before anything runs" {
+  BENCH_FAKE_LATENCY_MS=fast run bash "$script" --smoke
+  [ "$status" -eq 2 ]
+  [ ! -s "$CALLS" ]
+}
+
+# ps: CPU time grows with wall time from the first call, per process:
+# k6 1.5 s/s, the fake 0.25, the server 2 plus a child of it 2 (its tree
+# 4), one unrelated process 1; so every process together 6.75.
+cpu_ps() {
+  stub "$BATS_TEST_TMPDIR/bin/ps" 'now=${EPOCHREALTIME/,/.}
+    [ -f "$BATS_TEST_TMPDIR/ps.t0" ] || echo "$now" >"$BATS_TEST_TMPDIR/ps.t0"
+    e=$(awk -v a="$(cat "$BATS_TEST_TMPDIR/ps.t0")" -v b="$now" "BEGIN { print b - a }")
+    line() { awk -v p="$1" -v q="$2" -v e="$e" -v f="$3" "BEGIN { x = e * f; printf \"%d %d %d:%05.2f\n\", p, q, int(x / 60), x - 60 * int(x / 60) }"; }
+    k6=$(cat "$BENCH_TMP/k6.pid" 2>/dev/null || echo 2); fake=$(cat "$BENCH_TMP/fake-google.pid"); server=$(cat "$BENCH_TMP/go.pid" 2>/dev/null || echo 3)
+    line 1 0 1; line "$k6" 1 1.5; line "$fake" 1 0.25; line "$server" 1 2; line 99999 "$server" 2'
+}
+
+@test "slot rows carry each step's CPU: k6, fake, server tree, every process (bench:C6)" {
+  cpu_ps
+  STUB_K6_STEPS=1 BENCH_SCENARIOS=slots BENCH_BUILDS=go BENCH_SAMPLE_S=0.05 run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  row=$BENCH_OUT/go/slots-1.row.json
+  [ -s "$BENCH_OUT/go/slots-1.cpu" ]
+  jq -e '.steps | length == 2' "$row"
+  near() { jq -e --arg f "$1" --argjson want "$2" 'all(.steps[]; (.[$f] - $want | fabs) <= $want * 0.1)' "$row"; }
+  near k6_cpu_pct 150
+  near fake_cpu_pct 25
+  near server_cpu_pct 400
+  near all_cpu_pct 675
+  jq -e '.cores > 0' "$row"
+}
+
+@test "the summary lists every slot step per build: p95, delivered, passes, CPU (bench:C6)" {
+  cpu_ps
+  STUB_K6_STEPS=1 BENCH_SCENARIOS=slots BENCH_BUILDS=go BENCH_SAMPLE_S=0.05 run bash "$script" --smoke 2
+  [ "$status" -eq 0 ]
+  grep -q '^## Slot page steps' "$BENCH_OUT/summary.md"
+  grep -q '^| build | rate /s | p95 ms | delivered /s | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |$' "$BENCH_OUT/summary.md"
+  grep -q '^| go | 5 | 20 (20-20) | 5 (5-5) | 2 of 2 | 1[45][0-9] ' "$BENCH_OUT/summary.md"
+  grep -q '^| go | 10 | 250 (250-250) | 9 (9-9) | 0 of 2 | ' "$BENCH_OUT/summary.md"
+}
+
+@test "a booking row carries the run's mean CPU" {
+  cpu_ps
+  STUB_K6_SLEEP=0.5 BENCH_SCENARIOS=booking BENCH_BUILDS=go BENCH_SAMPLE_S=0.05 run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  jq -e '.cpu | has("k6_cpu_pct") and has("server_cpu_pct") and has("all_cpu_pct")' "$BENCH_OUT/go/booking-1.row.json"
 }

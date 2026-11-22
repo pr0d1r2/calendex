@@ -1,8 +1,14 @@
 /tmp/
 # bench/bench.sh's k6 output and raw memory samples stay local; the k6 JSON
-# summaries, rows and markdown are the published results (bench:C4).
+# summaries, rows and markdown are the published results (bench:C4). Raw
+# CPU samples (.cpu) stay local too; the rows carry each step's CPU (bench:C6).
 /results/*/*/*.log
 /results/*/*/*.mem
 /results/*/*/*.rss
 /results/*/*/*/*.log
 /results/*/*/*/*.mem
+/results/*/*/*.cpu
+/results/*/*/*/*.cpu
+/results/*/*/*/*/*.log
+/results/*/*/*/*/*.mem
+/results/*/*/*/*/*.cpu

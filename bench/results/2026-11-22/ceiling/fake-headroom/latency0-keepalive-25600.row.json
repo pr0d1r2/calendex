@@ -1,0 +1,1 @@
+{"scenario":"fake_google","budget_ms":200,"new_conn":false,"p50":0.038,"p95":0.085,"p99":0.373,"throughput":25600.35,"peak":25600,"error_rate":0,"steps":[{"rate":12800,"count":256011,"achieved":12800.55,"dropped":0,"p50":0.039,"p95":0.051,"p99":0.143,"error_rate":0},{"rate":25600,"count":512007,"achieved":25600.35,"dropped":0,"p50":0.038,"p95":0.085,"p99":0.373,"error_rate":0}]}

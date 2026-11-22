@@ -32,6 +32,7 @@ import {
   isoUtc,
   locationPath,
   magicLinkPath,
+  magicLinksNow,
   mailTo,
   normalized,
   post,
@@ -199,6 +200,10 @@ function admin(runId) {
 
   const stranger = `stranger-${runId}@example.com`;
   const since = Date.now();
+  // A sign-in link mailed just before (bench/connect-calendar.sh signs in
+  // too) is already redeemed: only a link new since this POST counts (B2).
+  const seen = magicLinksNow(OWNER, since);
+  const fresh = (l) => l !== null && !seen.has(l);
   const forOwner = post("/login", { email: OWNER }, formState(loginPage, "/login"), jar);
   const forStranger = post("/login", { email: stranger }, formState(get("/login", jar), "/login"), jar);
   check(forStranger, {
@@ -211,8 +216,8 @@ function admin(runId) {
 
   // Any owner mail since `since` may come first (a booking notice sent by a
   // job); take the link from whichever message carries one (bench T5).
-  const ownerMail = mailTo(OWNER, since, 20, (m) => magicLinkPath(m) !== null);
-  const link = ownerMail.map(magicLinkPath).find((l) => l !== null) || null;
+  const ownerMail = mailTo(OWNER, since, 20, (m) => fresh(magicLinkPath(m)));
+  const link = ownerMail.map(magicLinkPath).find(fresh) || null;
   check(link, { "magic link mailed to owner (Mailpit)": (l) => l !== null });
   check(mailTo(stranger, since, 2), { "no mail for other email": (m) => m.length === 0 });
 

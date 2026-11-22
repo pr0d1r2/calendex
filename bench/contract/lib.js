@@ -164,6 +164,18 @@ export function mailTo(address, sinceMs, seconds, wanted) {
   return [];
 }
 
+// The `/login/<token>` links in mail to `address` from `sinceMs` on, as
+// Mailpit holds them now, without waiting. Taken before a POST /login so
+// the link it mails can be told from one sent just before (bench B2: the
+// calendar connect's own sign-in a second earlier, already redeemed).
+export function magicLinksNow(address, sinceMs) {
+  return new Set(
+    mailTo(address, sinceMs, 0)
+      .map(magicLinkPath)
+      .filter((l) => l !== null),
+  );
+}
+
 // First `/login/<token>` link in a message, as a path.
 export function magicLinkPath(message) {
   const text = `${message.Text || ""}\n${message.HTML || ""}`;

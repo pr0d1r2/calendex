@@ -23,10 +23,30 @@
 #   <build>/<scenario>-<n>.json      k6 --summary-export
 #   <build>/<scenario>-<n>.row.json  the run's numbers + memory (bench/load.js)
 #   <build>/<scenario>-<n>.log       k6 output; .mem the footprint samples (KiB)
+#   <build>/<scenario>-<n>.cpu       CPU samples (below)
 #   summary.md   median (min-max) per scenario x build
 #   machine.md, versions.md, config-<build>.md (from bench/run.sh)
 #
+# CPU (bench:C6): every BENCH_SAMPLE_S seconds one `ps -A` gives the CPU
+# seconds so far of k6's process tree, the fake Google's (the pid
+# bench/fake-google.sh recorded), the server's tree and every process on
+# the machine (<scenario>-<n>.cpu: time, then those four). Each step of a
+# slot row (bench/slots.js gives t0_ms, warmup_s, step_s) gets
+# k6_cpu_pct, fake_cpu_pct, server_cpu_pct and all_cpu_pct over its own
+# window, 100 = one of `cores`; other rows get the run's mean as `cpu`.
+# A step whose all_cpu_pct nears cores x 100 had no core to spare: k6, the
+# fake or PostgreSQL may have set its limit, not the server alone.
+#
 # usage: bench/bench.sh [--smoke] [runs]   (runs default 5, bench:C3)
+#        bench/bench.sh --summary          (rebuild BENCH_OUT's summary.md
+#                                           and times.tsv from its rows)
+#
+# times.tsv: start and end epoch seconds of every run and slot step.
+#        bench/bench.sh --summary          (rebuild BENCH_OUT/summary.md)
+#
+# BENCH_FAKE_LATENCY_MS (default 50, root V13) is the fake Google's added
+# latency: 50 decides root C17; 0 is the supplementary low-latency mode
+# (bench:C7), stated in summary.md and versions.md.
 #
 # BENCH_BUILDS (default "rails phoenix go") and BENCH_SCENARIOS (default
 # "slots booking race liveview_join") pick a subset, in that order of
@@ -40,21 +60,25 @@
 set -euo pipefail
 
 usage() {
-  echo 'usage: bench/bench.sh [--smoke] [runs]' >&2
+  echo 'usage: bench/bench.sh [--smoke] [runs] | --summary' >&2
   exit 2
 }
 
 smoke=0
+summary_only=0
 runs=
 for arg in "$@"; do
   case "$arg" in
   --smoke) smoke=1 ;;
+  --summary) summary_only=1 ;;
   *)
     if [ -n "$runs" ] || ! [[ "$arg" =~ ^[1-9][0-9]*$ ]]; then usage; fi
     runs=$arg
     ;;
   esac
 done
+
+[ "$summary_only" = 0 ] || { [ "$smoke" = 0 ] && [ -z "$runs" ]; } || usage
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=$(dirname "$here")
@@ -94,6 +118,11 @@ port_of() {
   esac
 }
 
+[[ "$latency" =~ ^[0-9]+$ ]] || {
+  say "BENCH_FAKE_LATENCY_MS=$latency is not whole milliseconds"
+  exit 2
+}
+cores=$(sysctl -n hw.ncpu 2>/dev/null || nproc)
 for build in $builds; do
   port_of "$build" >/dev/null || {
     say "unknown build $build in BENCH_BUILDS"
@@ -138,6 +167,80 @@ mem_kib() {
     END { print int((summary ? total : one) / 1024) }'
 }
 
+# Epoch seconds, to the microsecond where bash gives it.
+now_s() {
+  local t=${EPOCHREALTIME:-$(date +%s)}
+  echo "${t/,/.}"
+}
+
+# CPU seconds so far, one line: the time, then k6's tree, the fake's, the
+# server's and every process's (bench:C6). A pid of 0 counts nothing.
+cpu_line() {
+  local now=${EPOCHREALTIME:-$(date +%s)}
+  { ps -A -o pid=,ppid=,time= 2>/dev/null || true; } | awk -v t="${now/,/.}" -v k="$1" -v f="$2" -v s="$3" '
+    function secs(x, n, a, i, v) { n = split(x, a, ":"); for (i = 1; i <= n; i++) v = v * 60 + a[i]; return v }
+    function under(p, r, d) { for (d = 0; p != "" && d < 64; d++) { if (p == r) return 1; p = up[p] } return 0 }
+    { pid[NR] = $1; up[$1] = $2; c[$1] = secs($3); all += c[$1] }
+    END {
+      for (i = 1; i <= NR; i++) {
+        p = pid[i]
+        if (k && under(p, k)) K += c[p]
+        if (f && under(p, f)) F += c[p]
+        if (s && under(p, s)) S += c[p]
+      }
+      printf "%s %.2f %.2f %.2f %.2f\n", t, K, F, S, all
+    }'
+}
+
+cpu_sampler=
+start_cpu_sampler() {
+  local k6=$1 server=$2 out=$3 fake=0
+  [ ! -f "$tmp/fake-google.pid" ] || fake=$(cat "$tmp/fake-google.pid")
+  (while :; do
+    cpu_line "$k6" "$fake" "$server" >>"$out"
+    sleep "$interval"
+  done) &
+  cpu_sampler=$!
+}
+
+stop_cpu_sampler() {
+  [ -n "$cpu_sampler" ] || return 0
+  kill "$cpu_sampler" 2>/dev/null || true
+  wait "$cpu_sampler" 2>/dev/null || true
+  cpu_sampler=
+}
+
+# CPU % (100 = one core) of each column of a .cpu file over each window
+# "<from> <to>" (epoch seconds) on stdin, one JSON object per window:
+# from the first sample at or after `from` to the last at or before `to`;
+# nulls when fewer than two samples fall inside.
+cpu_windows() {
+  awk 'NR == FNR { T[++n] = $1; for (c = 2; c <= 5; c++) V[n, c] = $c; next }
+    {
+      a = 0; b = 0
+      for (r = 1; r <= n; r++) { if (!a && T[r] >= $1) a = r; if (T[r] <= $2) b = r }
+      if (!a || b <= a) { print "{\"k6_cpu_pct\": null, \"fake_cpu_pct\": null, \"server_cpu_pct\": null, \"all_cpu_pct\": null}"; next }
+      dt = T[b] - T[a]
+      printf "{\"k6_cpu_pct\": %.1f, \"fake_cpu_pct\": %.1f, \"server_cpu_pct\": %.1f, \"all_cpu_pct\": %.1f}\n",
+        (V[b, 2] - V[a, 2]) / dt * 100, (V[b, 3] - V[a, 3]) / dt * 100, (V[b, 4] - V[a, 4]) / dt * 100, (V[b, 5] - V[a, 5]) / dt * 100
+    }' "$1" -
+}
+
+# The row's CPU: per slot step over the step's window, else the run's mean.
+add_cpu() {
+  local row=$1 cpu=$2 per
+  [ -s "$cpu" ] || return 0
+  if jq -e '.steps and .t0_ms and .step_s' "$row" >/dev/null 2>&1; then
+    per=$(jq -r '(.t0_ms / 1000 + (.warmup_s // 0)) as $s | .step_s as $d
+      | range(0; .steps | length) | "\($s + . * $d) \($s + (. + 1) * $d)"' "$row" | cpu_windows "$cpu" | jq -s .)
+    jq --argjson per "$per" '.steps |= [to_entries[] | .value + $per[.key]]' "$row" >"$row.tmp"
+  else
+    per=$(awk 'NR == 1 { a = $1 } { b = $1 } END { print a, b }' "$cpu" | cpu_windows "$cpu")
+    jq --argjson per "$per" '. + {cpu: $per}' "$row" >"$row.tmp"
+  fi
+  mv "$row.tmp" "$row"
+}
+
 sampler=
 start_sampler() {
   (while :; do
@@ -158,6 +261,7 @@ current=
 # shellcheck disable=SC2329 # run by the EXIT trap
 cleanup() {
   stop_sampler
+  stop_cpu_sampler
   [ -z "$current" ] || "$sh/stop.sh" "$current" || true
   "$sh/fake-google.sh" stop || true
 }
@@ -173,28 +277,38 @@ fail() {
 # with memory and the exit status.
 scenario() {
   local build=$1 name=$2 n=$3 pid=$4
-  local stem=$out/$build/$name-$n status=0 before max mean
+  local stem=$out/$build/$name-$n status=0 before max mean k6 started ended
   before=$(mem_kib "$pid")
   : >"$stem.mem"
   start_sampler "$pid" "$stem.mem"
+  started=$(now_s)
   if [ "$name" = race ]; then
     RACE_OUT=$stem "$sh/run-race.sh" "$build" 1 >"$stem.log" 2>&1 || status=$?
     [ ! -f "$stem-1.json" ] || mv "$stem-1.json" "$stem.json"
     [ ! -f "$stem-1.row.json" ] || mv "$stem-1.row.json" "$stem.row.json"
   else
+    : >"$stem.cpu"
     k6 run --quiet --summary-export "$stem.json" \
       -e "TARGET=http://localhost:$(port_of "$build")" -e "ROW_JSON=$stem.row.json" \
-      "$here/$name.js" >"$stem.log" 2>&1 || status=$?
+      "$here/$name.js" >"$stem.log" 2>&1 &
+    k6=$!
+    start_cpu_sampler "$k6" "$pid" "$stem.cpu"
+    wait "$k6" || status=$?
+    stop_cpu_sampler
   fi
+  ended=$(now_s)
   stop_sampler
   # k6's --summary-export ends without a newline; the gate's final-newline
   # step refuses the published file otherwise.
   if [ -s "$stem.json" ] && [ -n "$(tail -c 1 "$stem.json")" ]; then echo >>"$stem.json"; fi
   read -r max mean < <(awk -v b="$before" '{ if ($1 > m) m = $1; s += $1; n++ } END { if (!n) { m = b; s = b; n = 1 } print m + 0, int(s / n) }' "$stem.mem")
   [ -f "$stem.row.json" ] || echo "{\"scenario\": \"$name\"}" >"$stem.row.json"
-  jq --arg build "$build" --argjson n "$n" --argjson status "$status" \
+  [ "$name" = race ] || add_cpu "$stem.row.json" "$stem.cpu"
+  jq --arg build "$build" --argjson n "$n" --argjson status "$status" --argjson cores "$cores" \
     --argjson before "$before" --argjson max "$max" --argjson mean "$mean" \
-    '. + {build: $build, run: $n, status: $status,
+    --argjson started "$started" --argjson ended "$ended" \
+    '. + {build: $build, run: $n, status: $status, cores: $cores,
+          start_epoch_s: $started, end_epoch_s: $ended,
           error_pct: (if .error_rate == null then null else .error_rate * 100 end),
           mem_before_mib: ($before / 1024), mem_max_mib: ($max / 1024), mem_mean_mib: ($mean / 1024)}
      | if .scenario == "liveview_join" and (.joined // 0) > 0
@@ -208,87 +322,97 @@ forget_load_bookings() {
   psql -X -q -d "$server/calendex_bench_$1" -c "DELETE FROM bookings WHERE email LIKE 'load-%@example.com'" >/dev/null
 }
 
-if [ "$smoke" = 1 ]; then
+if [ "$summary_only" = 1 ]; then
+  # Rows merged from several runs (one build at a time, each into its
+  # own BENCH_OUT, then moved here): only summary.md is rebuilt.
+  runs=$(jq -s 'map(.run) | max // empty' "$out"/*/*.row.json 2>/dev/null || true)
+  [ -n "$runs" ] || {
+    say "no rows in ${out#"$root"/}"
+    exit 1
+  }
+elif [ "$smoke" = 1 ]; then
   rm -rf "$out"
 elif [ -e "$out" ]; then
   say "${out#"$root"/} exists; move it away or set BENCH_OUT"
   exit 1
 fi
-mkdir -p "$out"
-say "mode $([ "$smoke" = 1 ] && echo smoke || echo full), $runs run(s) per scenario, builds: $builds, scenarios: $scenarios, into ${out#"$root"/}"
-trap cleanup EXIT
-"$sh/fake-google.sh" start "$latency"
+if [ "$summary_only" = 0 ]; then
+  mkdir -p "$out"
+  say "mode $([ "$smoke" = 1 ] && echo smoke || echo full), $runs run(s) per scenario, builds: $builds, scenarios: $scenarios, into ${out#"$root"/}"
+  trap cleanup EXIT
+  "$sh/fake-google.sh" start "$latency"
 
-for build in $builds; do
-  mkdir -p "$out/$build"
-  current=$build
-  if ! BENCH_RESULTS=$out "$sh/run.sh" "$build"; then
-    fail "$build: bench/run.sh failed"
-    "$sh/stop.sh" "$build" || true
-    current=
-    continue
-  fi
-  pid=$(cat "$tmp/$build.pid")
-  if ! "$sh/run-contract.sh" "$build" --quiet >"$out/$build/contract.log" 2>&1; then
-    fail "$build: contract suite red (bench:V1), no load run (log ${out#"$root"/}/$build/contract.log)"
-    "$sh/stop.sh" "$build" || true
-    current=
-    continue
-  fi
-  say "$build: contract suite green"
-  names=
-  for name in slots booking race liveview_join; do
-    picked "$name" || continue
-    [ "$name" != liveview_join ] || [ "$build" = phoenix ] || continue
-    names="$names $name"
-  done
-  for name in $names; do
-    for n in $(seq 1 "$runs"); do
-      [ "$name" != booking ] || forget_load_bookings "$build"
-      scenario "$build" "$name" "$n" "$pid"
-      sleep "$cooldown"
+  for build in $builds; do
+    mkdir -p "$out/$build"
+    current=$build
+    if ! BENCH_RESULTS=$out "$sh/run.sh" "$build"; then
+      fail "$build: bench/run.sh failed"
+      "$sh/stop.sh" "$build" || true
+      current=
+      continue
+    fi
+    pid=$(cat "$tmp/$build.pid")
+    if ! "$sh/run-contract.sh" "$build" --quiet >"$out/$build/contract.log" 2>&1; then
+      fail "$build: contract suite red (bench:V1), no load run (log ${out#"$root"/}/$build/contract.log)"
+      "$sh/stop.sh" "$build" || true
+      current=
+      continue
+    fi
+    say "$build: contract suite green"
+    names=
+    for name in slots booking race liveview_join; do
+      picked "$name" || continue
+      [ "$name" != liveview_join ] || [ "$build" = phoenix ] || continue
+      names="$names $name"
     done
+    for name in $names; do
+      for n in $(seq 1 "$runs"); do
+        [ "$name" != booking ] || forget_load_bookings "$build"
+        scenario "$build" "$name" "$n" "$pid"
+        sleep "$cooldown"
+      done
+    done
+    forget_load_bookings "$build"
+    "$sh/stop.sh" "$build"
+    current=
   done
-  forget_load_bookings "$build"
-  "$sh/stop.sh" "$build"
-  current=
-done
 
-# --- published files (bench:C4, bench:V3) ---
+  # --- published files (bench:C4, bench:V3) ---
 
-{
-  echo "# Machine"
-  echo
-  echo "Bench run of $day (bench:C4, bench:V3)."
-  echo
-  echo "| item | value |"
-  echo "|---|---|"
-  echo "| model | $(sysctl -n hw.model 2>/dev/null || uname -m) |"
-  echo "| CPU | $(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -p) |"
-  echo "| cores | $(sysctl -n hw.ncpu 2>/dev/null || nproc) ($(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || echo '?') performance, $(sysctl -n hw.perflevel1.physicalcpu 2>/dev/null || echo '?') efficiency) |"
-  echo "| RAM | $(($(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824)) GiB |"
-  echo "| OS | $(sw_vers -productName 2>/dev/null || uname -s) $(sw_vers -productVersion 2>/dev/null || uname -r) ($(uname -r)) |"
-  echo "| power | $(pmset -g batt 2>/dev/null | head -n 1 | sed "s/^Now drawing from //; s/'//g" || echo unknown) |"
-  echo "| load generator | k6 on the same machine as the server, PostgreSQL, Mailpit and the fake Google |"
-} >"$out/machine.md"
+  {
+    echo "# Machine"
+    echo
+    echo "Bench run of $day (bench:C4, bench:V3)."
+    echo
+    echo "| item | value |"
+    echo "|---|---|"
+    echo "| model | $(sysctl -n hw.model 2>/dev/null || uname -m) |"
+    echo "| CPU | $(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -p) |"
+    echo "| cores | $(sysctl -n hw.ncpu 2>/dev/null || nproc) ($(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || echo '?') performance, $(sysctl -n hw.perflevel1.physicalcpu 2>/dev/null || echo '?') efficiency) |"
+    echo "| RAM | $(($(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824)) GiB |"
+    echo "| OS | $(sw_vers -productName 2>/dev/null || uname -s) $(sw_vers -productVersion 2>/dev/null || uname -r) ($(uname -r)) |"
+    echo "| power | $(pmset -g batt 2>/dev/null | head -n 1 | sed "s/^Now drawing from //; s/'//g" || echo unknown) |"
+    echo "| load generator | k6 on the same machine as the server, PostgreSQL, Mailpit and the fake Google |"
+  } >"$out/machine.md"
 
-{
-  echo "# Versions"
-  echo
-  echo "Bench run of $day (bench:C4, bench:V3). Each build's stack and server"
-  echo "settings: \`config-<build>.md\` beside this file (root C8)."
-  echo
-  echo "| tool | version |"
-  echo "|---|---|"
-  echo "| calendex commit | $(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)$(git -C "$root" diff --quiet HEAD 2>/dev/null || echo ' + uncommitted changes') |"
-  echo "| k6 | $(k6 version 2>/dev/null | head -n 1) |"
-  echo "| PostgreSQL | $(psql -X -At -d "$server/postgres" -c 'SHOW server_version' 2>/dev/null) |"
-  echo "| Mailpit | $(mailpit version 2>/dev/null | head -n 1) |"
-  echo "| fake Google | fixtures/ (Rust, $(rustc --version 2>/dev/null)), FAKE_GOOGLE_LATENCY_MS=$latency |"
-  echo "| ruby | $(ruby -v 2>/dev/null) |"
-  echo "| elixir | $(elixir --version 2>/dev/null | tail -n 1) |"
-  echo "| go | $(go version 2>/dev/null) |"
-} >"$out/versions.md"
+  {
+    echo "# Versions"
+    echo
+    echo "Bench run of $day (bench:C4, bench:V3). Each build's stack and server"
+    echo "settings: \`config-<build>.md\` beside this file (root C8)."
+    echo
+    echo "| tool | version |"
+    echo "|---|---|"
+    echo "| calendex commit | $(git -C "$root" rev-parse --short HEAD 2>/dev/null || echo unknown)$(git -C "$root" diff --quiet HEAD 2>/dev/null || echo ' + uncommitted changes') |"
+    echo "| k6 | $(k6 version 2>/dev/null | head -n 1) |"
+    echo "| PostgreSQL | $(psql -X -At -d "$server/postgres" -c 'SHOW server_version' 2>/dev/null) |"
+    echo "| Mailpit | $(mailpit version 2>/dev/null | head -n 1) |"
+    echo "| fake Google | fixtures/ (Rust, $(rustc --version 2>/dev/null)), FAKE_GOOGLE_LATENCY_MS=$latency |"
+    echo "| ruby | $(ruby -v 2>/dev/null) |"
+    echo "| elixir | $(elixir --version 2>/dev/null | tail -n 1) |"
+    echo "| go | $(go version 2>/dev/null) |"
+  } >"$out/versions.md"
+fi
 
 # shellcheck disable=SC2016 # a jq program: $s, $f are jq variables
 summary_jq='
@@ -298,7 +422,9 @@ def med: sort | if length == 0 then null
 def r: if . >= 100 then round else (. * 10 | round) / 10 end;
 def cell($f): [.[] | .[$f] | select(. != null)]
   | if length == 0 then "-" else "\(med | r) (\(min | r)-\(max | r))" end;
+def tally($f): "\(map(select(.[$f] == true)) | length) of \(length)";
 def order: {"rails": 0, "phoenix": 1, "go": 2}[.] // 9;
+def row($g; $cols): $cols | map(. as $c | $g | if $c[2] == "tally" then tally($c[1]) else cell($c[1]) end) | join(" | ");
 def table($s; $title; $cols):
   [.[] | select(.scenario == $s)] as $rows
   | if ($rows | length) == 0 then empty else
@@ -307,13 +433,29 @@ def table($s; $title; $cols):
       + ([$rows | group_by(.build) | sort_by(.[0].build | order)[]
           | . as $g
           | "| \($g[0].build) | \($g | length) | "
-            + ($cols | map(. as $c | $g | cell($c[1])) | join(" | ")) + " |"]
+            + row($g; $cols) + " |"]
+         | join("\n"))
+      + "\n"
+    end;
+# Every slot step of every build (bench:C6): one line per build x rate.
+def steps:
+  [.[] | select(.scenario == "slots" and .steps) | . as $r | .steps[] | . + {build: $r.build}] as $s
+  | ([["p95 ms", "p95"], ["delivered /s", "achieved"], ["passed", "pass", "tally"], ["k6 CPU %", "k6_cpu_pct"],
+      ["fake CPU %", "fake_cpu_pct"], ["server CPU %", "server_cpu_pct"], ["all processes CPU %", "all_cpu_pct"]]) as $cols
+  | if ($s | length) == 0 then empty else
+      "## Slot page steps\n\nEvery step of every run; \"passed\" counts the runs whose step met bench:C5.\n"
+      + "CPU: 100 % = one core (bench:C6).\n\n"
+      + "| build | rate /s | " + ($cols | map(.[0]) | join(" | ")) + " |\n|" + ("---|" * (($cols | length) + 2)) + "\n"
+      + ([$s | group_by(.build) | sort_by(.[0].build | order)[] | group_by(.rate)[]
+          | . as $g | "| \($g[0].build) | \($g[0].rate) | " + row($g; $cols) + " |"]
          | join("\n"))
       + "\n"
     end;
 table("slots"; "Slot page (`slots.js`)";
   [["p50 ms", "p50"], ["p95 ms", "p95"], ["p99 ms", "p99"], ["max throughput /s", "throughput"],
-   ["peak within budget /s", "peak"], ["errors %", "error_pct"], ["memory max MiB", "mem_max_mib"]]),
+   ["peak within budget /s", "peak"], ["errors %", "error_pct"], ["memory max MiB", "mem_max_mib"],
+   ["peak at top step (lower bound)", "peak_lower_bound", "tally"]]),
+steps,
 table("booking"; "Single booking (`booking.js`)";
   [["POST p50 ms", "p50"], ["POST p95 ms", "p95"], ["POST p99 ms", "p99"], ["flow p95 ms", "flow_p95"],
    ["bookings /s", "throughput"], ["errors %", "error_pct"], ["memory max MiB", "mem_max_mib"]]),
@@ -329,7 +471,10 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
 {
   echo "# Bench summary"
   echo
-  if [ "$smoke" = 1 ]; then
+  if [ "$summary_only" = 1 ]; then
+    echo "Rebuilt from the rows in this directory on $day (\`bench.sh --summary\`,"
+    echo "bench:T4, bench:V3); each build's runs: the dates in its rows and configs."
+  elif [ "$smoke" = 1 ]; then
     echo "SMOKE RUN of $day: tiny loads and durations to prove the pipeline"
     echo "(bench:T4); these numbers measure nothing and are not published."
   else
@@ -338,11 +483,15 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
   echo
   echo "- machine: $(sysctl -n hw.model 2>/dev/null || uname -m), $(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -p), $(sysctl -n hw.ncpu 2>/dev/null || nproc) cores, $(sw_vers -productName 2>/dev/null || uname -s) $(sw_vers -productVersion 2>/dev/null || uname -r): \`machine.md\`"
   echo "- versions: \`versions.md\`; server settings: \`config-<build>.md\` (root C8)"
-  echo "- fake Google latency $latency ms (root V13); calendar connected (bench:T6)"
+  if [ "$latency" = 50 ]; then
+    echo "- fake Google latency $latency ms (root V13); calendar connected (bench:T6)"
+  else
+    echo "- fake Google latency $latency ms (root V13): supplementary, root C17 decides at 50 ms (bench:C7); calendar connected (bench:T6)"
+  fi
   echo "- $runs run(s) per scenario per build, one build running at a time (bench:C3)"
   echo "- p95 budget for peak throughput: ${P95_BUDGET_MS:-200} ms (bench:C5)"
   echo "- scenarios: $scenarios"
-  ! picked slots || echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600}/s, ${SLOTS_STEP_S:-30} s each after ${SLOTS_WARMUP_S:-15} s uncounted warm-up at 20/s; latency at ${SLOTS_REF_RATE:-50}/s"
+  ! picked slots || echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600,3200,6400}/s, ${SLOTS_STEP_S:-30} s each after ${SLOTS_WARMUP_S:-15} s uncounted warm-up at 20/s; latency at ${SLOTS_REF_RATE:-50}/s"
   ! picked booking || echo "- booking: ${BOOKING_RATE:-5}/s for ${BOOKING_DURATION_S:-30} s"
   ! picked liveview_join || echo "- LiveView: ${LV_VUS:-200} bookers"
   echo
@@ -355,6 +504,27 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
   tables=$(jq -rs "$summary_jq" "$out"/*/*.row.json 2>/dev/null || echo "(no rows)")
   echo "$tables"
 } >"$out/summary.md"
+
+# Start and end of every run and every slot step, epoch seconds, to line
+# the runs up with other samples of the machine (bench:V3). A slot step's
+# window comes from its row's t0_ms, warmup_s and step_s; a row from
+# before start_epoch_s existed falls back to the same.
+# shellcheck disable=SC2016 # a jq program
+times_jq='
+def ms: . * 1000 | round / 1000;
+sort_by([({"rails": 0, "phoenix": 1, "go": 2}[.build] // 9), .scenario, .run])[]
+| (if .t0_ms then .t0_ms / 1000 + (.warmup_s // 0) else null end) as $s
+| [.build, .scenario, .run, "-",
+   ((.start_epoch_s // (.t0_ms / 1000)) | ms),
+   ((.end_epoch_s // ($s + (.steps | length) * .step_s)) | ms)],
+  (if $s and .steps then range(0; .steps | length) as $i
+     | [.build, .scenario, .run, .steps[$i].rate, ($s + $i * .step_s | ms), ($s + ($i + 1) * .step_s | ms)]
+   else empty end)
+| @tsv'
+{
+  printf 'build\tscenario\trun\tstep_rate\tstart_epoch_s\tend_epoch_s\n'
+  jq -rs "$times_jq" "$out"/*/*.row.json 2>/dev/null || true
+} >"$out/times.tsv"
 
 say "summary in ${out#"$root"/}/summary.md"
 exit "$failed"
