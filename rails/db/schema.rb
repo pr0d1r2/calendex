@@ -10,9 +10,32 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_11_25_200000) do
+ActiveRecord::Schema[8.1].define(version: 2026_11_25_200200) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
+
+  create_table "availability_rules", comment: "Weekly hours, wall-clock in CALENDEX_TIME_ZONE (.:V4)", force: :cascade do |t|
+    t.integer "weekday", null: false, comment: "0 Sunday .. 6 Saturday"
+    t.time "start_time", null: false, comment: "Local wall-clock start, inclusive"
+    t.time "end_time", null: false, comment: "Local wall-clock end, exclusive"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["weekday", "start_time"], name: "index_availability_rules_on_weekday_and_start_time"
+    t.check_constraint "start_time < end_time", name: "availability_rules_start_before_end"
+    t.check_constraint "weekday >= 0 AND weekday <= 6", name: "availability_rules_weekday_range"
+  end
+
+  create_table "date_overrides", comment: "Hours added or removed on one date (.:V3, .:V4)", force: :cascade do |t|
+    t.date "date", null: false, comment: "Local date in CALENDEX_TIME_ZONE"
+    t.time "start_time", null: false, comment: "Local wall-clock start, inclusive"
+    t.time "end_time", null: false, comment: "Local wall-clock end, exclusive"
+    t.string "kind", null: false, comment: "add | remove"
+    t.datetime "created_at", null: false
+    t.datetime "updated_at", null: false
+    t.index ["date", "start_time"], name: "index_date_overrides_on_date_and_start_time"
+    t.check_constraint "kind::text = ANY (ARRAY['add'::character varying, 'remove'::character varying]::text[])", name: "date_overrides_kind"
+    t.check_constraint "start_time < end_time", name: "date_overrides_start_before_end"
+  end
 
   create_table "event_types", comment: "What the owner offers to book (availability §I)", force: :cascade do |t|
     t.string "slug", null: false, comment: "Booker path /:slug, [a-z0-9-]+, unique"

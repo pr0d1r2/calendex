@@ -14,7 +14,36 @@ en:
         questions: "Questions"
         questions_text: "Questions (one per line, end with * if required)"
         active: "Active"
+      availability/availability_rule:
+        weekday: "Weekday"
+        start_time: "From"
+        end_time: "To"
+      availability/date_override:
+        date: "Date"
+        start_time: "From"
+        end_time: "To"
+        kind: "Kind"
+    errors:
+      messages:
+        after_start: "must be after the start time"
+        overlap: "overlaps another range"
   availability:
+    ranges:
+      zone: "Times are wall-clock in %{zone}."
+      hours: "%{from}-%{to}"
+      add: "Add"
+      delete: "Delete"
+      saved: "Saved."
+      destroyed: "Deleted."
+    rules:
+      index:
+        heading: "Weekly availability"
+    overrides:
+      kinds:
+        add: "Add hours"
+        remove: "Remove hours"
+      index:
+        heading: "Date overrides"
     header:
       title: "%{heading} - Calendex"
       bookings: "Bookings"
