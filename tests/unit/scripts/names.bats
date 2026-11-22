@@ -71,3 +71,16 @@ setup() {
   [ "$status" -eq 1 ]
   [ "$output" = 'flake.lock:9: repository `owner/hidden` is not in scripts/public-repos.txt' ]
 }
+
+@test "linked worktree reads the main checkout's denylist" {
+  unset NAMES_DENYLIST
+  mkdir -p .private
+  printf 'secret-host.example\n' >.private/denylist
+  git -c user.email=t@example.com -c user.name=t commit -q --allow-empty -m init
+  git worktree add -q wt
+  cd wt
+  printf 'Secret-Host.example\n' >f.md
+  run bash "$script" f.md
+  [ "$status" -eq 1 ]
+  [ "$output" = "f.md:1: private name (denylist entry 1)" ]
+}

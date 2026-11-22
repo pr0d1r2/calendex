@@ -105,3 +105,4 @@ T13|.|verdict thresholds (open question 10) closed before T11 results read|-
 
 id|date|cause|fix
 B1|2026-11-22|spec-run node writer added 2nd `§N` to 6 nodes that became parents; mth & sherd passed, markdownlint MD024 caught it|V15
+B2|2026-11-22|`scripts/names.sh` read `.private/denylist` from worktree root; linked worktrees have none ∴ every wave commit refused|V14

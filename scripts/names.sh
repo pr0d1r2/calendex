@@ -14,7 +14,11 @@ set -euo pipefail
 shopt -s nocasematch
 
 root=$(git rev-parse --show-toplevel)
+# A linked worktree has no .private/ of its own: read the main checkout's,
+# found through the shared git dir (B2).
+main=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
 deny=${NAMES_DENYLIST:-$root/.private/denylist}
+[ -f "$deny" ] || [ -n "${NAMES_DENYLIST:-}" ] || deny=$main/.private/denylist
 allow=${NAMES_ALLOWLIST:-$root/scripts/public-repos.txt}
 
 if [ ! -f "$deny" ] && [ -z "${CI:-}" ]; then
