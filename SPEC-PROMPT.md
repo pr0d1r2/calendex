@@ -131,6 +131,11 @@ Environment only, the same names in both builds:
     No password is stored. Google OAuth serves the calendar only, never
     sign-in. Closes open question 5. Local.
 
+# Decisions, round 3 (2026-11-22): gap round 2
+
+15. Licence: MIT, one `LICENSE` at the root covering both builds and
+    the benchmark. Closes open question 8. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -156,6 +161,6 @@ Environment only, the same names in both builds:
 7. Comparison method: which load tool, which scenarios (slot page,
    booking under contention), which numbers are published, and on what
    hardware?
-8. Licence: MIT, as the rest of the public fleet?
+8. Licence. Closed by decision 15.
 9. Emails: which SMTP provider, and is a reminder before the call in
    scope?
