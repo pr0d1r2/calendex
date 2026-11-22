@@ -4,6 +4,18 @@
 
 hub of go product nodes; dependency graph below = wave order (`.:C10`, `.:C11`).
 
+## §F FEDERATION
+
+dir|owns|⊥owns|tokens
+mail|SMTP delivery, mail templates, `.ics` builder|other nodes' tables & pages|-
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|go|go build: chi, templ + htmx, pgx + sqlc, River
+self|go/internal|hub: 7 product nodes
+
 ## §N NAV
 
 rel|path|lens
