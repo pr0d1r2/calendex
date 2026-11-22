@@ -39,8 +39,8 @@ V2: `hk.pkl` = `pklith` output of `.pklith` (drift refused).
 | M1 | gate skeleton | T1, T2, T3 | hk green on clean tree; planted name refused |
 
 id|status|task|cites
-T1|.|`.pklith` skeleton, spec tools rows (mth, sherd, itok)|V2
-T2|.|name guard step|V1
+T1|x|`.pklith` skeleton, spec tools rows (mth, sherd, itok)|V2
+T2|x|name guard step|V1
 T3|.|effort recorder|-
 
 ## §B BUGS
