@@ -40,3 +40,20 @@ same paths, form field names & element ids ∀ build. booker pages public; `/adm
 - port: rails 3101 · phoenix 3102 · go 3103 · fake Google 3110 · Mailpit SMTP 1025, UI 8025 · PostgreSQL 5432.
 - file: `fixtures/google/*.json` forged responses (`fixtures` §I).
 - file: `bench/*.js` k6 scripts; `bench/results/<date>/` published numbers (`bench` §I).
+
+## §V INVARIANTS
+
+V1: ∀ build serves §I paths, field names & element ids byte-equal; `bench` scripts ⊥ branch per build. test: 1 shared HTTP contract suite (`bench/contract`) green ∀ build.
+V2: ⊥ double booking: `bookings` has `EXCLUDE USING gist (tstzrange(start_at - buffer_before, end_at + buffer_after) WITH &&) WHERE (cancelled_at IS NULL)`. 50 concurrent POST same slot → exactly 1 × 303, 49 × 409 ∀ build.
+V3: slot ∈ result ⇔ inside weekly availability ∪ added overrides, ∉ removed overrides, start ≥ now + min notice, start ≤ today + horizon, [start − buffer_before, end + buffer_after) ⊥ overlaps active booking | fake-Google busy interval. grid step = event duration, aligned to range start.
+V4: times stored UTC; availability in `CALENDEX_TIME_ZONE`; shown in booker `tz`. DST: nonexistent local time skipped, ambiguous → first occurrence. tests ! cover spring-forward & fall-back in `Europe/Warsaw`.
+V5: free/busy fetched from fake Google per slot page & per booking POST, ⊥ cached (C4). fake Google error | timeout (2 s) on slot page → slots w/o external busy + notice; on booking POST → 503, ⊥ booking.
+V6: booking commits first; then job inserts event at fake Google (Meet link), then sends confirmation to booker & owner. insert fails → ≤ 5 attempts, exponential backoff; still failing → confirmation w/o Meet link, owner notified.
+V7: `.ics`: METHOD:REQUEST, UID = booking id, ORGANIZER = owner; reschedule → same UID, SEQUENCE + 1; cancel → METHOD:CANCEL. calendar event updated | deleted to match.
+V8: reminder job at start − 24 h to booker & owner; ⊥ sent if cancelled | booking made < 24 h before start; reschedule moves it.
+V9: booking & magic-link tokens ≥ 128 bit random, only SHA-256 stored. booking token valid until start, then 410. magic link single use, 15 min, only for `CALENDEX_OWNER_EMAIL`; other email → same response, ⊥ mail.
+V10: OAuth `state` = random, bound to session, checked on callback; refresh token encrypted at rest w/ `CALENDEX_SECRET_KEY` by stack's standard mechanism; expired access token → 1 refresh then retry.
+V11: `/admin/*` ⊥ reachable w/o owner session; ∀ state-changing form CSRF-protected ∀ build.
+V12: table & column names equal ∀ build (`bench` compares DBs); each build migrates own DB from empty to same shape.
+V13: fake Google deterministic: same request → same bytes; added latency `FAKE_GOOGLE_LATENCY_MS` (tests 0, bench 50, stated in results).
+V14: committed text ⊥ private names: paradigm `.private/denylist` rules, employer & offer names (D28, `paradigm/V37`).
