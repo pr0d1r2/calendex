@@ -2,7 +2,7 @@
 
 ## §G GOAL
 
-`calendex` — minimal self-hosted scheduler, 1 owner: event types, weekly availability, free slots, booking, invites, cancel, reschedule, reminder. built 3× from this spec (Rails 8, Phoenix LiveView, Go) on 1 machine ∴ answer: replace Rails w/ Phoenix | Go? runtime numbers + agent effort + defects + fleet tooling parity (D22, D26).
+`calendex` — minimal self-hosted scheduler, 1 owner: event types, weekly availability, free slots, booking, invites, cancel, reschedule, reminder. built 3× from this spec (Rails 8, Phoenix LiveView, Go; Go w/ 2 web stacks, chi & Fiber, owner 2026-11-22) on 1 machine ∴ answer: replace Rails w/ Phoenix | Go? runtime numbers + agent effort + defects + fleet tooling parity (D22, D26).
 
 ## §F FEDERATION
 
@@ -23,14 +23,14 @@ self|.|-
 
 ## §C CONSTRAINTS
 
-- C1: builds (D2, D13, D26, D29): `rails` = Rails 8, Hotwire, Solid Queue · `phoenix` = Phoenix LiveView, Ecto, Oban · `go` = chi, templ + htmx, pgx + sqlc, River. ∀ build server-rendered, 1 PostgreSQL DB, jobs in that DB.
+- C1: builds (D2, D13, D26, D29): `rails` = Rails 8, Hotwire, Solid Queue · `phoenix` = Phoenix LiveView, Ecto, Oban · `go` = chi, templ + htmx, pgx + sqlc, River · `go-fiber` (owner, 2026-11-22) = same Go module & core below HTTP, Fiber v3 on fasthttp ⊥ chi on net/http; own binary & port; counts as build ∀ V, C8, C11, bench; each Go stack judged as own challenger (C17). ∀ build server-rendered, 1 PostgreSQL DB, jobs in that DB.
 - C2: PostgreSQL same major ∀ build, 1 local server; DB per build & per test worker (D13, D25, D29).
 - C3: local only, owner's macOS machine: ⊥ deploy, domain, real mail provider, live Google (D16, D18).
 - C4: simplicity (D17): ⊥ cache, search engine | service 1 build lacks. feature much harder in 1 stack → cut, ⊥ worked around.
 - C5: Google forged (D18, D31): `fixtures` fake server on localhost serves calendar API (free/busy, event insert w/ Meet link) & OAuth (authorize, token, refresh, revoke) from `fixtures/google/*.json`. ∀ build real HTTP to it; tests ∀ build load same JSON. deviation from paradigm `docs/RUBY.md` recorded-cassette rule: no real responses exist.
 - C6: fake server in Rust, neutral to compared stacks.
 - C7: mail = SMTP → 1 local Mailpit ∀ build (D30).
-- C8: tuning = framework production guidance sized to cores (D33): Rails prod env, YJIT, Puma workers = cores, Rails 8 default threads · Phoenix `MIX_ENV=prod` release, default schedulers · Go release build, `GOMAXPROCS` = cores. 1 PostgreSQL config; DB pool per process = threads | schedulers | `GOMAXPROCS`. configs published w/ numbers.
+- C8: tuning = framework production guidance sized to cores (D33): Rails prod env, YJIT, Puma workers = cores, Rails 8 default threads · Phoenix `MIX_ENV=prod` release, default schedulers · Go (both stacks) release build, `GOMAXPROCS` = cores; Fiber prefork off (`go` C6). 1 PostgreSQL config; DB pool per process = threads | schedulers | `GOMAXPROCS`. configs published w/ numbers.
 - C9: product law lives here; build nodes implement & cite `.:Vn`, ⊥ restate. build deviation = §B row in build node + root reconcile (D25, D34).
 - C10: federation = sherd DAG. product nodes, same names ∀ build: `auth`, `mail`, `availability`, `calendar`, `slots`, `booking`, `reminder` under hub `rails/packs` (packwerk pack), `phoenix/lib` (Boundary), `go/internal` (go-arch-lint) (D25, D29). splits by hand: sherd code verbs read Rust only.
 - C11: waves (D25, D27, D34): Rails first; root spec frozen after Rails reconcile; then Phoenix & Go parallel, 1 worker per node per build, own worktree; same model & wave prompts ∀ build. per wave & build record: agent turns, gate refusals, defects after green, wall time → `bench/effort.md`.
@@ -56,7 +56,7 @@ same paths, form field names & element ids ∀ build. booker pages public; `/adm
 - ws: Phoenix only, LiveView socket `/live` on slot page (D32).
 - mail: magic link · confirmation to booker & owner w/ `.ics` · cancel · reschedule · reminder 24 h before.
 - env: `PORT`, `DATABASE_URL`, `SMTP_URL`, `CALENDEX_OWNER_EMAIL`, `CALENDEX_TIME_ZONE`, `CALENDEX_SECRET_KEY`, `GOOGLE_API_BASE`, `GOOGLE_OAUTH_BASE`, `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`.
-- port: rails 3101 · phoenix 3102 · go 3103 · fake Google 3110 · Mailpit SMTP 1025, UI 8025 · PostgreSQL 5432.
+- port: rails 3101 · phoenix 3102 · go 3103 · go-fiber 3104 · fake Google 3110 · Mailpit SMTP 1025, UI 8025 · PostgreSQL 5432.
 - file: `fixtures/google/*.json` forged responses (`fixtures` §I).
 - file: `bench/*.js` k6 scripts; `bench/results/<date>/` published numbers (`bench` §I).
 
@@ -89,6 +89,7 @@ V17: `bench/parity.md` row ∀ check & test technique ∈ any build: per build p
 | M3 | reconcile & freeze root spec | T7 | root spec frozen commit tagged `spec-frozen` |
 | M4 | Phoenix & Go builds, parallel waves | T8, T9 | ∀ node green; contract suite green on phoenix & go |
 | M5 | benchmark, parity, verdict | T10, T11, T12, T13, T14, T15 | `bench/results/<date>/` published w/ verdict |
+| M6 | 2nd Go web stack | T16 | contract suite green on go-fiber |
 
 id|status|task|cites
 T1|x|nix dev shell: Ruby + Rails, Elixir + OTP, Go, Rust, PostgreSQL, Mailpit, k6, sherd, microlith, itok, hk|C1,C2,C3
@@ -106,6 +107,7 @@ T12|.|parity table Ruby → Elixir → Go, gaps & upstream issues|C12
 T13|x|verdict thresholds (open question 10) fixed before T11 results read|C17
 T14|x|test-suite comparison table ∀ build → `bench/results/<date>/tests.md`|V16
 T15|x|cross-language learnings → `bench/parity.md` after each build's waves; port back; file tool ideas|V17,C12
+T16|.|2nd Go web stack: Fiber, shared core, contract green on go-fiber (owner, 2026-11-22)|C1,V1
 
 ## §B BUGS
 

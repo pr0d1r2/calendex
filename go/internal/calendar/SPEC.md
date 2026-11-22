@@ -29,16 +29,19 @@ sib|go/internal/reminder|24 h reminder scheduling & job
 V1: `state` checked per `.:V10`; mismatch → 400, ⊥ token stored.
 V2: expired access token → 1 refresh then retry; 2nd 401 → error, ⊥ loop.
 V3: timeout 2 s ∀ call (`.:V5`).
+V4: `/oauth/callback` owner-only & state check same ∀ web stack.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
 | M4 | calendar node | T1, T2 | ∀ V green, coverage floor held |
+| M6 | Fiber stack | T3 | V4 green |
 
 id|status|task|cites
 T1|x|OAuth connect & disconnect|V1
 T2|x|free/busy & event client|V2,V3
+T3|.|neutral handlers for chi & Fiber (owner, 2026-11-22)|V1,V4
 
 ## §B BUGS
 

@@ -27,16 +27,19 @@ sib|go/internal/reminder|24 h reminder scheduling & job
 
 V1: token per `.:V9`: 128-bit, SHA-256 stored, single use, 15 min; other email → same page, ⊥ mail.
 V2: ∀ `/admin/*` w/o session → 303 `/login` (`.:V11`).
+V3: `Gate` decides session, cross-origin, CSRF & admin guard once ∀ web stack; chi & Fiber only carry cookie & reply.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
 | M4 | auth node | T1, T2 | ∀ V green, coverage floor held |
+| M6 | Fiber stack | T3 | V3 green |
 
 id|status|task|cites
 T1|x|magic link issue & redeem|V1
 T2|x|admin guard & CSRF|V2
+T3|.|neutral handlers & `Gate` for chi & Fiber (owner, 2026-11-22)|V2,V3
 
 ## §B BUGS
 

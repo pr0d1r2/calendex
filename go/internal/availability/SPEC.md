@@ -28,17 +28,20 @@ sib|go/internal/reminder|24 h reminder scheduling & job
 
 V1: slug unique, `[a-z0-9-]+`; duration ∈ 5..480 min; ranges start < end.
 V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
+V3: POST `_method` → PATCH \| PUT \| DELETE only under its 3 prefixes, before routing, ∀ web stack.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
 | M4 | availability node | T1, T2, T3 | ∀ V green, coverage floor held |
+| M6 | Fiber stack | T4 | V3 green |
 
 id|status|task|cites
 T1|x|event types CRUD|V1
 T2|x|weekly rules & overrides|V1,V2
 T3|x|load `fixtures/questions/keys.json`; full I18n letter table from `fixtures/questions/transliterate.json`|V1
+T4|.|neutral handlers & route table for chi & Fiber (owner, 2026-11-22)|V3
 
 ## §B BUGS
 
