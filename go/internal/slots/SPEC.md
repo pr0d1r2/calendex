@@ -35,8 +35,8 @@ V3: same inputs → same output ∀ build: shared cases in `fixtures/slots/*.jso
 | M4 | slots node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|compute & table tests|V1,V3
-T2|.|DST cases|V2
+T1|x|compute & table tests|V1,V3
+T2|x|DST cases|V2
 
 ## §B BUGS
 
