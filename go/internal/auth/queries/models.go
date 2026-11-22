@@ -60,6 +60,19 @@ func (ns NullRiverJobState) Value() (driver.Value, error) {
 	return string(ns.RiverJobState), nil
 }
 
+// Owner Google OAuth tokens, one row while connected (.:V10)
+type CalendarCredential struct {
+	ID int64
+	// Active Record Encryption ciphertext of the refresh token (.:V10)
+	RefreshToken string
+	// Bearer token for the calendar API
+	AccessToken string
+	// When Google said the access token expires
+	ExpiresAt time.Time
+	CreatedAt time.Time
+	UpdatedAt time.Time
+}
+
 // Owner magic-link tokens, SHA-256 only (.:V9)
 type LoginToken struct {
 	ID int64
