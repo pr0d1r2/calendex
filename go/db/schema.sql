@@ -124,6 +124,67 @@ ALTER SEQUENCE public.availability_rules_id_seq OWNED BY public.availability_rul
 
 
 --
+-- Name: calendar_credentials; Type: TABLE; Schema: public; Owner: -
+--
+
+CREATE TABLE public.calendar_credentials (
+    id bigint NOT NULL,
+    refresh_token text NOT NULL,
+    access_token text NOT NULL,
+    expires_at timestamp(6) without time zone NOT NULL,
+    created_at timestamp(6) without time zone NOT NULL,
+    updated_at timestamp(6) without time zone NOT NULL
+);
+
+
+--
+-- Name: TABLE calendar_credentials; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON TABLE public.calendar_credentials IS 'Owner Google OAuth tokens, one row while connected (.:V10)';
+
+
+--
+-- Name: COLUMN calendar_credentials.refresh_token; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.calendar_credentials.refresh_token IS 'Active Record Encryption ciphertext of the refresh token (.:V10)';
+
+
+--
+-- Name: COLUMN calendar_credentials.access_token; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.calendar_credentials.access_token IS 'Bearer token for the calendar API';
+
+
+--
+-- Name: COLUMN calendar_credentials.expires_at; Type: COMMENT; Schema: public; Owner: -
+--
+
+COMMENT ON COLUMN public.calendar_credentials.expires_at IS 'When Google said the access token expires';
+
+
+--
+-- Name: calendar_credentials_id_seq; Type: SEQUENCE; Schema: public; Owner: -
+--
+
+CREATE SEQUENCE public.calendar_credentials_id_seq
+    START WITH 1
+    INCREMENT BY 1
+    NO MINVALUE
+    NO MAXVALUE
+    CACHE 1;
+
+
+--
+-- Name: calendar_credentials_id_seq; Type: SEQUENCE OWNED BY; Schema: public; Owner: -
+--
+
+ALTER SEQUENCE public.calendar_credentials_id_seq OWNED BY public.calendar_credentials.id;
+
+
+--
 -- Name: date_overrides; Type: TABLE; Schema: public; Owner: -
 --
 
@@ -524,6 +585,13 @@ ALTER TABLE ONLY public.availability_rules ALTER COLUMN id SET DEFAULT nextval('
 
 
 --
+-- Name: calendar_credentials id; Type: DEFAULT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.calendar_credentials ALTER COLUMN id SET DEFAULT nextval('public.calendar_credentials_id_seq'::regclass);
+
+
+--
 -- Name: date_overrides id; Type: DEFAULT; Schema: public; Owner: -
 --
 
@@ -564,6 +632,14 @@ ALTER TABLE ONLY public.river_notification ALTER COLUMN id SET DEFAULT nextval('
 
 ALTER TABLE ONLY public.availability_rules
     ADD CONSTRAINT availability_rules_pkey PRIMARY KEY (id);
+
+
+--
+-- Name: calendar_credentials calendar_credentials_pkey; Type: CONSTRAINT; Schema: public; Owner: -
+--
+
+ALTER TABLE ONLY public.calendar_credentials
+    ADD CONSTRAINT calendar_credentials_pkey PRIMARY KEY (id);
 
 
 --

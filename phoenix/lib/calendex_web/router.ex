@@ -14,7 +14,11 @@ defmodule CalendexWeb.Router do
   # routes). Only references INTO the router go unchecked: the endpoint and
   # verified routes in the web shell must reach it, and a node's job may reach
   # the endpoint, so checking them would close a cycle (phoenix B1).
-  use Boundary, top_level?: true, deps: [CalendexWeb, Calendex.Auth], check: [in: false]
+  use Boundary,
+    top_level?: true,
+    deps: [CalendexWeb, Calendex.Auth, Calendex.Calendar],
+    check: [in: false]
+
   use CalendexWeb, :router
 
   # Every HTML page: the signed session cookie, flash, the root layout
@@ -40,5 +44,16 @@ defmodule CalendexWeb.Router do
     post "/login", Calendex.Auth.SessionController, :create
     get "/login/:token", Calendex.Auth.SessionController, :show
     post "/logout", Calendex.Auth.SessionController, :delete
+  end
+
+  # calendar node (calendar §I): connect & disconnect Google Calendar; the
+  # OAuth callback sits behind the owner session like every admin page.
+  scope "/" do
+    pipe_through :browser
+
+    get "/admin/calendar", Calendex.Calendar.ConnectionController, :show
+    get "/admin/calendar/connect", Calendex.Calendar.ConnectionController, :new
+    post "/admin/calendar/disconnect", Calendex.Calendar.ConnectionController, :delete
+    get "/oauth/callback", Calendex.Calendar.ConnectionController, :create
   end
 end

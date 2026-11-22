@@ -76,6 +76,12 @@ func TestRunServesUntilCancelled(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
+	// The calendar node is mounted: its owner-only callback sends a
+	// visitor without the session to /login (calendar §I, .:V11).
+	if !served(ctx, "http://127.0.0.1:"+port+"/oauth/callback", http.StatusOK) {
+		t.Fatal("GET /oauth/callback did not reach /login; is the calendar node mounted?")
+	}
+
 	cancel()
 
 	if status := <-done; status != 0 {

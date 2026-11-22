@@ -1,0 +1,39 @@
+package calendar
+
+import (
+	"calendex/internal/auth"
+	"calendex/internal/web"
+)
+
+// Page is GET /admin/calendar (root §I, ids per rails calendar README):
+// #calendar-status with data-connected, then the connect link while
+// disconnected or the disconnect form while connected, then the logout
+// form; notice and alert show as #calendar-notice and #calendar-alert.
+templ Page(connected bool, notice, alert string) {
+	@web.Layout("Calendar - Calendex") {
+		<main>
+			<h1>Google Calendar</h1>
+			if notice != "" {
+				<p id="calendar-notice">{ notice }</p>
+			}
+			if alert != "" {
+				<p id="calendar-alert">{ alert }</p>
+			}
+			if connected {
+				<p id="calendar-status" data-connected="true">
+					Connected. Slots leave out your busy times; bookings go to your calendar with a Meet link.
+				</p>
+				<form id="calendar-disconnect-form" action="/admin/calendar/disconnect" method="post">
+					@auth.CSRFInput()
+					<button type="submit">Disconnect</button>
+				</form>
+			} else {
+				<p id="calendar-status" data-connected="false">
+					Not connected. Slots ignore your calendar; bookings get no calendar event or Meet link.
+				</p>
+				<a id="calendar-connect" href="/admin/calendar/connect">Connect Google Calendar</a>
+			}
+			@auth.LogoutForm()
+		</main>
+	}
+}

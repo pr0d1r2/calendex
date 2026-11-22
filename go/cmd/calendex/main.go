@@ -5,6 +5,7 @@ package main
 import (
 	"calendex/internal/auth"
 	"calendex/internal/availability"
+	"calendex/internal/calendar"
 	"calendex/internal/mail"
 	"calendex/internal/web"
 	"cmp"
@@ -89,7 +90,8 @@ func serve(ctx context.Context, getenv func(string) string) error {
 		return fmt.Errorf("jobs: %w", err)
 	}
 
-	srv := &http.Server{Handler: router(pool, jobs, signIn, hours), ReadHeaderTimeout: readTimeout}
+	cal := calendar.New(calendar.ConfigFromEnv(getenv), pool)
+	srv := &http.Server{Handler: router(pool, jobs, signIn, hours, cal), ReadHeaderTimeout: readTimeout}
 
 	return serveUntilDone(ctx, srv, listener, jobs)
 }
@@ -119,11 +121,12 @@ func serveUntilDone(ctx context.Context, srv *http.Server, listener net.Listener
 // router is the shell with every node built so far mounted on it.
 func router(
 	pool *pgxpool.Pool, jobs *river.Client[pgx.Tx], signIn *auth.Auth, hours *availability.Availability,
+	cal *calendar.Calendar,
 ) http.Handler {
 	return web.NewRouter(web.Deps{
 		DB: pool, Jobs: jobs,
 		Middleware: []func(http.Handler) http.Handler{signIn.Middleware},
-		Routes:     []func(chi.Router){signIn.Routes(jobs), hours.Routes()},
+		Routes:     []func(chi.Router){signIn.Routes(jobs), hours.Routes(), cal.Routes()},
 	})
 }
 

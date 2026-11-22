@@ -72,6 +72,19 @@ type AvailabilityRule struct {
 	UpdatedAt pgtype.Timestamp
 }
 
+// Owner Google OAuth tokens, one row while connected (.:V10)
+type CalendarCredential struct {
+	ID int64
+	// Active Record Encryption ciphertext of the refresh token (.:V10)
+	RefreshToken string
+	// Bearer token for the calendar API
+	AccessToken string
+	// When Google said the access token expires
+	ExpiresAt pgtype.Timestamp
+	CreatedAt pgtype.Timestamp
+	UpdatedAt pgtype.Timestamp
+}
+
 // Hours added or removed on one date (.:V3, .:V4)
 type DateOverride struct {
 	ID int64
