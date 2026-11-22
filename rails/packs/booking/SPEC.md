@@ -24,9 +24,9 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES
 
-- http: GET `/`, GET `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel & reschedule, `/admin` list (`.:§I`).
-- table: `bookings` (event_type_id, start/end_at, buffer_before/after, name, email, answers jsonb, tz, token_sha256, google_event_id, meet_url, cancelled_at, sequence) + `.:V2` exclusion constraint.
-- job: insert event, confirm (`.:V6`).
+- http: GET `/` & `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel, reschedule, `/admin` list (`.:§I`).
+- table: `bookings` (event_type_id, start/end_at, buffer_before/after, name, email, answers jsonb, tz, token_sha256, google_event_id, meet_url, cancelled_at, sequence) + `.:V2` constraint.
+- job: insert event, confirm (V3).
 
 ## §V INVARIANTS
 
@@ -39,7 +39,7 @@ V4: token after start → 410 (`.:V9`).
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M2 | booking node | T1, T2, T3, T4 | ∀ V green, coverage floor held |
+| M2 | booking node | T1-T4 | ∀ V green, coverage floor held |
 
 id|status|task|cites
 T1|x|slot page & booking POST|V1,V2
@@ -50,5 +50,6 @@ T4|x|admin bookings list|-
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|`.:V2` `tstzrange(timestamptz - interval)` STABLE, PG refuses EXCLUDE|UTC `timestamp` + `tsrange` (V2)
+B1|2026-11-22|.:V2 tstzrange(timestamptz - interval) STABLE, PG refuses EXCLUDE|UTC timestamp + tsrange (V2)
 B2|2026-11-22|HTTP race 49 × 500: 40P01 in exclusion check|retry ≤ 3 → 409 (V1)
+B3|2026-11-22|root B8|day locks

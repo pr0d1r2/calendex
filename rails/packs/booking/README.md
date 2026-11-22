@@ -60,6 +60,25 @@ serve the same booker pages and hold the same rows.
   (`ActiveRecord::Deadlocked`): `Booking::Booking.retrying` runs the insert
   or move again (3 tries), and a deadlock on the last try is 409 too, not
   500 (B2; Phoenix `Commit.run/2`).
+- Day locks (root V2, root B8, B3): those waits form cycles that
+  PostgreSQL breaks only after `deadlock_timeout` (1 s), so under a race
+  the retries pile up. The insert and the move therefore run in one
+  transaction whose first statements are, for every UTC calendar date d
+  that the padded range `[start_at - buffer_before, end_at +
+  buffer_after)` touches, ascending (a move: the old and the new range's
+  dates together, each once):
+
+  ```sql
+  SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))
+  -- $1 = d as 'YYYY-MM-DD'
+  ```
+
+  Two overlapping ranges share a date, so they queue on its lock and the
+  later one meets the committed row as an exclusion violation (409). The
+  lock ends with the transaction. The 40P01 retry stays. Cancel takes no
+  lock. Rails: `Booking::Booking::LOCK_SQL`, `.locked`, `.days`; the same
+  SQL in Phoenix (`Calendex.Booking.Bookings.lock_days/1`) and Go
+  (`LockBookingDay`).
 - Cancel is idempotent: a second cancel answers 303 and sends nothing. A
   cancelled booking cannot be rescheduled: GET and POST reschedule answer
   `303 /b/:token`. A reschedule keeps the booking's length and buffers and
