@@ -15,3 +15,8 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | phoenix | mail | `now` passed as an argument (`Ics.build/4`) replaces time travel in tests | rails | open |
 | 2026-11-22 | rails | mail | ActionMailer sends ASCII attachments 7bit; Swoosh and Go force base64 (same decoded bytes) | - | rejected: no behaviour difference |
 | 2026-11-22 | phoenix | mail | Credo caps a module at 10 dependencies ∴ facade + internals shape; Rails has no such cop | rails | open |
+| 2026-11-22 | phoenix | auth | CSRF per test conn (`plug_skip_csrf_protection`) is async-safe; Rails flips a global `allow_forgery_protection` | rails | open |
+| 2026-11-22 | phoenix | auth | one guard covers HTTP and socket (`on_mount` + `redirect(status: 303)`) | - | open |
+| 2026-11-22 | rails | auth | guard inherited from `Auth::AdminController`; Phoenix modules must each remember `plug`/`on_mount` ∴ candidate custom Credo check "every /admin module uses RequireOwner" | phoenix | open |
+| 2026-11-22 | phoenix | auth | router → node controller refs are runtime dispatch: Boundary and packwerk both blind to routes; candidate: route-table check against hub graph | rails, phoenix, go | open |
+| 2026-11-22 | phoenix | auth | one-queue-per-Oban-worker Credo check still TODO (first worker landed) | phoenix | open |

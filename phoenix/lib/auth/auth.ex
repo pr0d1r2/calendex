@@ -12,7 +12,7 @@ defmodule Calendex.Auth do
   use Boundary,
     top_level?: true,
     deps: [Calendex.Mail, Calendex, CalendexWeb],
-    exports: [Components, RequireOwner]
+    exports: [Components, RequireOwner, SessionController]
 
   @session_key "owner"
 

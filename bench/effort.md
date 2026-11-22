@@ -23,3 +23,4 @@ Phoenix and Go waves follow the hub graph.
 | 2026-11-22 | wave-7 | rails | reminder | 57 | 1 | 0 | 10 min | refusal: reek (ControlParameter, UtilityFunction, NestedIterators); stale reminder detected by SEQUENCE, not start (A → B → A) |
 | 2026-11-22 | wave-8 | go | mail | 45 | 0 | 0 | 30 min | ~45 golangci-lint findings fixed pre-commit; own RFC 5545 reader and fake SMTP server in tests; wording matches Rails byte for byte |
 | 2026-11-22 | wave-8 | phoenix | mail | 78 | 0 | 0 | 17 min | ~30 Credo strict findings and 1 Dialyzer underspec fixed pre-commit; Credo's 10-dependency cap forced facade + internals; real SMTP round trip via Mailpit API in tests |
+| 2026-11-22 | wave-9 | phoenix | auth | 94 | 4 | 0 | 18 min | refusals: Credo (pipes, nested calls, cond) ×3, excellent_migrations index on new table; router boundary cycle (orchestrator: outbound-only check) |

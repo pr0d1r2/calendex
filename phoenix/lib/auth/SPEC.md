@@ -41,4 +41,4 @@ T2|x|admin guard & CSRF|V2
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|Boundary refused `CalendexWeb.Router` naming node controllers: compiled routes call them, shell depends on no node (phoenix C2) ∴ router = own top-level boundary, checks off|-
+B1|2026-11-22|Boundary refused `CalendexWeb.Router` naming node controllers ∴ router = own top-level boundary, `deps` explicit, only inbound refs unchecked (endpoint & verified routes would close a cycle); route dispatch itself is runtime, unseen by Boundary|-

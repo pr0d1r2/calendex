@@ -9,7 +9,12 @@ defmodule CalendexWeb.Router do
   no node (phoenix C2). It is its own boundary, unchecked both ways: it
   holds routes and pipelines only, and the endpoint plugs it.
   """
-  use Boundary, top_level?: true, check: [in: false, out: false]
+  # Its own boundary: routes name node controllers, so every reference the
+  # router makes is checked against these deps (add a node when it mounts
+  # routes). Only references INTO the router go unchecked: the endpoint and
+  # verified routes in the web shell must reach it, and a node's job may reach
+  # the endpoint, so checking them would close a cycle (phoenix B1).
+  use Boundary, top_level?: true, deps: [CalendexWeb, Calendex.Auth], check: [in: false]
   use CalendexWeb, :router
 
   # Every HTML page: the signed session cookie, flash, the root layout

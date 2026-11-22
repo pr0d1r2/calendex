@@ -9,7 +9,7 @@ defmodule CalendexWeb do
       use CalendexWeb, :controller
       use CalendexWeb, :html
   """
-  use Boundary, deps: [Calendex], exports: [Endpoint, Layouts]
+  use Boundary, deps: [Calendex], exports: [Endpoint, Layouts, UpController]
 
   @doc "Directories and files Plug.Static serves from priv/static."
   @spec static_paths() :: [String.t()]
