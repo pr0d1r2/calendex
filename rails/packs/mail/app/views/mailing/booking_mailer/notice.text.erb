@@ -1,0 +1,11 @@
+<%= intro %>
+
+<%= t('.when', when: moment) %>
+<% if booking.meet_url %>
+<%= t('.meet', url: booking.meet_url) %>
+<% elsif owner? %>
+<%= t('.no_meet') %>
+<% end %>
+<% if booking.url && !owner? %>
+<%= t('.manage', url: booking.url) %>
+<% end %>

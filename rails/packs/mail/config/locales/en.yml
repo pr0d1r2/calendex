@@ -1,0 +1,36 @@
+# Mail text (root §I mail, mail:V2); views hold no literal text (erb_lint
+# HardCodedString). Times are shown in the booker's zone (.:V4).
+en:
+  time:
+    formats:
+      mailing: "%A %-d %B %Y, %H:%M"
+      mailing_clock: "%H:%M"
+  mailing:
+    moment: "%{title}, %{start}-%{end} (%{zone})"
+    login_mailer:
+      magic_link:
+        subject: "Your calendex sign-in link"
+        body: "Sign in to calendex: %{url}"
+        expiry: "The link works once, within 15 minutes. If you did not ask for it, ignore this mail."
+    booking_mailer:
+      confirmation:
+        subject: "Confirmed: %{when}"
+        booker: "Your booking is confirmed."
+        owner: "%{name} <%{email}> booked a meeting with you."
+      reschedule:
+        subject: "Rescheduled: %{when}"
+        booker: "Your booking has moved to a new time."
+        owner: "%{name} <%{email}> moved their booking."
+      cancel:
+        subject: "Cancelled: %{when}"
+        booker: "Your booking is cancelled."
+        owner: "%{name} <%{email}> cancelled their booking."
+      reminder:
+        subject: "Reminder: %{when}"
+        booker: "Your booking starts in 24 hours."
+        owner: "Your meeting with %{name} <%{email}> starts in 24 hours."
+      notice:
+        when: "When: %{when}"
+        meet: "Join with Google Meet: %{url}"
+        no_meet: "No Google Meet link: the calendar event was not created."
+        manage: "Reschedule or cancel: %{url}"
