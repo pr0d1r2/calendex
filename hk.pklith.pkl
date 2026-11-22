@@ -292,4 +292,11 @@ push: Mapping<String, Config.Step> = new {
       ["MIX_ENV"] = "prod"
     }
   }
+  ["coveralls"] {
+    glob = List("phoenix/**/*.ex", "phoenix/**/*.exs", "phoenix/coveralls.json", "phoenix/mix.lock", "phoenix/lib/SPEC.md")
+    check = "command -v rm >/dev/null 2>&1 || { echo 'coveralls: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v mix >/dev/null 2>&1 || { echo 'coveralls: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && rm -rf cover && mix coveralls || { echo 'coveralls: a test failed, or line coverage fell under 100% (phoenix V2)' >&2; exit 1; }"
+    env {
+      ["MIX_ENV"] = "test"
+    }
+  }
 }

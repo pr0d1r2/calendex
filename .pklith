@@ -93,6 +93,7 @@ mix-deps-audit|supply|-|phoenix/mix.lock|cd phoenix && env -u GIT_DIR -u GIT_IND
 hex-audit|supply|-|phoenix/mix.lock|cd phoenix && mix hex.audit|-|-|a dependency is retired by its maintainers (phoenix C5)
 phoenix-schema|test|-|phoenix/priv/repo/**/*.exs, phoenix/priv/repo/structure.sql|cd phoenix && export CALENDEX_DATABASE="calendex_phoenix_schema_check${CALENDEX_WORKER:-}" && rm -f tmp/structure-from-empty.sql && mix ecto.drop --quiet && mix ecto.create --quiet && mix ecto.migrate --quiet && mix ecto.dump --quiet -d tmp/structure-from-empty.sql && diff -u priv/repo/structure.sql tmp/structure-from-empty.sql|-|-|migrating an empty database does not reproduce priv/repo/structure.sql; regenerate it with `mix ecto.dump` (phoenix C5, root V12)
 prod-compile|test|-|phoenix/**/*.ex, phoenix/config/*.exs, phoenix/mix.exs, phoenix/mix.lock|cd phoenix && mix compile --warnings-as-errors|-|MIX_ENV=prod|production does not compile without the dev and test deps (phoenix C7)
+coveralls|test|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/coveralls.json, phoenix/mix.lock, phoenix/lib/SPEC.md|cd phoenix && rm -rf cover && mix coveralls|-|MIX_ENV=test|a test failed, or line coverage fell under 100% (phoenix V2)
 #
 # rails rows with no honest phoenix equivalent yet (phoenix C5), each for its
 # reason; bench/parity.md names the candidate tool:
@@ -225,16 +226,20 @@ path:rails/app/assets/**/*.css|-|-|one comment line served as is by Propshaft (r
 path:rails/public/*|-|-|static error pages and robots.txt Rails serves as is
 keep|-|-|empty-directory placeholders for each pack's app/ and spec/ (rails C2)
 # phoenix build (phoenix:T1).
-path:phoenix/lib/**/*.ex|mix-format, mix-compile, credo, sobelow, dialyzer, prod-compile|-|-
-path:phoenix/config/*.exs|mix-format, mix-compile, credo, sobelow, prod-compile|-|-
-path:phoenix/priv/repo/migrations/*.exs|mix-format, mix-compile, credo, sobelow, excellent-migrations, phoenix-schema|-|-
+path:phoenix/lib/**/*.ex|mix-format, mix-compile, credo, sobelow, dialyzer, prod-compile, coveralls|-|-
+path:phoenix/test/**/*.ex|mix-format, mix-compile, credo, sobelow, coveralls|-|-
+path:phoenix/test/**/*.exs|mix-format, credo, sobelow, coveralls|-|-
+path:phoenix/config/*.exs|mix-format, mix-compile, credo, sobelow, prod-compile, coveralls|-|-
+path:phoenix/priv/repo/migrations/*.exs|mix-format, mix-compile, credo, sobelow, excellent-migrations, phoenix-schema, coveralls|-|-
 path:phoenix/priv/repo/structure.sql|phoenix-schema|-|-
-path:phoenix/mix.exs|mix-format, mix-compile, credo, sobelow, dialyzer, prod-compile|-|-
-path:phoenix/mix.lock|mix-compile, sobelow, dialyzer, mix-deps-audit, hex-audit, prod-compile|-|-
-path:phoenix/.formatter.exs|mix-format, mix-compile, credo, sobelow|-|-
-path:phoenix/.credo.exs|mix-format, mix-compile, credo, sobelow|-|-
+path:phoenix/mix.exs|mix-format, mix-compile, credo, sobelow, dialyzer, prod-compile, coveralls|-|-
+path:phoenix/mix.lock|mix-compile, sobelow, dialyzer, mix-deps-audit, hex-audit, prod-compile, coveralls|-|-
+path:phoenix/.formatter.exs|mix-format, mix-compile, credo, sobelow, coveralls|-|-
+path:phoenix/.credo.exs|mix-format, mix-compile, credo, sobelow, coveralls|-|-
 path:phoenix/.sobelow-conf|sobelow|-|-
 path:phoenix/.dialyzer_ignore.exs|mix-format, dialyzer|-|-
+path:phoenix/coveralls.json|json-parse, coveralls|-|-
+path:phoenix/lib/SPEC.md|markdownlint, mth-fmt, mth-check, sherd-check, sherd-nav, sherd-budget, coveralls|-|-
 path:phoenix/priv/static/assets/app.js|-|-|connects LiveView only; no JS linter or runner without a Node build, recorded as a TODO row above
 path:phoenix/priv/static/assets/app.css|-|-|plain CSS served as is (no asset build); no CSS linter in the dev shell
 path:phoenix/priv/static/robots.txt|-|-|static file Plug.Static serves as is
