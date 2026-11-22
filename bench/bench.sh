@@ -28,6 +28,11 @@
 #
 # usage: bench/bench.sh [--smoke] [runs]   (runs default 5, bench:C3)
 #
+# BENCH_BUILDS (default "rails phoenix go") and BENCH_SCENARIOS (default
+# "slots booking race liveview_join") pick a subset, in that order of
+# builds; liveview_join runs for Phoenix only. A rerun of some scenarios
+# goes to its own BENCH_OUT so the published run stays as it was.
+#
 # --smoke: 1 run, tiny durations and loads, into results/smoke/: proves the
 # pipeline end to end, measures nothing. Exit 0 when every build started,
 # passed the contract suite and every run of every scenario exited 0;
@@ -59,6 +64,7 @@ sh=${BENCH_SCRIPTS:-$here}
 tmp=${BENCH_TMP:-$here/tmp}
 server=${CALENDEX_PG_SERVER:-postgres://postgres@localhost:5432}
 builds=${BENCH_BUILDS:-rails phoenix go}
+scenarios=${BENCH_SCENARIOS:-slots booking race liveview_join}
 latency=${BENCH_FAKE_LATENCY_MS:-50}
 interval=${BENCH_SAMPLE_S:-1}
 cooldown=${BENCH_COOLDOWN:-10}
@@ -94,6 +100,22 @@ for build in $builds; do
     exit 2
   }
 done
+[ -n "${scenarios// /}" ] || {
+  say "BENCH_SCENARIOS is empty"
+  exit 2
+}
+for name in $scenarios; do
+  case "$name" in
+  slots | booking | race | liveview_join) ;;
+  *)
+    say "unknown scenario $name in BENCH_SCENARIOS"
+    exit 2
+    ;;
+  esac
+done
+
+# The scenario names chosen, wrapped in spaces for a word match.
+picked() { [[ " $scenarios " == *" $1 "* ]]; }
 
 # Every process under the given pids, the pids included.
 tree() {
@@ -193,7 +215,7 @@ elif [ -e "$out" ]; then
   exit 1
 fi
 mkdir -p "$out"
-say "mode $([ "$smoke" = 1 ] && echo smoke || echo full), $runs run(s) per scenario, builds: $builds, into ${out#"$root"/}"
+say "mode $([ "$smoke" = 1 ] && echo smoke || echo full), $runs run(s) per scenario, builds: $builds, scenarios: $scenarios, into ${out#"$root"/}"
 trap cleanup EXIT
 "$sh/fake-google.sh" start "$latency"
 
@@ -214,8 +236,12 @@ for build in $builds; do
     continue
   fi
   say "$build: contract suite green"
-  names="slots booking race"
-  [ "$build" != phoenix ] || names="$names liveview_join"
+  names=
+  for name in slots booking race liveview_join; do
+    picked "$name" || continue
+    [ "$name" != liveview_join ] || [ "$build" = phoenix ] || continue
+    names="$names $name"
+  done
   for name in $names; do
     for n in $(seq 1 "$runs"); do
       [ "$name" != booking ] || forget_load_bookings "$build"
@@ -315,8 +341,10 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
   echo "- fake Google latency $latency ms (root V13); calendar connected (bench:T6)"
   echo "- $runs run(s) per scenario per build, one build running at a time (bench:C3)"
   echo "- p95 budget for peak throughput: ${P95_BUDGET_MS:-200} ms (bench:C5)"
-  echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600}/s, ${SLOTS_STEP_S:-30} s each after ${SLOTS_WARMUP_S:-15} s uncounted warm-up at 20/s; latency at ${SLOTS_REF_RATE:-50}/s"
-  echo "- booking: ${BOOKING_RATE:-5}/s for ${BOOKING_DURATION_S:-30} s; LiveView: ${LV_VUS:-200} bookers"
+  echo "- scenarios: $scenarios"
+  ! picked slots || echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600}/s, ${SLOTS_STEP_S:-30} s each after ${SLOTS_WARMUP_S:-15} s uncounted warm-up at 20/s; latency at ${SLOTS_REF_RATE:-50}/s"
+  ! picked booking || echo "- booking: ${BOOKING_RATE:-5}/s for ${BOOKING_DURATION_S:-30} s"
+  ! picked liveview_join || echo "- LiveView: ${LV_VUS:-200} bookers"
   echo
   echo "Each cell: median (min-max) over the runs. Memory: physical footprint"
   echo "of the server's process tree (macOS \`footprint\`, \"Summary Footprint\" over"

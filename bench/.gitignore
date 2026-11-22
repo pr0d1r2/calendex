@@ -4,3 +4,5 @@
 /results/*/*/*.log
 /results/*/*/*.mem
 /results/*/*/*.rss
+/results/*/*/*/*.log
+/results/*/*/*/*.mem
