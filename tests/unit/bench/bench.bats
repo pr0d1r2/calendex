@@ -24,7 +24,7 @@ setup() {
   # name the files to write; STUB_K6_FAIL=<scenario> exits 99 for it.
   stub "$BATS_TEST_TMPDIR/bin/k6" 'name=$(basename "${@: -1}" .js); log "$name $(printf "%s\n" "$@" | grep -o "TARGET=.*")"
     row=$(printf "%s\n" "$@" | sed -n "s/^ROW_JSON=//p"); summary=$(printf "%s\n" "$@" | sed -n "/^--summary-export$/{n;p;}")
-    echo "{}" >"$summary"
+    printf "{}" >"$summary"
     echo "{\"scenario\": \"$name\", \"p50\": 1, \"p95\": 2, \"p99\": 3, \"throughput\": 100, \"peak\": 50, \"joined\": 4, \"error_rate\": 0}" >"$row"
     echo "$name p50=1 p95=2"
     [ "${STUB_K6_FAIL:-}" != "$name" ] || exit 99'
@@ -97,8 +97,12 @@ teardown() {
     [ -f "$BENCH_OUT/$f.json" ]
     jq -e '.build and .run == 1 and .status == 0 and (.mem_max_mib | type == "number")' "$BENCH_OUT/$f.row.json"
     [ -s "$BENCH_OUT/$f.mem" ]
+    # k6 writes its summary without a final newline; bench.sh adds it.
+    [ -z "$(tail -c 1 "$BENCH_OUT/$f.json")" ]
   done
   grep -q 'memory max MiB' "$BENCH_OUT/summary.md"
+  # one final newline, no trailing blank line
+  [ -z "$(tail -c 1 "$BENCH_OUT/summary.md")" ] && [ -n "$(tail -n 1 "$BENCH_OUT/summary.md")" ]
   ! grep -q 'RSS' "$BENCH_OUT/summary.md"
   jq -e '.kib_per_booker | type == "number"' "$BENCH_OUT/phoenix/liveview_join-1.row.json"
   grep -q '^SMOKE RUN' "$BENCH_OUT/summary.md"

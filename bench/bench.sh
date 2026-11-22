@@ -165,6 +165,9 @@ scenario() {
       "$here/$name.js" >"$stem.log" 2>&1 || status=$?
   fi
   stop_sampler
+  # k6's --summary-export ends without a newline; the gate's final-newline
+  # step refuses the published file otherwise.
+  if [ -s "$stem.json" ] && [ -n "$(tail -c 1 "$stem.json")" ]; then echo >>"$stem.json"; fi
   read -r max mean < <(awk -v b="$before" '{ if ($1 > m) m = $1; s += $1; n++ } END { if (!n) { m = b; s = b; n = 1 } print m + 0, int(s / n) }' "$stem.mem")
   [ -f "$stem.row.json" ] || echo "{\"scenario\": \"$name\"}" >"$stem.row.json"
   jq --arg build "$build" --argjson n "$n" --argjson status "$status" \
@@ -320,7 +323,9 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
   echo "every pid in the tree; shared pages counted once), sampled every $interval s;"
   echo "max = highest sample during the run (bench:T7)."
   echo
-  jq -rs "$summary_jq" "$out"/*/*.row.json 2>/dev/null || echo "(no rows)"
+  # $(...) drops the last table's trailing blank line (final-newline step).
+  tables=$(jq -rs "$summary_jq" "$out"/*/*.row.json 2>/dev/null || echo "(no rows)")
+  echo "$tables"
 } >"$out/summary.md"
 
 say "summary in ${out#"$root"/}/summary.md"
