@@ -1,0 +1,38 @@
+# SPEC
+
+## §G GOAL
+
+owner-only sign-in by magic link (`.:V9`, `.:V11`).
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|go|go build: chi, templ + htmx, pgx + sqlc, River
+up|go/internal|hub: 7 product nodes
+self|go/internal/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
+sib|go/internal/mail|SMTP delivery, mail templates, `.ics` builder
+
+## §I INTERFACES
+
+- http: GET \| POST `/login`, GET `/login/:token`, POST `/logout` (`.:§I`).
+- table: `login_tokens` (token_sha256, expires_at, used_at).
+
+## §V INVARIANTS
+
+V1: token per `.:V9`: 128-bit, SHA-256 stored, single use, 15 min; other email → same page, ⊥ mail.
+V2: ∀ `/admin/*` w/o session → 303 `/login` (`.:V11`).
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M4 | auth node | T1, T2 | ∀ V green, coverage floor held |
+
+id|status|task|cites
+T1|.|magic link issue & redeem|V1
+T2|.|admin guard & CSRF|V2
+
+## §B BUGS
+
+id|date|cause|fix
