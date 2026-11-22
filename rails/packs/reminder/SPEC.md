@@ -1,0 +1,41 @@
+# SPEC
+
+## §G GOAL
+
+reminder 24 h before start to booker & owner (`.:V8`).
+
+## §N NAV
+
+rel|path|lens
+up|.|-
+up|rails|rails build: Rails 8, Hotwire, Solid Queue
+up|rails/packs|hub: 7 product nodes
+self|rails/packs/reminder|24 h reminder scheduling & job
+sib|rails/packs/mail|SMTP delivery, mail templates, `.ics` builder
+sib|rails/packs/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout`, admin guard
+sib|rails/packs/availability|event types, weekly rules, date overrides, their admin pages
+sib|rails/packs/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
+sib|rails/packs/slots|pure slot computation
+
+## §I INTERFACES
+
+- job: reminder(booking id) at start − 24 h.
+
+## §V INVARIANTS
+
+V1: ⊥ reminder for cancelled booking | booking made < 24 h before start.
+V2: reschedule → old reminder void, new one at new start − 24 h.
+
+## §T TASKS
+
+| id | scope | tasks | done-when |
+|----|-------|-------|-----------|
+| M2 | reminder node | T1, T2 | ∀ V green, coverage floor held |
+
+id|status|task|cites
+T1|.|schedule & send|V1
+T2|.|reschedule & cancel paths|V2
+
+## §B BUGS
+
+id|date|cause|fix

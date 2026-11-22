@@ -13,6 +13,7 @@ availability|event types, weekly rules, date overrides, their admin pages|other 
 calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google|other nodes' tables & pages|-
 slots|pure slot computation|other nodes' tables & pages|-
 booking|`bookings` table, booker pages, booking create | cancel | reschedule, admin bookings list, event-insert job|other nodes' tables & pages|-
+reminder|24 h reminder scheduling & job|other nodes' tables & pages|-
 
 ## §N NAV
 

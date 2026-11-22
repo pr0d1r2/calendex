@@ -15,6 +15,7 @@ sib|rails/packs/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logout
 sib|rails/packs/availability|event types, weekly rules, date overrides, their admin pages
 sib|rails/packs/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
 sib|rails/packs/slots|pure slot computation
+sib|rails/packs/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES
 
