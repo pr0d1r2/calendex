@@ -205,6 +205,22 @@ Environment only, the same names in both builds:
     milestone in its own spec. sherd and xenolith are asked only when
     the Phoenix build hits their gap. Amends decision 23. Local.
 
+25. Federation and waves, the same in both builds. Product nodes:
+    `auth`, `availability`, `slots`, `booking`, `calendar` (fake
+    Google), `mail`, `reminder`. Rails: each node is a packwerk pack,
+    per `docs/RUBY.md`. Phoenix: each node is a Boundary boundary.
+    sherd's split and wave verbs read Rust only, so splits are made by
+    hand; if that costs more than the Ruby case, it is filed on sherd
+    (decision 24). One worker per node in its own worktree; wave order
+    from the dependency graph (`package.yml` in Rails, Boundary deps
+    in Phoenix). Test databases per worker: parallel_tests in Rails,
+    Ecto SQL Sandbox in Phoenix. All Rails waves run first, then
+    reconciliation, then the Phoenix waves from the same root spec.
+    Per wave and build, recorded for the comparison (decision 22):
+    agent turns, gate refusals, defects found after green, wall time.
+    Every wave ends in reconciliation, so a Phoenix deviation from the
+    Rails model is recorded, not drifted into. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
