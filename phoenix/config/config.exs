@@ -16,11 +16,11 @@ config :calendex, CalendexWeb.Endpoint,
   live_view: [signing_salt: "tTq1v3SgbV9lJ2xk"]
 
 # Oban on the same PostgreSQL (phoenix C4). Each worker gets its own queue,
-# added here with the worker; none exists yet.
+# added here with the worker; 3 runs at once, as Rails' 3 job threads.
 config :calendex, Oban,
   engine: Oban.Engines.Basic,
   repo: Calendex.Repo,
-  queues: []
+  queues: [auth_magic_link: 3]
 
 # Mail over SMTP (root C7); Calendex.Mail passes the relay read from
 # SMTP_URL (config/runtime.exs) on every delivery. gen_smtp settles TLS and
