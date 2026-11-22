@@ -4,8 +4,19 @@ defmodule Calendex.Calendar.Http do
   C5: real HTTP to the fake server). Each request gives up after the
   settings' timeout, 2 s, connect included (calendar:V3, .:V5); every
   transport failure becomes a `Calendex.Calendar.Error`.
+
+  Every call goes through the node's own httpc profile, which reuses only
+  an idle keep-alive connection and never queues a call behind one in
+  flight (calendar:V4). httpc's default profile does queue, up to
+  `max_keep_alive_length` 5 deep on at most `max_sessions` 2 connections:
+  under load a call waited behind up to 5 others, 50 ms each at the
+  fake Google, so a fixed number per second took 250-300 ms
+  (phoenix/lib/calendar B1).
   """
   alias Calendex.Calendar.Error
+
+  @profile :calendex_calendar
+  @profile_options [max_keep_alive_length: 0]
 
   defmodule Request do
     @moduledoc "A request to send: verb, URL, headers, and an optional typed body."
@@ -38,6 +49,17 @@ defmodule Calendex.Calendar.Http do
       do: {:error, %Error{message: "Google answered #{status}"}}
   end
 
+  @doc "Starts the node's httpc profile under `:inets`; once at boot, idempotent."
+  @spec start_profile() :: :ok
+  def start_profile do
+    case :inets.start(:httpc, profile: @profile) do
+      {:ok, _pid} -> :ok
+      {:error, {:already_started, _pid}} -> :ok
+    end
+
+    :ok = :httpc.set_options(@profile_options, @profile)
+  end
+
   @doc "Sends the request, giving up after `timeout` ms; its Reply."
   @spec perform(Request.t(), pos_integer()) :: {:ok, Reply.t()} | {:error, Error.t()}
   def perform(%Request{} = request, timeout) do
@@ -45,7 +67,7 @@ defmodule Calendex.Calendar.Http do
     sent = httpc_request(request)
 
     request.method
-    |> :httpc.request(sent, options, body_format: :binary)
+    |> :httpc.request(sent, options, [body_format: :binary], @profile)
     |> reply()
   end
 

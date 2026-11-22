@@ -20,6 +20,13 @@ what the Phoenix build had to choose where Rails did not already fix it.
   read to 2 s each). A refresh and its retry are separate requests,
   each with its own 2 s. Plain HTTP only: the bases are localhost
   (root C3); an `https` base would need `:ssl` too.
+  Every call goes through the node's own httpc profile
+  `:calendex_calendar`, started by `Calendex.Calendar.start_client/0` at
+  boot, with `max_keep_alive_length: 0`: an idle keep-alive connection is
+  reused, a busy one never takes a second call; past `max_sessions` (2)
+  open connections, a call gets a one-shot connection (calendar:V4).
+  httpc's default profile queues up to 5 calls behind one in flight,
+  which put a 250-300 ms tail under the slot page (B1).
 - Settings: `config :calendex, Calendex.Calendar` from config/runtime.exs
   (`GOOGLE_*`, redirect `http://localhost:$PORT/oauth/callback`, PORT
   default 3102), read through `Calendex.Calendar.Settings.get/0`.

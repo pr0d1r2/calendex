@@ -18,6 +18,11 @@ defmodule Calendex.Calendar do
     exports: [ConnectionController, Error, Event, Invite]
 
   alias Calendex.Calendar.Api
+  alias Calendex.Calendar.Http
+
+  @doc "Starts the Google client's own httpc profile (calendar:V4); the application calls it once at boot."
+  @spec start_client() :: :ok
+  defdelegate start_client(), to: Http, as: :start_profile
 
   @doc "Whether the owner connected a Google calendar."
   @spec connected?() :: boolean()

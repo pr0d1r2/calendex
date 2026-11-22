@@ -16,6 +16,13 @@ defmodule Calendex.CalendarTest do
     assert HubGraph.boundary_deps(Calendex.Calendar) == HubGraph.hub_deps("calendar")
   end
 
+  test "start_client/0 starts the client's own httpc profile, again harmlessly (calendar:V4)" do
+    assert Calendar.start_client() == :ok
+
+    assert {:ok, [max_keep_alive_length: 0]} =
+             :httpc.get_options([:max_keep_alive_length], :calendex_calendar)
+  end
+
   test "names its tables calendar_*" do
     assert Calendar.Credential.__schema__(:source) == "calendar_credentials"
   end
