@@ -122,6 +122,11 @@ Environment only, the same names in both builds:
     tests and in the benchmark, so both builds see the same responses.
     Closes open questions 2 and 3. Local.
 
+13. PostgreSQL for both builds, the same major version, so the
+    benchmark compares the stacks and not the databases. Rails 8 jobs run
+    on Solid Queue over the same PostgreSQL; Phoenix jobs run on Oban.
+    Closes open question 4. Local.
+
 # Non-goals
 
 - Teams, round-robin, routing forms, payments, workflows, analytics.
@@ -140,8 +145,7 @@ Environment only, the same names in both builds:
 1. Layout. Closed by decision 11.
 2. External calendar. Closed by decision 12.
 3. Video link. Closed by decision 12.
-4. Database: PostgreSQL for both builds (fair comparison), or each
-   stack's default (SQLite for Rails 8)?
+4. Database. Closed by decision 13.
 5. Owner sign-in: a single password from the environment, a magic link
    by email, or Google sign-in?
 6. Hosting: which machine or provider, and is it deployed through nix?
