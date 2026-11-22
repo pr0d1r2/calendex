@@ -173,3 +173,40 @@ teardown() {
   [ "$status" -eq 0 ]
   jq -e '.mem_max_mib == 0' "$BENCH_OUT/go/slots-1.row.json"
 }
+
+@test "BENCH_SCENARIOS runs only the scenarios it names, for every build" {
+  BENCH_SCENARIOS="booking race" BENCH_BUILDS="rails phoenix go" run bash "$script" --smoke 2
+  [ "$status" -eq 0 ]
+  ! grep -q '^k6 slots ' "$CALLS"
+  ! grep -q '^k6 liveview_join ' "$CALLS"
+  for port in 3101 3102 3103; do
+    [ "$(grep -c "^k6 booking TARGET=http://localhost:$port$" "$CALLS")" -eq 2 ]
+  done
+  [ "$(grep -c '^run-race.sh ' "$CALLS")" -eq 6 ]
+  grep -q '^## Single booking' "$BENCH_OUT/summary.md"
+  grep -q '^## 50-way race' "$BENCH_OUT/summary.md"
+  ! grep -q '^## Slot page' "$BENCH_OUT/summary.md"
+  grep -q '^- scenarios: booking race$' "$BENCH_OUT/summary.md"
+  ! grep -q '^- slot page rates' "$BENCH_OUT/summary.md"
+  # one build at a time still: rails stops before phoenix starts.
+  stop_rails=$(grep -n '^stop.sh rails$' "$CALLS" | head -n 1 | cut -d: -f1)
+  run_phoenix=$(grep -n '^run.sh phoenix$' "$CALLS" | cut -d: -f1)
+  [ "$stop_rails" -lt "$run_phoenix" ]
+}
+
+@test "BENCH_SCENARIOS=liveview_join skips the builds it does not apply to" {
+  BENCH_SCENARIOS=liveview_join BENCH_BUILDS="go phoenix" run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  grep -q '^k6 liveview_join TARGET=http://localhost:3102$' "$CALLS"
+  ! grep -q 'TARGET=http://localhost:3103' "$CALLS"
+}
+
+@test "an unknown or empty BENCH_SCENARIOS is refused before anything runs" {
+  BENCH_SCENARIOS="booking soak" run bash "$script" --smoke
+  [ "$status" -eq 2 ]
+  [[ "$output" == *"unknown scenario soak"* ]]
+  [ ! -s "$CALLS" ]
+  BENCH_SCENARIOS=" " run bash "$script" --smoke
+  [ "$status" -eq 2 ]
+  [ ! -s "$CALLS" ]
+}

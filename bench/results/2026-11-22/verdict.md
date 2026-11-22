@@ -128,3 +128,37 @@ go 624; rails the only build with branch and method coverage).
 - **Fake Google at 50 ms** (root V13) puts a 50 ms floor under every
   slot page and booking POST in all three builds; the p95 ratios are
   ratios of times that include it.
+
+## Addendum, 2026-11-22: booking and race rerun
+
+Added after the text above, which stays as published. Phoenix's
+calendar client queued free/busy calls behind busy keep-alive
+connections (`phoenix-tail.md`; calendar:V4, B1 in
+`phoenix/lib/calendar/SPEC.md`). After the fix, the booking and race
+scenarios were rerun for all three builds in one session, 5 runs each,
+fake Google at 50 ms, one build at a time (05:20–05:35 CET, load
+average 2.6 before, 2.2 after): `rerun-booking-race.md`, raw k6 JSON in
+`rerun/<build>/`. Every race run of every build gave 1 × 303 and
+49 × 409; errors 0 % everywhere; gaps 22 / 17 / 14 as above.
+
+| scenario | metric | rails | phoenix | phoenix ratio | go | go ratio |
+|---|---|---|---|---|---|---|
+| slot page | p95 ms (50/s) | 68.5 | 64.1 | 1.07 | 56.6 | 1.21 |
+| slot page | peak within budget /s | 200 | 1600 | **8.0** | 1600 | **8.0** |
+| single booking | POST p95 ms (rerun) | 92.6 | 70.8 | 1.31 | 60.8 | 1.52 |
+| 50-way race | POST p95 ms (rerun) | 216.5 | 93.8 | **2.31** | 90.6 | **2.39** |
+
+Slot page: Rails and Go from `summary.md`, Phoenix from
+`phoenix-tail.md`.
+
+| challenger | published, Phoenix slot page rerun | booking & race from the rerun |
+|---|---|---|
+| phoenix | 1 of 3 → no clear answer | 2 of 3 (slot page, race) → **replace Rails** |
+| go | 2 of 3 → replace Rails | 2 of 3 (slot page, race) → **replace Rails** |
+
+The second column is the honest reading: it judges the Phoenix build
+whose slot page is in the table, and the three builds ran booking and
+race under the same conditions. Both race wins rest on medians: each
+challenger's worst run against Rails' best is under 2× (Phoenix 190 ÷
+105.9 = 1.79, Go 190 ÷ 102.7 = 1.85), and Rails' race p95 is the least
+stable number (190–236 ms in the rerun, 186–219 in the original).
