@@ -14,6 +14,7 @@ self|phoenix/lib/auth|magic-link sign-in, owner session, CSRF, `/login`, `/logou
 sib|phoenix/lib/mail|SMTP delivery, mail templates, `.ics` builder
 sib|phoenix/lib/availability|event types, weekly rules, date overrides, their admin pages
 sib|phoenix/lib/calendar|OAuth connect, encrypted credentials, free/busy & event client for fake Google
+sib|phoenix/lib/slots|pure slot computation
 
 ## §I INTERFACES
 
