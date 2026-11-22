@@ -27,6 +27,12 @@ json-parse|lint|jq|**/*.json|jq empty {{files}}|-|-|JSON does not parse (fixture
 # The Go build embeds a copy of the shared letter table (go:embed cannot
 # reach outside the module); the copy must stay byte-equal (availability T3).
 transliterate-copy|lint|diffutils|fixtures/questions/transliterate.json, go/internal/availability/transliterate.json|cmp fixtures/questions/transliterate.json go/internal/availability/transliterate.json|cd go && go generate ./internal/availability|-|go/internal/availability/transliterate.json is not a copy of fixtures/questions/transliterate.json; run `go generate ./internal/availability` in go/ (availability T3)
+# The bench seed (bench:C2, bench:T2) loads into any build's database (root
+# V12). The gate loads it twice (idempotent) into a scratch database goose
+# migrates from empty (the fastest build; bench/schema-check.sh shows the
+# three builds' shapes, and is not a gate row: it migrates all three, about
+# 3 minutes), and runs the shape query bench/schema-check.sh reads.
+bench-seed|test|-|bench/*.sql, go/db/migrations/*.sql|export db="postgres://postgres@localhost:5432/calendex_bench_seed_check${CALENDEX_WORKER:-}" && dropdb --if-exists --force -h localhost -U postgres "${db##*/}" && createdb -h localhost -U postgres "${db##*/}" && goose -dir go/db/migrations postgres "$db" up >/dev/null && psql -X -q -v ON_ERROR_STOP=1 -d "$db" -f bench/seed.sql && psql -X -q -v ON_ERROR_STOP=1 -d "$db" -f bench/seed.sql && test "$(psql -X -At -d "$db" -c 'SELECT count(*) FROM bookings')" = 200 && psql -X -At -v ON_ERROR_STOP=1 -v exempt=river_ -d "$db" -f bench/schema-shape.sql >/dev/null|-|-|bench/seed.sql does not load twice into a database migrated from empty, or leaves other than 200 bookings, or bench/schema-shape.sql does not run (bench:C2, root V12)
 # Rust rows (fixtures:C1): the one crate is fixtures/Cargo.toml and there is
 # no root workspace (fixtures owns the crate, the root owns none), so the
 # rust fragment's rows, which run at the root, run in fixtures/ here: cargo
@@ -212,6 +218,7 @@ editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
 gitignore|-|-|git configuration; hygiene steps only
 js|k6-inspect|-|-
+path:bench/*.sql|bench-seed|-|-
 path:fixtures/questions/transliterate.json|json-parse, transliterate-copy, rspec, coveralls, go-test|-|-
 path:fixtures/questions/keys.json|json-parse, rspec, coveralls, go-test|-|-
 path:fixtures/slots/*.json|json-parse, rspec, coveralls, go-test|-|-
