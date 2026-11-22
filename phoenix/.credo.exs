@@ -44,6 +44,9 @@
              excluded: [
                "lib/calendex_web.ex",
                "lib/calendex_web/endpoint.ex",
+               # The router names every node that mounts routes; Boundary
+               # checks those deps explicitly (phoenix/lib/auth B1).
+               "lib/calendex_web/router.ex",
                "lib/calendex/application.ex"
              ]
            }

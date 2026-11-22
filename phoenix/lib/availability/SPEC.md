@@ -36,9 +36,10 @@ V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
 | M4 | availability node | T1, T2 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|.|event types CRUD|V1
-T2|.|weekly rules & overrides|V1,V2
+T1|x|event types CRUD|V1
+T2|x|weekly rules & overrides|V1,V2
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|rails README: `questions_text` key = runs of chars ⊥ `a-z0-9` → `_`; Rails `parameterize(separator: "_")` keeps `-` ∴ Rails refuses `Follow-up`, phoenix keys it `follow_up` (README followed)|-

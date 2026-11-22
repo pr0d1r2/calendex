@@ -20,7 +20,7 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 ## §C CONSTRAINTS
 
-- C1: weekday 0 Sun..6 Sat; times `time` wall-clock, zone = `CALENDEX_TIME_ZONE` (⊥ zone column); ranges ⊥ overlap (same weekday | date & kind); slug ⊥ `admin b login logout oauth up assets rails`; questions `[{key,label,required}]`; rules() overrides today..today + horizon. rest: README.
+- C1: weekday 0 Sun..6 Sat; times wall-clock in `CALENDEX_TIME_ZONE`; ranges ⊥ overlap; reserved slugs, questions & overrides window: README.
 
 ## §I INTERFACES
 
@@ -37,12 +37,14 @@ V2: local times stored as wall-clock + zone, ⊥ pre-converted to UTC (`.:V4`).
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M2 | availability node | T1, T2 | ∀ V green, coverage floor held |
+| M2 | availability node | T1, T2, T3 | ∀ V green, coverage floor held |
 
 id|status|task|cites
 T1|x|event types CRUD|V1
 T2|x|weekly rules & overrides|V1,V2
+T3|.|question key per README (B1)|V1
 
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-22|`parameterize` keeps `-` ∴ "Follow-up" refused|V1

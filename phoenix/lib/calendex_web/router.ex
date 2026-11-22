@@ -16,7 +16,7 @@ defmodule CalendexWeb.Router do
   # the endpoint, so checking them would close a cycle (phoenix B1).
   use Boundary,
     top_level?: true,
-    deps: [CalendexWeb, Calendex.Auth, Calendex.Calendar],
+    deps: [CalendexWeb, Calendex.Auth, Calendex.Availability, Calendex.Calendar],
     check: [in: false]
 
   use CalendexWeb, :router
@@ -55,5 +55,20 @@ defmodule CalendexWeb.Router do
     get "/admin/calendar/connect", Calendex.Calendar.ConnectionController, :new
     post "/admin/calendar/disconnect", Calendex.Calendar.ConnectionController, :delete
     get "/oauth/callback", Calendex.Calendar.ConnectionController, :create
+  end
+
+  # availability node (availability §I, README): event types CRUD, weekly
+  # ranges at /admin/availability, date overrides; each controller plugs
+  # the admin guard itself.
+  scope "/admin" do
+    pipe_through :browser
+
+    resources "/event_types", Calendex.Availability.Web.EventTypeController, except: [:show]
+
+    resources "/availability", Calendex.Availability.Web.RuleController,
+      only: [:index, :create, :delete]
+
+    resources "/overrides", Calendex.Availability.Web.OverrideController,
+      only: [:index, :create, :delete]
   end
 end

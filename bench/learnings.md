@@ -32,3 +32,6 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | go | calendar | smoke tests against the real fake Google live in the normal suite and fail (not skip) when it is down | rails | open |
 | 2026-11-22 | rails | calendar | WebMock request-count assertions; Go hand-wrote a recording fake Google per node ∴ candidate shared Go test helper | go | open |
 | 2026-11-22 | go | calendar | sign in tests through the real magic-link route inside the rolled-back transaction: no test-only API | rails, phoenix | open |
+| 2026-11-22 | phoenix | availability | shared executable fixture for question label → key (like `fixtures/slots`) would have caught Rails `parameterize` keeping `-` | rails, phoenix, go | open |
+| 2026-11-22 | phoenix | availability | Ecto 3.10+ turns a blank field into its default (blank buffer → 0) unless `empty_values: []`; check Go's form decoding too | go | open |
+| 2026-11-22 | phoenix | availability | Boundary `{Namespace, :all}` exports beat Rails' `app/public` folder; Credo counts the Boundary manifest as dependencies | rails | open |
