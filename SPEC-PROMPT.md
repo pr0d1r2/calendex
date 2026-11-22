@@ -185,12 +185,16 @@ Environment only, the same names in both builds:
 - Multi-tenant sign-up.
 - A native mobile app.
 - Branding before parity.
+- Production deployment, for now (decision 16).
 
 # Prior art and rejected designs
 
 - Run cal.com itself: rejected, it is far larger than needed and teaches
   nothing about either stack.
 - Use a hosted scheduler: rejected, see Problem and goals.
+- A hosted multi-tenant offer, or a paid service deploying the open
+  source build to a customer's own server: considered 2026-11-22,
+  rejected. calendex is research.
 
 # Open questions
 
