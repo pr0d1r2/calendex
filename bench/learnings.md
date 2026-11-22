@@ -61,3 +61,4 @@ with a reason. Rows feed `bench/parity.md` when they touch the gate.
 | 2026-11-22 | go | reminder | River `Subscribe(EventKindJobCompleted)` runs a real scheduled job against the DB in tests; Rails' test adapter never touches Solid Queue tables | rails | open |
 | 2026-11-22 | rails | booking | deadlock needs real request parallelism: 1 Puma process never deadlocked in 15 runs, 2 workers did in 1/10 ∴ race only meaningful with ≥ 2 processes | rails, phoenix, go | ported |
 | 2026-11-22 | rails | booking | a real 40P01 is reproducible in a spec: two transactions each hold an uncommitted row, then insert over the other's | phoenix, go | open |
+| 2026-11-22 | rails | gate | eval coverage of a template resets when it recompiles (stubs, missing strict locals) ∴ order-dependent coverage; guard raises on a 2nd compile | phoenix, go | open |
