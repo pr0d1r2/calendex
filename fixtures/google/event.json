@@ -1,0 +1,71 @@
+{
+  "kind": "calendar#event",
+  "etag": "\"3530000000000000\"",
+  "id": "fakeevent0000000000000000",
+  "status": "confirmed",
+  "htmlLink": "https://www.google.com/calendar/event?eid=ZmFrZWV2ZW50MDAwMDAwMDAwMDAwMDAwMA",
+  "created": "2026-01-05T00:00:00.000Z",
+  "updated": "2026-01-05T00:00:00.000Z",
+  "summary": "Intro call",
+  "description": "Booked with calendex",
+  "creator": {
+    "email": "owner@example.com",
+    "self": true
+  },
+  "organizer": {
+    "email": "owner@example.com",
+    "self": true
+  },
+  "start": {
+    "dateTime": "2026-01-05T10:00:00Z",
+    "timeZone": "UTC"
+  },
+  "end": {
+    "dateTime": "2026-01-05T10:30:00Z",
+    "timeZone": "UTC"
+  },
+  "iCalUID": "fakeevent0000000000000000@google.com",
+  "sequence": 0,
+  "attendees": [
+    {
+      "email": "booker@example.com",
+      "responseStatus": "needsAction"
+    },
+    {
+      "email": "owner@example.com",
+      "organizer": true,
+      "self": true,
+      "responseStatus": "accepted"
+    }
+  ],
+  "hangoutLink": "https://meet.google.com/aaa-bbbb-ccc",
+  "conferenceData": {
+    "createRequest": {
+      "requestId": "fake-request",
+      "conferenceSolutionKey": {
+        "type": "hangoutsMeet"
+      },
+      "status": {
+        "statusCode": "success"
+      }
+    },
+    "entryPoints": [
+      {
+        "entryPointType": "video",
+        "uri": "https://meet.google.com/aaa-bbbb-ccc",
+        "label": "meet.google.com/aaa-bbbb-ccc"
+      }
+    ],
+    "conferenceSolution": {
+      "key": {
+        "type": "hangoutsMeet"
+      },
+      "name": "Google Meet"
+    },
+    "conferenceId": "aaa-bbbb-ccc"
+  },
+  "reminders": {
+    "useDefault": true
+  },
+  "eventType": "default"
+}

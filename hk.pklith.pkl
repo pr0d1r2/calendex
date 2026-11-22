@@ -49,6 +49,16 @@ steps: Mapping<String, Config.Step> = new {
     check = "command -v nixfmt >/dev/null 2>&1 || { echo 'nixfmt: nixfmt is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; nixfmt --check {{files}} || { echo 'nixfmt: nix file not formatted' >&2; exit 1; }"
     fix = "nixfmt {{files}}"
   }
+  ["taplo"] {
+    glob = List("**/*.toml")
+    check = "command -v taplo >/dev/null 2>&1 || { echo 'taplo: taplo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; taplo fmt --check {{files}} || { echo 'taplo: TOML not formatted or not parseable' >&2; exit 1; }"
+    fix = "taplo fmt {{files}}"
+  }
+  ["rustfmt"] {
+    glob = List("**/*.rs")
+    check = "command -v cargo >/dev/null 2>&1 || { echo 'rustfmt: cargo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v cargo-fmt >/dev/null 2>&1 || { echo 'rustfmt: cargo-fmt is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo fmt --check) || { echo 'rustfmt: Rust not formatted' >&2; exit 1; }"
+    fix = "(cd fixtures && cargo fmt)"
+  }
   ["typos"] {
     glob = List("**/*")
     check = "command -v typos >/dev/null 2>&1 || { echo 'typos: typos is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; typos --force-exclude {{files}} || { echo 'typos: misspelling; fix it or teach .typos.toml' >&2; exit 1; }"
@@ -56,6 +66,14 @@ steps: Mapping<String, Config.Step> = new {
   ["shellcheck"] {
     glob = List(".githooks/*", "**/*.sh")
     check = "command -v shellcheck >/dev/null 2>&1 || { echo 'shellcheck: shellcheck is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; shellcheck --shell=bash {{files}} || { echo 'shellcheck: shell script finding' >&2; exit 1; }"
+  }
+  ["clippy"] {
+    glob = List("**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "**/.cargo/config.toml")
+    check = "command -v cargo >/dev/null 2>&1 || { echo 'clippy: cargo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v cargo-clippy >/dev/null 2>&1 || { echo 'clippy: cargo-clippy is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo clippy --all-targets -q -- -D warnings) || { echo 'clippy: clippy finding' >&2; exit 1; }"
+  }
+  ["cargo-deployment-target"] {
+    glob = List("**/Cargo.toml", "**/.cargo/config.toml")
+    check = "command -v cargo-deployment-target >/dev/null 2>&1 || { echo 'cargo-deployment-target: cargo-deployment-target is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo-deployment-target) || { echo 'cargo-deployment-target: the macOS floor is not pinned: fixtures/.cargo/config.toml must set [env] MACOSX_DEPLOYMENT_TARGET to the paradigm V28 floor with force = true' >&2; exit 1; }"
   }
   ["statix"] {
     glob = List("**/*.nix")
@@ -83,6 +101,10 @@ steps: Mapping<String, Config.Step> = new {
   ["k6-inspect"] {
     glob = List("**/*.js")
     check = #"command -v k6 >/dev/null 2>&1 || { echo 'k6-inspect: k6 is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (for f in {{files}}; do k6 inspect "$f" >/dev/null || exit 1; done) || { echo 'k6-inspect: a k6 script does not parse or an import does not resolve (bench:T1)' >&2; exit 1; }"#
+  }
+  ["json-parse"] {
+    glob = List("**/*.json")
+    check = "command -v jq >/dev/null 2>&1 || { echo 'json-parse: jq is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; jq empty {{files}} || { echo 'json-parse: JSON does not parse (fixtures/google forged responses, fixtures:T1)' >&2; exit 1; }"
   }
   ["mth-fmt"] {
     glob = List("**/SPEC.md")
@@ -142,5 +164,13 @@ push: Mapping<String, Config.Step> = new {
   }
   ["bats-unit"] {
     check = #"command -v bats >/dev/null 2>&1 || { echo 'bats-unit: bats is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v grep >/dev/null 2>&1 || { echo 'bats-unit: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (out=$(bats --recursive --formatter tap tests); s=$?; case $out in 1..0*) echo 'bats-unit: no bats tests found under tests/ (on macOS `tests` may resolve to a Swift `Tests/` directory)'; exit 1;; esac; [ $s = 0 ] && exit 0; printf '%s\n' "$out" | grep -v '^ok '; exit 1) || { echo 'bats-unit: a bats test under tests/ failed, or bats ran none: no tests/ directory, or no .bats file in it' >&2; exit 1; }"#
+  }
+  ["cargo-universal"] {
+    glob = List("**/*.rs", "**/Cargo.toml", "**/Cargo.lock", "**/.cargo/config.toml")
+    check = "command -v cargo-universal >/dev/null 2>&1 || { echo 'cargo-universal: cargo-universal is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo-universal) || { echo 'cargo-universal: a Mac release binary is not universal: it must hold exactly the arm64 and x86_64 slices, each at the paradigm V28 minos floor' >&2; exit 1; }"
+  }
+  ["cargo-test"] {
+    glob = List("**/*.rs", "**/Cargo.toml", "**/Cargo.lock")
+    check = "command -v cargo >/dev/null 2>&1 || { echo 'cargo-test: cargo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo test -q) || { echo 'cargo-test: a fake Google test fails (fixtures:V1, V2, V3)' >&2; exit 1; }"
   }
 }
