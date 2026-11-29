@@ -56,8 +56,12 @@ require 'rails_helper'
     expect(form.to_attributes[:answers].symbolize_keys).to(eq(topic: 'Plans'))
   end
 
+  it 'trims the email before validating it, as a pasted address carries spaces' do
+    expect(form(email: " ada@example.com\n")).to(be_valid)
+  end
+
   it 'fills the booker columns, trimmed' do
-    expect(form(name: ' Ada ').to_attributes.values_at(:name, :email, :tz))
+    expect(form(name: ' Ada ', email: ' ada@example.com ').to_attributes.values_at(:name, :email, :tz))
       .to(eq(%w[Ada ada@example.com Europe/Warsaw]))
   end
 

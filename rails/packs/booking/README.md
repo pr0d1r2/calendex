@@ -51,7 +51,9 @@ serve the same booker pages and hold the same rows.
   not free `409`, fake Google failing on a POST `503` (nothing stored),
   reschedule `start_at` not ISO 8601 `422`. A booking POST that fails
   validation answers `422` with the slot page again and `#errors`.
-- Validation: `name` present, `email` matches the stack's standard address
+- Validation: `name` and `email` are trimmed first (a pasted address
+  with spaces or a newline passes, stored trimmed), then `name` present,
+  `email` matches the stack's standard address
   pattern (Rails `URI::MailTo::EMAIL_REGEXP`), `start_at` ISO 8601 (any
   offset, read as UTC), `tz` an IANA zone, each required question answered.
   Answers are kept only for the event type's question keys, trimmed, blank
@@ -94,7 +96,8 @@ serve the same booker pages and hold the same rows.
 - `/admin`: `#admin-nav`, `#logout-form`, table `#bookings` with rows
   `#booking-<id>` (time in the owner's zone, event type, name and email,
   `Booked` or `Cancelled`) for bookings ending today or later, by start, at
-  most 500; none: `#no-bookings`.
+  most 500; none: `#no-bookings`. Today is the owner's date in
+  `CALENDEX_TIME_ZONE` (root V4); it was the UTC date until 2026-11-29.
 
 ## Job
 
