@@ -6,17 +6,18 @@ require 'net/http'
 
 module Calendar
   # One HTTP exchange with Google, API or OAuth (root C5: real HTTP to the
-  # fake server). Connect, write and read each give up after 2 s
-  # (calendar:V3, .:V5); every transport failure becomes Calendar::Error.
+  # fake server). The whole call gives up 2 s after it starts (calendar:V3,
+  # .:V5): connect, and every write and read after it, waits only what is
+  # left of that one deadline. Separate 2 s timeouts let a server that
+  # trickles its answer hold a call far longer (calendar B2). No Timeout
+  # module: nothing is interrupted from another thread. Every transport
+  # failure becomes Calendar::Error.
   module Http
     TIMEOUT = 2
     public_constant :TIMEOUT
 
     VERBS = { post: ::Net::HTTP::Post, patch: ::Net::HTTP::Patch, delete: ::Net::HTTP::Delete }.freeze
     public_constant :VERBS
-
-    OPTIONS = %i[open_timeout write_timeout read_timeout].index_with(::Calendar::Http::TIMEOUT).freeze
-    public_constant :OPTIONS
 
     FAILURES = [::Timeout::Error, ::SystemCallError, ::SocketError, ::IOError, ::OpenSSL::SSL::SSLError].freeze
     public_constant :FAILURES
@@ -33,6 +34,52 @@ module Calendar
       end
     public_constant :Reply
 
+    # The monotonic clock, in seconds.
+    def self.clock = ::Process.clock_gettime(::Process::CLOCK_MONOTONIC)
+
+    # Seconds left until a monotonic deadline; 0 once it has passed.
+    def self.left(deadline) = [deadline - clock, 0].max
+
+    # Something that expires at a monotonic deadline; answers itself.
+    module Expiring
+      # Sets the deadline; self.
+      def expire_at(deadline) = tap { @deadline = deadline }
+    end
+
+    # A Net::BufferedIO whose every wait, read or write, gets only what is
+    # left of its deadline. net-protocol reads through rbuf_fill and writes
+    # inside writing; each reads its timeout ivar at every wait.
+    module Deadline
+      include ::Calendar::Http::Expiring
+
+      private
+
+      def rbuf_fill
+        @read_timeout = ::Calendar::Http.left(@deadline)
+        super
+      end
+
+      def writing
+        @write_timeout = ::Calendar::Http.left(@deadline)
+        super
+      end
+    end
+
+    # Extends the Net::HTTP of one call: the socket it opens is a Deadline.
+    # An extension, not a subclass, so it holds for whatever ::Net::HTTP is
+    # when the call is made (WebMock swaps the constant in specs).
+    module Connect
+      include ::Calendar::Http::Expiring
+
+      private
+
+      # Net::HTTP's hook, called once the socket is open.
+      def on_connect
+        super
+        @socket.extend(::Calendar::Http::Deadline).expire_at(@deadline)
+      end
+    end
+
     module_function
 
     # Sends the request; its Reply.
@@ -43,14 +90,19 @@ module Calendar
 
     # The raw response; Calendar::Error when Google cannot be reached in time.
     def transmit(request)
-      uri = request.uri
-      ::Net::HTTP.start(uri.hostname, uri.port, **options(uri)) { |http| http.request(request) }
+      client(request.uri).start { |http| http.request(request) }
     rescue *::Calendar::Http::FAILURES
       raise(::Calendar::Error, 'Google unreachable')
     end
 
-    # Net::HTTP.start options: the timeouts, and TLS for an https URL.
-    def options(uri) = { use_ssl: uri.scheme == 'https', **::Calendar::Http::OPTIONS }
+    # The Net::HTTP for one call to uri: connect waits at most TIMEOUT, and
+    # the whole call ends TIMEOUT from now.
+    def client(uri)
+      http = ::Net::HTTP.new(uri.hostname, uri.port)
+      http.use_ssl = uri.scheme == 'https'
+      http.open_timeout = ::Calendar::Http::TIMEOUT
+      http.extend(::Calendar::Http::Connect).expire_at(::Calendar::Http.clock + ::Calendar::Http::TIMEOUT)
+    end
 
     # A JSON request, verb :post | :patch | :delete; nil body sends none.
     def json(verb, url, body)

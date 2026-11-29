@@ -24,7 +24,8 @@ where neither said, and the places it reads Rails differently.
   token that does not open with this key, is a plain error, not
   `ErrGoogle`: callers that answer 503 for Google should still fail on it.
 - Timeout: `http.Client.Timeout` of 2 s per request covers connect,
-  write and read together, stricter than Rails' 2 s for each; a refresh
+  write and read together, as Rails' one deadline does since rails
+  calendar B2; a refresh
   and its retry are separate requests, each with its own 2 s.
 - Connections (calendar:V4): `New` builds one `http.Client` for every
   call, API and OAuth, on a clone of `http.DefaultTransport` with no idle

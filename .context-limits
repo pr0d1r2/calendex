@@ -18,6 +18,12 @@
 # (root §F) adds one sibling line to each §N, and these three sat at their
 # ceilings. corpus/SPEC.md: 541 measured, 25% over.
 
+# RAISED 2026-11-29 (wave 24), each SPEC within 1-2 % of its ceiling and
+# given bug rows the bench forced; old rows were shortened first, so the
+# new ceilings sit just above what was measured:
+# - rails/packs/calendar/SPEC.md 610 -> 640 (632): B2, one 2 s deadline
+#   per call; B1 shortened.
+
 # Files
 SPEC.md                                  4040
 bench/SPEC.md                            940
@@ -47,7 +53,7 @@ rails/packs/SPEC.md                      540
 rails/packs/auth/SPEC.md                 630
 rails/packs/availability/SPEC.md         640
 rails/packs/booking/SPEC.md              720
-rails/packs/calendar/SPEC.md             610
+rails/packs/calendar/SPEC.md             640
 rails/packs/mail/SPEC.md                 560
 rails/packs/reminder/SPEC.md             490
 rails/packs/slots/SPEC.md                550
