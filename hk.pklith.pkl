@@ -289,6 +289,10 @@ steps: Mapping<String, Config.Step> = new {
     glob = List("**/*")
     check = "command -v bash >/dev/null 2>&1 || { echo 'names: bash is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; bash scripts/names.sh {{files}} || { echo 'names: a private name or an unlisted repository is staged (.:V14, paradigm/V37)' >&2; exit 1; }"
   }
+  ["corpus-paths"] {
+    glob = List("**/*")
+    check = "command -v bash >/dev/null 2>&1 || { echo 'corpus-paths: bash is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; bash scripts/corpus-paths.sh corpus/*.md || { echo 'corpus-paths: a corpus page cites a repository path that does not exist; fix the citation (corpus:V1)' >&2; exit 1; }"
+  }
   ["confirm"] {
     check = "command -v pklith >/dev/null 2>&1 || { echo 'confirm: pklith is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; pklith confirm || { echo 'confirm: the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)' >&2; exit 1; }"
   }

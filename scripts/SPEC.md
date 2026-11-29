@@ -15,6 +15,7 @@ sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|rails|rails build: Rails 8, Hotwire, Solid Queue
 sib|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
 sib|go|go build: chi, templ + htmx, pgx + sqlc, River
+sib|corpus|feature corpus ∀ build
 
 ## §C CONSTRAINTS
 

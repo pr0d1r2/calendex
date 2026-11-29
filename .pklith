@@ -21,6 +21,9 @@ no-core-worktree|gate|git|-|test -z "$(git config --local --get core.worktree)"|
 gen-check|gate|-|-|pklith gen --check|-|-|a step in hk.pklith.pkl no longer matches .pklith; run `pklith gen`
 pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith, or a row matches nothing
 names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
+# Any rename in any build can strand a corpus citation, so the corpus is
+# checked whole whatever changed (corpus:V1).
+corpus-paths|gate|-|**/*|bash scripts/corpus-paths.sh corpus/*.md|-|-|a corpus page cites a repository path that does not exist; fix the citation (corpus:V1)
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
 k6-inspect|lint|k6|bench/**/*.js|(for f in {{files}}; do k6 inspect "$f" >/dev/null \|\| exit 1; done)|-|-|a k6 script does not parse or an import does not resolve (bench:T1)
 json-parse|lint|jq|**/*.json|jq empty {{files}}|-|-|JSON does not parse (fixtures/google forged responses, fixtures:T1)
@@ -219,7 +222,7 @@ go-templ-orphan|orphan|go/**/*_templ_test.go|{dir}/{stem\|chop:_templ_test}.temp
 
 ## types
 type|checks|min|exempt
-*|bats-unit, names, no-core-worktree, trailing-whitespace, final-newline, line-endings, no-bom, no-merge-conflict, no-case-conflict, no-broken-symlinks, no-private-key, ripsecrets, typos, editorconfig-checker, no-local-paths, itok|-|-
+*|bats-unit, names, corpus-paths, no-core-worktree, trailing-whitespace, final-newline, line-endings, no-bom, no-merge-conflict, no-case-conflict, no-broken-symlinks, no-private-key, ripsecrets, typos, editorconfig-checker, no-local-paths, itok|-|-
 bats|bats-parse, bats-changed|-|-
 editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
