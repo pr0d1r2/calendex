@@ -24,8 +24,8 @@
 #            same tick is bench
 #   claude   the agent sessions (claude)
 #   foreign  builds and tools outside the worktree: rustc, cargo, clang,
-#            cc, ld, build scripts, nix, java, git, ruby, node, go and its
-#            compile/link/asm, beam.smp, mix, bundle
+#            cc, ld, build scripts, nix and nix-* (B6), java, git, ruby,
+#            node, go and its compile/link/asm, beam.smp, mix, bundle
 #   desktop  the rest
 # ps's pcpu is a decaying average: the figures are a guide, not an audit.
 #
@@ -88,7 +88,7 @@ awk -F'|' -v root="$root" '
     w = name(c)
     if (index(c, root) > 0 || w ~ /^(k6|puma|postgres|mailpit|footprint|solid-queue.*)$/) return "bench"
     if (w == "claude") return "claude"
-    if (w ~ /^(rustc|cargo|clang|clang\+\+|cc|ld|ld64|build-script-.*|nix|nix-daemon|java|git|git-.*|ruby|node|go|compile|link|asm|cgo|beam\.smp|mix|bundle)$/) return "foreign"
+    if (w ~ /^(rustc|cargo|clang|clang\+\+|cc|ld|ld64|build-script-.*|nix|nix-.*|java|git|git-.*|ruby|node|go|compile|link|asm|cgo|beam\.smp|mix|bundle)$/) return "foreign"
     return "desktop"
   }
   FILENAME ~ /timewait\.log$/ { n++; T[n] = $1; L[n] = $2; W[n] = $3; next }

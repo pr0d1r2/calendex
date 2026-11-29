@@ -65,3 +65,4 @@ B2|2026-11-22|contract took connect's spent owner link (t − 1 s, 0 ms) ∴ Go 
 B3|2026-11-29|bats CPU %: ps stub's clock ≠ sample's ∴ off when busy|C6
 B4|2026-11-29|status-only check could pass degraded pages (`.:V5`)|C5
 B5|2026-11-29|power sampled at run end only|V3
+B6|2026-11-29|`nix-*` tools classed desktop|C6

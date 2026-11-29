@@ -1,0 +1,29 @@
+{
+  "scenario": "liveview_join",
+  "p50": 5,
+  "p95": 7,
+  "p99": 7,
+  "render_p95": 6.812849999999999,
+  "throughput": null,
+  "peak": null,
+  "vus": 200,
+  "joined": 200,
+  "error_rate": 0,
+  "cpu": {
+    "k6_cpu_pct": 2.3,
+    "fake_cpu_pct": 0.1,
+    "server_cpu_pct": 6.5,
+    "all_cpu_pct": 85.9
+  },
+  "build": "phoenix",
+  "run": 4,
+  "status": 0,
+  "cores": 10,
+  "start_epoch_s": 1796174868.430127,
+  "end_epoch_s": 1796174900.744032,
+  "error_pct": 0,
+  "mem_before_mib": 408.970703125,
+  "mem_max_mib": 413.892578125,
+  "mem_mean_mib": 411.9755859375,
+  "kib_per_booker": 25.2
+}

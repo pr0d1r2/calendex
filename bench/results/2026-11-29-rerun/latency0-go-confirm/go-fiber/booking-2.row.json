@@ -1,0 +1,30 @@
+{
+  "scenario": "booking",
+  "budget_ms": 200,
+  "rate": 5,
+  "p50": 3.318,
+  "p95": 4.882,
+  "p99": 5.3305,
+  "flow_p95": 8.218999999999998,
+  "page_p95": 3.1229999999999998,
+  "throughput": 5.033333333333333,
+  "peak": null,
+  "booked": 151,
+  "error_rate": 0,
+  "cpu": {
+    "k6_cpu_pct": 1.5,
+    "fake_cpu_pct": 0.2,
+    "server_cpu_pct": 3.3,
+    "all_cpu_pct": 99.7
+  },
+  "build": "go-fiber",
+  "run": 2,
+  "status": 0,
+  "cores": 10,
+  "start_epoch_s": 1796176412.441035,
+  "end_epoch_s": 1796176442.710715,
+  "error_pct": 0,
+  "mem_before_mib": 135.078125,
+  "mem_max_mib": 136.875,
+  "mem_mean_mib": 110.166015625
+}

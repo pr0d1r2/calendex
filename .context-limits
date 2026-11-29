@@ -34,10 +34,13 @@
 # them over. analytics/SPEC.md: 1380 measured (itok --bpe), chain 4541
 # (sherd budget), each 25% over.
 
+# RAISED 2026-11-29 (wave 26): bench/SPEC.md 1020 -> 1040 for B6, the
+# sampler missing nix-collect-garbage; §C to §T hold no slack left to trim.
+
 # Files
 SPEC.md                                  4100
 analytics/SPEC.md                        1730
-bench/SPEC.md                            1020
+bench/SPEC.md                            1040
 corpus/SPEC.md                           680
 fixtures/SPEC.md                         950
 go/SPEC.md                               980
