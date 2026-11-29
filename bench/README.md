@@ -26,6 +26,11 @@ them up with other samples of the machine. `contamination.tsv` gives each of
 those windows' foreign CPU and TIME_WAIT sockets (below). Builds run on their own (one
 `BENCH_BUILDS` each) can be merged into one directory; `bench.sh
 --summary` then rebuilds its `summary.md` and `times.tsv` from the rows.
+The header comes from the rows, `versions.md` and `machine.md`, never
+from the shell (bench B7): before, a rebuilt 6400–25600/s ladder read
+"latency at 50/s" when its latency columns were taken at 6400/s, the
+ladder's first step. The slot table's title names that reference rate.
+Notes written by hand above the generated text survive a rebuild.
 
 `tests.md` (bench:V4, root V16), per build: examples, test:code LOC, suite
 time serial and parallel, coverage, gate time, mutation score, flaky
@@ -47,7 +52,9 @@ An error is any answer but a 200, and also a 200 that carries
 `id="google-notice"`: every build serves that page when its free/busy
 call fails, with slots that may include busy times (root V5). Until
 2026-11-29 only the status was checked, so such a page passed (bench
-B4). Each step's row counts those pages as `degraded`.
+B4). Each step's row counts those pages as `degraded`, and the summary's step
+table shows each step's `errors %` and `degraded` (root C17 judges errors
+at the peak step).
 
 `SLOTS_MAX_VUS` (2000) caps the VUs a step may hold: within the budget
 2000 VUs carry 10000/s, so the cap only turns a step whose responses pile
@@ -69,7 +76,7 @@ set its limit, not the server alone.
 Other sessions on the machine are measured, not hoped away. From the
 fake's start to the last run, `bench.sh` runs `contamination.sh sample`:
 every `CONTAM_SAMPLE_S` (5) seconds it logs each process above 1 % CPU
-(`ts|loadavg1|pid|ppid|pcpu|rss_kb|command`, `contamination.log`) and
+(`ts|loadavg1|pid|ppid|pcpu|rss_kb|T<0|1>|command`, `contamination.log`) and
 the TCP sockets in TIME_WAIT with an end on the fake's port
 (`timewait.log`). Both logs stay local: commands name local paths. After
 `times.tsv`, `contamination.sh report` joins them on its windows into
@@ -78,12 +85,21 @@ mean cores of each class, the top foreign command, TIME_WAIT mean and
 max. `--summary` rebuilds it from the logs; merging phases means
 appending their logs.
 
+Each sampled row says whether the process is in the bench's tree
+(`T1`): under `bench.sh` (k6, the samplers, builds), under the running
+server or the fake (the pids in `bench/tmp/*.pid`), or in the server's
+process group, which `run.sh` makes the server lead, so a worker its
+master left behind still counts. Decided at sample time from every
+process, not only those above 1 %.
+
 Classes, first match wins:
 
-- **bench**: the command holds the worktree path (the BEAM release, the
-  Go binaries, the fake, `bench.sh`), or the process is `k6`, `puma`,
-  `postgres`, `solid-queue-*`, `mailpit` or `footprint` (`bench.sh`'s
-  own memory sampler), or its parent in the same tick is bench;
+- **bench**: in the bench's tree, or a shared service (`postgres`,
+  `mailpit`), or the command holds the worktree path, or its parent in
+  the same tick is bench. A `k6`, `puma` or `solid-queue-*` outside the
+  tree is **foreign**: by name alone an orphan of an earlier run counted
+  as bench (bench B11). Logs from before B11 carry no tree mark and keep
+  the old name rule;
 - **claude**: the agent sessions;
 - **foreign**: builds and tools outside the worktree (`rustc`, `cargo`,
   `clang`, `cc`, `ld`, build scripts, `nix`, `java`, `git`, `ruby`,
@@ -114,6 +130,26 @@ k6 run -e TARGET=http://localhost:3119 -e FAKE_NEW_CONN=1 bench/fake_google.js
 12800/s (`FAKE_RATES`); `FAKE_NEW_CONN=1` opens a new TCP connection per
 request, as a client without keep-alive does.
 
+## Stopping, interrupts, leftovers
+
+`run.sh` starts the server as the leader of its own process group (bash
+job control: macOS has no `setsid`), and `stop.sh` signals that group:
+Puma's workers, Solid Queue and the BEAM's children stop with it (bench
+B10). An interrupted `bench.sh` (INT, TERM) stops the k6 or race run in
+flight and its children, the samplers, the build and the fake (bench
+B8). `--smoke` deletes only `results/smoke/` to start afresh; a smoke run
+into another `BENCH_OUT` that exists is refused, as a full run's is.
+
+Before every run `bench.sh` deletes the jobs earlier runs left unfinished
+in the build's queue (Solid Queue, Oban or River): deleted, not drained,
+since a failing notice job retries with backoff for minutes (root V6) and
+those retries loaded the next run (bench B9). The load bookings
+(`load-*@example.com`) are deleted before each booking run.
+
+The contract week moves at Monday 00:00 Warsaw, the seed's bookings do
+not: a build whose Warsaw week changes after `run.sh` seeded it is
+stopped and failed before its next run (bench B14); rerun that build.
+
 ## Builds
 
 `BENCH_BUILDS` names any of `rails phoenix go go-fiber`, all four by
@@ -128,14 +164,14 @@ row stands for it. Its settings and why prefork is off:
 
 | script | usage | environment |
 |---|---|---|
-| `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `CONTAM_SAMPLE_S`, `BENCH_COOLDOWN`, `BENCH_CLOCK` (tests: a command printing epoch seconds), and each k6 script's own variables |
+| `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `CONTAM_SAMPLE_S`, `BENCH_COOLDOWN`, `BENCH_KILL_GRACE_S`; tests: `BENCH_CLOCK` (prints epoch seconds), `BENCH_WEEK_CMD` (prints the Warsaw week); and each k6 script's own variables |
 | `run.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_RESULTS`, `BENCH_CORES`, `BENCH_BOOT_TIMEOUT` |
 | `stop.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_STOP_TIMEOUT` |
 | `run-race.sh` | `rails\|phoenix\|go\|go-fiber [runs]` | `RACE_OUT` |
 | `run-contract.sh` | `rails\|phoenix\|go\|go-fiber [k6 run args...]` | - |
-| `schema-check.sh` | `[rails\|phoenix\|go...]`, compares schemas (root V12) | - |
+| `schema-check.sh` | `[rails\|phoenix\|go...]`, two or more, compares schemas (root V12) | - |
 | `connect-calendar.sh` | `rails\|phoenix\|go\|go-fiber` | - |
-| `contamination.sh` | `sample\|report <dir>` | `CONTAM_SAMPLE_S`, `CONTAM_ROOT`, `FAKE_GOOGLE_PORT` |
+| `contamination.sh` | `sample\|report <dir>` | `CONTAM_SAMPLE_S`, `CONTAM_ROOT`, `CONTAM_BENCH_PID`, `BENCH_TMP`, `FAKE_GOOGLE_PORT` |
 | `fake-google.sh` | `start [latency_ms]` \| `stop` | `BENCH_PC_PORT`, `FAKE_GOOGLE_PORT` |
 | `slots.js` | k6 | `SLOTS_RATES`, `SLOTS_STEP_S`, `SLOTS_REF_RATE`, `SLOTS_WARMUP_S`, `SLOTS_MAX_VUS` |
 | `booking.js` | k6 | `BOOKING_RATE`, `BOOKING_DURATION_S` |

@@ -116,6 +116,7 @@ export function handleSummary(data) {
     scenario: "booking",
     budget_ms: BUDGET_MS,
     rate: RATE,
+    duration_s: DURATION_S,
     p50: post.p50,
     p95: post.p95,
     p99: post.p99,

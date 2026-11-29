@@ -92,6 +92,15 @@ def _timestamps(seconds):
     return pa.array(np.asarray(seconds, dtype=np.int64) * US, type=TS)
 
 
+def _micros(values):
+    """Seconds as integer microseconds; a fractional second (tiny's
+    sub-second lead, analytics B3) is rounded to the microsecond."""
+    a = np.asarray(values)
+    if np.issubdtype(a.dtype, np.integer):
+        return a.astype(np.int64) * US
+    return np.rint(a.astype(np.float64) * US).astype(np.int64)
+
+
 def assemble(cols, rng):
     """Build the Parquet table from per-row numpy columns.
 
@@ -101,10 +110,10 @@ def assemble(cols, rng):
     ids = np.asarray(cols["id"], dtype=np.int64)
     n = len(ids)
     start = np.asarray(cols["start_s"], dtype=np.int64)
-    created = start - np.asarray(cols["lead_s"], dtype=np.int64)
+    created_us = start * US - _micros(cols["lead_s"])
     after = np.asarray(cols["cancel_after_s"], dtype=np.int64)
     cancelled = after >= 0
-    cancelled_s = created + np.where(cancelled, after, 0)
+    cancelled_us = created_us + np.where(cancelled, after, 0) * US
     id_text = pc.cast(pa.array(ids), pa.string())
     return pa.Table.from_arrays(
         [
@@ -121,10 +130,10 @@ def assemble(cols, rng):
             _hex_strings(rng.integers(0, 256, size=(n, 32), dtype=np.uint8)),
             pc.binary_join_element_wise("evt", id_text, ""),
             pa.nulls(n, pa.string()),
-            pa.array(cancelled_s * US, type=TS, mask=~cancelled),
+            pa.array(cancelled_us, type=TS, mask=~cancelled),
             pa.array(np.asarray(cols["sequence"], dtype=np.int32)),
-            _timestamps(created),
-            _timestamps(np.where(cancelled, cancelled_s, created)),
+            pa.array(created_us, type=TS),
+            pa.array(np.where(cancelled, cancelled_us, created_us), type=TS),
         ],
         schema=SCHEMA,
     )

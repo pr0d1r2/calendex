@@ -9,6 +9,9 @@
 #
 # usage: bench/schema-check.sh [build...]    (default: rails phoenix go)
 #
+# Two builds at least: one alone compares with nothing, and passed
+# silently (bench B12).
+#
 # Exit 0 when every build's shape equals rails', 1 on any difference (each
 # printed as a unified diff), 2 on a usage or migration error.
 set -euo pipefail
@@ -19,7 +22,7 @@ server=${CALENDEX_PG_SERVER:-postgres://postgres@localhost:5432}
 out=${SCHEMA_CHECK_DIR:-$here/tmp/schema-check}
 
 usage() {
-  echo 'usage: bench/schema-check.sh [rails|phoenix|go...]' >&2
+  echo 'usage: bench/schema-check.sh [rails|phoenix|go...] (two or more)' >&2
   exit 2
 }
 
@@ -28,6 +31,7 @@ builds=("$@")
 for b in "${builds[@]}"; do
   case "$b" in rails | phoenix | go) ;; *) usage ;; esac
 done
+[ "${#builds[@]}" -ge 2 ] || usage
 
 # Tables no product node owns: the job queues and migration bookkeeping.
 exempt="^(solid_queue_|oban_|river_)|^(schema_migrations|ar_internal_metadata|goose_db_version)\$"

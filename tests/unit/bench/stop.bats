@@ -66,3 +66,35 @@ teardown() {
   sleep 0.2
   ! kill -0 "$child" 2>/dev/null
 }
+
+# A server as bench/run.sh starts it: the leader of its own process group
+# (job control), with two children in that group, as Puma's workers are.
+group_server() {
+  set -m
+  bash -c "$1"' sleep 60 & sleep 60 & wait' &
+  child=$!
+  set +m
+  for _ in $(seq 50); do [ "$(pgrep -g "$child" | wc -l)" -ge 3 ] && break; sleep 0.1; done
+  members=$(pgrep -g "$child")
+}
+
+@test "the whole process group stops, the server's children too (bench B10)" {
+  group_server ''
+  echo "$child" >"$BENCH_TMP/rails.pid"
+  run bash "$script" rails
+  [ "$status" -eq 0 ]
+  [ "$(echo "$members" | wc -w)" -ge 3 ]
+  for p in $members; do ! kill -0 "$p" 2>/dev/null; done
+  [ ! -f "$BENCH_TMP/rails.pid" ]
+}
+
+@test "a child that outlives its leader keeps the stop waiting, then gets KILL (bench B10)" {
+  # Every member ignores TERM, as a stuck worker does.
+  group_server 'trap "" TERM;'
+  echo "$child" >"$BENCH_TMP/go.pid"
+  BENCH_STOP_TIMEOUT=1 run bash "$script" go
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"KILL"* ]]
+  sleep 0.2
+  for p in $members; do ! kill -0 "$p" 2>/dev/null; done
+}

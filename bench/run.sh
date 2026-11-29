@@ -16,6 +16,12 @@
 #
 # DB pool per process = threads | schedulers | GOMAXPROCS (root C8).
 #
+# The server leads its own process group (pgid = the recorded pid), so
+# bench/stop.sh signals Puma's workers, Solid Queue's processes and the
+# BEAM's children with it (bench B10). macOS ships no setsid(1); bash's
+# job control (`set -m`) gives a background job its own group, with no
+# new tool in the dev shell.
+#
 # The fake Google (root C5) is not started here: it runs on 3110 with its
 # own FAKE_GOOGLE_LATENCY_MS, which bench runs need at 50 (root V13:
 # `bench/fake-google.sh start 50`); the latency this script measures is
@@ -135,12 +141,14 @@ say "seed bench/seed.sql"
 psql -X -q -v ON_ERROR_STOP=1 -d "$server/$db" -f "$here/seed.sql" >>"$tmp/$build-build.log" 2>&1
 
 say "start on $port, log $log"
+set -m
 case "$build" in
 rails) (cd "$root/rails" && exec nohup bundle exec puma -C config/puma.rb) >"$log" 2>&1 & ;;
 phoenix) (exec nohup "$rel" start) >"$log" 2>&1 & ;;
 go | go-fiber) (exec nohup "$gobin") >"$log" 2>&1 & ;;
 esac
 echo "$!" >"$pidfile"
+set +m
 
 waited=0
 until up; do

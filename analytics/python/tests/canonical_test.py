@@ -45,4 +45,4 @@ def test_dumps_is_json_one_query_per_line():
 
 def test_expected_reads_the_fixture():
     got = canonical.expected()
-    assert got["q3_lead_time"] == [[1, 6, 3600, 172800], [2, 4, 200, 400], [3, 3, 20, 30]]
+    assert got["q3_lead_time"] == [[1, 6, 3600, 172800], [2, 4, 200, 400], [3, 4, 16, 30]]

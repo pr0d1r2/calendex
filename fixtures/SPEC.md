@@ -33,6 +33,7 @@ sib|analytics|side research: booking analytics in SQL, Go, PySpark, Spark Connec
 - http: GET `/o/oauth2/v2/auth` → 302 `redirect_uri?code=fake-code&state`; `login_hint=expired` → `fake-code-expired`.
 - http: POST `/token` (code \| refresh) → `token.json`; `fake-code-expired` → token `expired`; POST `/revoke` → 200.
 - file: `fixtures/google/{freebusy,event,token,error-401,error-500}.json`.
+- file: `slots/*.json` slot cases (`.:V3`), `questions/*.json`: ∀ build's tests read, ⊥ fake.
 
 ## §V INVARIANTS
 
@@ -52,10 +53,11 @@ id|status|task|cites
 T1|x|forged JSON fixtures|V1
 T2|x|axum server & tests|V1,V2,V3
 T3|x|weekly busy, 401s, expired code|C2,C3,V4
-T4|x|flaky: `revoke_is_200` connection reset once in `hk check --all`|V2,V5
+T4|x|flaky: `revoke_is_200` reset once in `hk check --all`|V2,V5
 
 ## §B BUGS
 
 id|date|cause|fix
 B1|2026-11-22|busy from `timeMin` ∴ window-dependent|V4
 B2|2026-11-29|`/revoke` & 404 answer w/o reading body; `Connection: close` → close over unread bytes → RST, client loses 200|V5
+B3|2026-11-29|`freebusy.json` parsed per call|V1

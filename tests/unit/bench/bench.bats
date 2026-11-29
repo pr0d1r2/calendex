@@ -32,8 +32,8 @@ setup() {
     printf "{}" >"$summary"
     if [ -n "${STUB_K6_STEPS:-}" ] && [ "$name" = slots ]; then
       t0=$(( ${EPOCHREALTIME/[.,]/} / 1000 + 200 ))
-      echo "{\"scenario\": \"slots\", \"p50\": 1, \"p95\": 2, \"p99\": 3, \"throughput\": 10, \"peak\": 5, \"peak_lower_bound\": false, \"error_rate\": 0, \"t0_ms\": $t0, \"warmup_s\": 0, \"step_s\": 1,
-        \"steps\": [{\"rate\": 5, \"achieved\": 5, \"p95\": 20, \"error_rate\": 0, \"pass\": true}, {\"rate\": 10, \"achieved\": 9, \"p95\": 250, \"error_rate\": 0, \"pass\": false}]}" >"$row"
+      echo "{\"scenario\": \"slots\", \"ref_rate\": 5, \"p50\": 1, \"p95\": 2, \"p99\": 3, \"throughput\": 10, \"peak\": 5, \"peak_lower_bound\": false, \"error_rate\": 0, \"t0_ms\": $t0, \"warmup_s\": 0, \"step_s\": 1,
+        \"steps\": [{\"rate\": 5, \"achieved\": 5, \"p95\": 20, \"error_rate\": 0, \"degraded\": 0, \"pass\": true}, {\"rate\": 10, \"achieved\": 9, \"p95\": 250, \"error_rate\": 0.02, \"degraded\": 3, \"pass\": false}]}" >"$row"
       sleep 2.4
     else
       sleep "${STUB_K6_SLEEP:-0}"
@@ -253,10 +253,94 @@ teardown() {
   [ ! -s "$CALLS" ]
 }
 
-@test "the default slot ladder keeps the published steps and climbs to 6400/s (bench:C6)" {
-  BENCH_SCENARIOS=slots BENCH_BUILDS=go SLOTS_RATES= run bash "$script" 1
+@test "the header and the slot title state the rows' rates and reference rate, not the shell's (bench B7)" {
+  STUB_K6_STEPS=1 SLOTS_RATES=25,50 SLOTS_REF_RATE=50 BENCH_SCENARIOS=slots BENCH_BUILDS=go run bash "$script" --smoke
   [ "$status" -eq 0 ]
-  grep -q '^- slot page rates: 25,50,100,200,400,800,1600,3200,6400/s,' "$BENCH_OUT/summary.md"
+  grep -qx -- '- slot page rates: 5,10/s, 1 s each after 0 s uncounted warm-up at 20/s; latency at 5/s' "$BENCH_OUT/summary.md"
+  grep -qx '## Slot page (`slots.js`), latency at 5/s' "$BENCH_OUT/summary.md"
+  ! grep -q '50/s' "$BENCH_OUT/summary.md"
+}
+
+# Rows as a published run leaves them (bench:C4), for --summary: two runs
+# of a 6400-12800 ladder at 0 ms, whose reference rate is 6400 (bench B7).
+published_rows() {
+  mkdir -p "$BENCH_OUT/go"
+  for n in 1 2; do
+    p95=$((n * 10))
+    echo "{\"scenario\": \"slots\", \"build\": \"go\", \"run\": $n, \"budget_ms\": 200, \"ref_rate\": 6400, \"p50\": 1, \"p95\": $p95, \"p99\": 3,
+      \"throughput\": 6400, \"peak\": 6400, \"peak_lower_bound\": false, \"error_rate\": 0, \"error_pct\": 0, \"warmup_s\": 15, \"step_s\": 30,
+      \"start_epoch_s\": 1796178063, \"t0_ms\": 1796178063000,
+      \"steps\": [{\"rate\": 6400, \"achieved\": 6400, \"p95\": $p95, \"error_rate\": 0, \"degraded\": 0, \"pass\": true},
+                {\"rate\": 12800, \"achieved\": 11000, \"p95\": 300, \"error_rate\": 0.004, \"degraded\": $n, \"pass\": false}]}" >"$BENCH_OUT/go/slots-$n.row.json"
+    echo "{\"scenario\": \"booking\", \"build\": \"go\", \"run\": $n, \"budget_ms\": 200, \"rate\": 5, \"booked\": 150, \"throughput\": 5, \"p95\": 60, \"error_pct\": 0}" >"$BENCH_OUT/go/booking-$n.row.json"
+  done
+  printf '| tool | version |\n|---|---|\n| fake Google | fixtures/ (Rust), FAKE_GOOGLE_LATENCY_MS=0 |\n' >"$BENCH_OUT/versions.md"
+  printf '| item | value |\n|---|---|\n| model | Mac0,1 |\n| CPU | Test M0 |\n| cores | 4 (2 performance, 2 efficiency) |\n| OS | macOS 1.2 (3.4.5) |\n' >"$BENCH_OUT/machine.md"
+}
+
+@test "--summary takes the latency, machine, dates, ladder and booking load from the run's files, not the shell (bench B7)" {
+  published_rows
+  BENCH_FAKE_LATENCY_MS=50 SLOTS_REF_RATE=50 BOOKING_RATE=9 run bash "$script" --summary
+  [ "$status" -eq 0 ]
+  sum=$BENCH_OUT/summary.md
+  grep -q '^- fake Google latency 0 ms (root V13): supplementary' "$sum"
+  grep -qx -- '- machine: Mac0,1, Test M0, 4 cores, macOS 1.2: `machine.md`' "$sum"
+  grep -q "^bench:V3); runs of $(jq -nr "1796178063 | strflocaltime(\"%Y-%m-%d\")"):" "$sum"
+  grep -qx -- '- slot page rates: 6400,12800/s, 30 s each after 15 s uncounted warm-up at 20/s; latency at 6400/s' "$sum"
+  grep -qx -- '- booking: 5/s for 30 s' "$sum"
+  grep -qx -- '- scenarios: slots booking' "$sum"
+  grep -qx -- '- p95 budget for peak throughput: 200 ms (bench:C5)' "$sum"
+  grep -qx '## Slot page (`slots.js`), latency at 6400/s' "$sum"
+}
+
+@test "a cell is the median of an even count of runs: the mean of the middle two (bench:C3)" {
+  published_rows
+  run bash "$script" --summary
+  [ "$status" -eq 0 ]
+  # p95 10 and 20 over two runs: 15 (10-20).
+  grep -q '^| go | 2 | 1 (1-1) | 15 (10-20) |' "$BENCH_OUT/summary.md"
+  # step 12800: errors 0.4 %, degraded 1 and 2 -> 1.5.
+  grep -qx '| go | 12800 | 300 (300-300) | 11000 (11000-11000) | 0.4 (0.4-0.4) | 1.5 (1-2) | 0 of 2 | - | - | - | - |' "$BENCH_OUT/summary.md"
+}
+
+@test "--summary rewrites only summary.md and times.tsv beside the rows" {
+  published_rows
+  find "$BENCH_OUT" -type f -exec shasum {} + | sort >"$BATS_TEST_TMPDIR/before"
+  run bash "$script" --summary
+  [ "$status" -eq 0 ]
+  find "$BENCH_OUT" -type f ! -name summary.md ! -name times.tsv -exec shasum {} + | sort >"$BATS_TEST_TMPDIR/after"
+  diff "$BATS_TEST_TMPDIR/before" "$BATS_TEST_TMPDIR/after"
+}
+
+@test "smoke into an existing BENCH_OUT outside results/smoke is refused, nothing deleted (bench B8)" {
+  mkdir -p "$BENCH_OUT"
+  echo keep >"$BENCH_OUT/keep.txt"
+  run bash "$script" --smoke
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"exists"* ]]
+  [ "$(cat "$BENCH_OUT/keep.txt")" = keep ]
+  [ ! -s "$CALLS" ]
+}
+
+@test "TERM mid-run stops the k6 in flight, the build and the fake (bench B8)" {
+  STUB_K6_SLEEP=30 BENCH_KILL_GRACE_S=0 BENCH_SCENARIOS=booking BENCH_BUILDS=go bash "$script" --smoke 3>&- &
+  bench_pid=$!
+  for _ in $(seq 100); do [ ! -s "$BENCH_TMP/k6.pid" ] || break; sleep 0.1; done
+  k6=$(cat "$BENCH_TMP/k6.pid")
+  kill -0 "$k6"
+  kill -TERM "$bench_pid"
+  wait "$bench_pid" || true
+  ! kill -0 "$k6" 2>/dev/null
+  grep -q '^stop.sh go$' "$CALLS"
+  [ "$(tail -n 1 "$CALLS")" = "fake-google.sh stop" ]
+}
+
+@test "leftover jobs of every queue are deleted before each run of every scenario (bench B9)" {
+  BENCH_SCENARIOS="booking race" BENCH_BUILDS=go run bash "$script" --smoke 2
+  [ "$status" -eq 0 ]
+  [ "$(grep -c 'DELETE FROM river_job' "$CALLS")" -eq 4 ]
+  [ "$(grep -c 'DELETE FROM oban_jobs' "$CALLS")" -eq 4 ]
+  [ "$(grep -c 'DELETE FROM solid_queue_jobs WHERE finished_at IS NULL' "$CALLS")" -eq 4 ]
 }
 
 @test "the slot table counts the runs whose peak is the top step: a lower bound (bench:C6)" {
@@ -365,9 +449,10 @@ cpu_ps() {
   STUB_K6_STEPS=1 BENCH_SCENARIOS=slots BENCH_BUILDS=go BENCH_SAMPLE_S=0.05 run bash "$script" --smoke 2
   [ "$status" -eq 0 ]
   grep -q '^## Slot page steps' "$BENCH_OUT/summary.md"
-  grep -q '^| build | rate /s | p95 ms | delivered /s | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |$' "$BENCH_OUT/summary.md"
-  grep -q '^| go | 5 | 20 (20-20) | 5 (5-5) | 2 of 2 | 200 (200-200) | 100 (100-100) | 600 (600-600) | 1000 (1000-1000) |$' "$BENCH_OUT/summary.md"
-  grep -q '^| go | 10 | 250 (250-250) | 9 (9-9) | 0 of 2 | ' "$BENCH_OUT/summary.md"
+  grep -q '^| build | rate /s | p95 ms | delivered /s | errors % | degraded | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |$' "$BENCH_OUT/summary.md"
+  grep -q '^| go | 5 | 20 (20-20) | 5 (5-5) | 0 (0-0) | 0 (0-0) | 2 of 2 | 200 (200-200) | 100 (100-100) | 600 (600-600) | 1000 (1000-1000) |$' "$BENCH_OUT/summary.md"
+  # M6: the failed step shows why: 2 % errors, 3 degraded pages.
+  grep -q '^| go | 10 | 250 (250-250) | 9 (9-9) | 2 (2-2) | 3 (3-3) | 0 of 2 | ' "$BENCH_OUT/summary.md"
 }
 
 @test "a booking row carries the run's mean CPU" {
@@ -375,4 +460,14 @@ cpu_ps() {
   STUB_K6_SLEEP=0.5 BENCH_SCENARIOS=booking BENCH_BUILDS=go BENCH_SAMPLE_S=0.05 run bash "$script" --smoke
   [ "$status" -eq 0 ]
   jq -e '.cpu | has("k6_cpu_pct") and has("server_cpu_pct") and has("all_cpu_pct")' "$BENCH_OUT/go/booking-1.row.json"
+}
+
+@test "a Warsaw week that rolls over after the seed stops that build before its next run (bench B14)" {
+  # The week reads W01 for the seed and the first run, W02 from then on.
+  stub "$BATS_TEST_TMPDIR/bin/week" 'n=$(cat "$BENCH_TMP/weeks" 2>/dev/null || echo 0); echo $((n + 1)) >"$BENCH_TMP/weeks"; if [ "$n" -lt 2 ]; then echo 2026-W01; else echo 2026-W02; fi'
+  BENCH_WEEK_CMD=$BATS_TEST_TMPDIR/bin/week BENCH_SCENARIOS=booking BENCH_BUILDS=go run bash "$script" --smoke 3
+  [ "$status" -eq 1 ]
+  [[ "$output" == *"go: the Warsaw week rolled over since the seed (bench B14); booking 2"* ]]
+  [ "$(grep -c '^k6 booking ' "$CALLS")" -eq 1 ]
+  grep -q '^stop.sh go$' "$CALLS"
 }

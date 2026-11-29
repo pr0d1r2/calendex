@@ -48,8 +48,15 @@
 #        bench/bench.sh --summary          (rebuild BENCH_OUT's summary.md
 #                                           and times.tsv from its rows)
 #
+# summary.md's header comes from the rows (bench B7): the runs, scenarios,
+# slot rates, step and warm-up seconds, the rate the latency columns were
+# taken at (`ref_rate`), the booking rate and the LiveView bookers; with
+# --summary also the fake's latency (versions.md), the machine
+# (machine.md) and the run dates, so a rebuild never restates the shell's
+# environment as the run's. Notes written by hand between the title and
+# the generated text ("Rebuilt from the rows", "Run of") survive a rebuild.
+#
 # times.tsv: start and end epoch seconds of every run and slot step.
-#        bench/bench.sh --summary          (rebuild BENCH_OUT/summary.md)
 #
 # BENCH_FAKE_LATENCY_MS (default 50, root V13) is the fake Google's added
 # latency: 50 decides root C17; 0 is the supplementary low-latency mode
@@ -61,9 +68,26 @@
 # goes to its own BENCH_OUT so the published run stays as it was.
 #
 # --smoke: 1 run, tiny durations and loads, into results/smoke/: proves the
-# pipeline end to end, measures nothing. Exit 0 when every build started,
-# passed the contract suite and every run of every scenario exited 0;
-# 1 otherwise; 2 on usage.
+# pipeline end to end, measures nothing. Only results/smoke/ is ever
+# deleted to start afresh (bench B8): a smoke run into another BENCH_OUT
+# that exists is refused, as a full run's is. Exit 0 when every build
+# started, passed the contract suite and every run of every scenario
+# exited 0; 1 otherwise; 2 on usage.
+#
+# Interrupted (INT, TERM), the bench stops what it started: samplers, the
+# k6 or race run in flight with its children, the build and the fake.
+#
+# The contract week (bench/contract/lib.js: the Monday after next in
+# Warsaw) moves at Monday 00:00 Warsaw, while bench/seed.sql placed its
+# bookings around the week of the seed. A build whose Warsaw week changes
+# after bench/run.sh seeded it is stopped and failed before its next run
+# (bench B14): its contract and booking weeks would no longer be the
+# seed's. BENCH_WEEK_CMD, a command printing the week, replaces the clock.
+#
+# Before every run, jobs left by earlier runs in the build's queue (Solid
+# Queue, Oban or River) are deleted, not drained (bench B9): a notice job
+# retries with backoff for minutes (root V6), so waiting for the queue to
+# empty could outlast a run, and those retries would load the next run.
 set -euo pipefail
 
 usage() {
@@ -101,9 +125,10 @@ interval=${BENCH_SAMPLE_S:-1}
 cooldown=${BENCH_COOLDOWN:-10}
 day=$(date +%Y-%m-%d)
 
+smoke_dir=$here/results/smoke
 if [ "$smoke" = 1 ]; then
   runs=${runs:-1}
-  out=${BENCH_OUT:-$here/results/smoke}
+  out=${BENCH_OUT:-$smoke_dir}
   cooldown=${BENCH_COOLDOWN:-1}
   export SLOTS_RATES=${SLOTS_RATES:-5,10} SLOTS_STEP_S=${SLOTS_STEP_S:-3} SLOTS_REF_RATE=${SLOTS_REF_RATE:-5} SLOTS_WARMUP_S=${SLOTS_WARMUP_S:-2}
   export BOOKING_RATE=${BOOKING_RATE:-2} BOOKING_DURATION_S=${BOOKING_DURATION_S:-3}
@@ -155,6 +180,15 @@ for name in $scenarios; do
     ;;
   esac
 done
+
+# The ISO week in Warsaw, where the contract week is reckoned.
+week_now() {
+  if [ -n "${BENCH_WEEK_CMD:-}" ]; then
+    "$BENCH_WEEK_CMD"
+  else
+    TZ=Europe/Warsaw date +%G-W%V
+  fi
+}
 
 # The scenario names chosen, wrapped in spaces for a word match.
 picked() { [[ " $scenarios " == *" $1 "* ]]; }
@@ -286,8 +320,26 @@ stop_contam() {
 }
 
 current=
+inflight=
+# The k6 (or run-race.sh) in flight and every process under it, TERM then
+# KILL: an interrupted bench left k6 loading the next build (bench B8).
+# shellcheck disable=SC2329 # run by cleanup, the EXIT trap
+stop_inflight() {
+  [ -n "$inflight" ] || return 0
+  local pids
+  pids=$(tree "$inflight")
+  # shellcheck disable=SC2086 # one pid per word
+  kill -TERM $pids 2>/dev/null || true
+  sleep "${BENCH_KILL_GRACE_S:-1}"
+  # shellcheck disable=SC2086
+  kill -KILL $pids 2>/dev/null || true
+  wait "$inflight" 2>/dev/null || true
+  inflight=
+}
+
 # shellcheck disable=SC2329 # run by the EXIT trap
 cleanup() {
+  stop_inflight
   stop_sampler
   stop_cpu_sampler
   stop_contam
@@ -312,7 +364,10 @@ scenario() {
   start_sampler "$pid" "$stem.mem"
   started=$(now_s)
   if [ "$name" = race ]; then
-    RACE_OUT=$stem "$sh/run-race.sh" "$build" 1 >"$stem.log" 2>&1 || status=$?
+    RACE_OUT=$stem "$sh/run-race.sh" "$build" 1 >"$stem.log" 2>&1 &
+    inflight=$!
+    wait "$inflight" || status=$?
+    inflight=
     [ ! -f "$stem-1.json" ] || mv "$stem-1.json" "$stem.json"
     [ ! -f "$stem-1.row.json" ] || mv "$stem-1.row.json" "$stem.row.json"
   else
@@ -321,8 +376,10 @@ scenario() {
       -e "TARGET=http://localhost:$(port_of "$build")" -e "ROW_JSON=$stem.row.json" \
       "$here/$name.js" >"$stem.log" 2>&1 &
     k6=$!
+    inflight=$k6
     start_cpu_sampler "$k6" "$pid" "$stem.cpu"
     wait "$k6" || status=$?
+    inflight=
     stop_cpu_sampler
   fi
   ended=$(now_s)
@@ -353,6 +410,25 @@ forget_load_bookings() {
   psql -X -q -d "$server/calendex_bench_${1//-/_}" -c "DELETE FROM bookings WHERE email LIKE 'load-%@example.com'" >/dev/null
 }
 
+# Jobs earlier runs left unfinished, in whichever queue the build has
+# (bench B9): deleted, so their retries do not load the next run. Solid
+# Queue's executions go with their job (ON DELETE CASCADE).
+# shellcheck disable=SC2016 # SQL: $$ quotes a PL/pgSQL body
+forget_jobs_sql='DO $$ BEGIN
+  IF to_regclass($q$solid_queue_jobs$q$) IS NOT NULL THEN
+    DELETE FROM solid_queue_jobs WHERE finished_at IS NULL;
+  END IF;
+  IF to_regclass($q$oban_jobs$q$) IS NOT NULL THEN
+    DELETE FROM oban_jobs WHERE state::text NOT IN ($q$completed$q$, $q$discarded$q$, $q$cancelled$q$);
+  END IF;
+  IF to_regclass($q$river_job$q$) IS NOT NULL THEN
+    DELETE FROM river_job WHERE state::text NOT IN ($q$completed$q$, $q$discarded$q$, $q$cancelled$q$);
+  END IF;
+END $$'
+forget_jobs() {
+  psql -X -q -v ON_ERROR_STOP=1 -d "$server/calendex_bench_${1//-/_}" -c "$forget_jobs_sql" >/dev/null
+}
+
 if [ "$summary_only" = 1 ]; then
   # Rows merged from several runs (one build at a time, each into its
   # own BENCH_OUT, then moved here): only summary.md is rebuilt.
@@ -361,8 +437,8 @@ if [ "$summary_only" = 1 ]; then
     say "no rows in ${out#"$root"/}"
     exit 1
   }
-elif [ "$smoke" = 1 ]; then
-  rm -rf "$out"
+elif [ "$smoke" = 1 ] && [ "$out" = "$smoke_dir" ]; then
+  rm -rf "$smoke_dir"
 elif [ -e "$out" ]; then
   say "${out#"$root"/} exists; move it away or set BENCH_OUT"
   exit 1
@@ -371,16 +447,19 @@ if [ "$summary_only" = 0 ]; then
   mkdir -p "$out"
   say "mode $([ "$smoke" = 1 ] && echo smoke || echo full), $runs run(s) per scenario, builds: $builds, scenarios: $scenarios, into ${out#"$root"/}"
   trap cleanup EXIT
+  trap 'exit 130' INT
+  trap 'exit 143' TERM
   # machine.md gives the power source at both ends of the run: one sample
   # at the end missed an unplug in between (bench B5).
   power_start=$(power)
   "$sh/fake-google.sh" start "$latency"
-  "$sh/contamination.sh" sample "$out" &
+  CONTAM_BENCH_PID=$$ BENCH_TMP=$tmp "$sh/contamination.sh" sample "$out" &
   contam=$!
 
   for build in $builds; do
     mkdir -p "$out/$build"
     current=$build
+    seeded=$(week_now)
     if ! BENCH_RESULTS=$out "$sh/run.sh" "$build"; then
       fail "$build: bench/run.sh failed"
       "$sh/stop.sh" "$build" || true
@@ -403,7 +482,12 @@ if [ "$summary_only" = 0 ]; then
     done
     for name in $names; do
       for n in $(seq 1 "$runs"); do
+        if [ "$(week_now)" != "$seeded" ]; then
+          fail "$build: the Warsaw week rolled over since the seed (bench B14); $name $n and the rest not run, rerun this build"
+          break 2
+        fi
         [ "$name" != booking ] || forget_load_bookings "$build"
+        forget_jobs "$build" || say "$build: leftover jobs not deleted"
         scenario "$build" "$name" "$n" "$pid"
         sleep "$cooldown"
       done
@@ -476,11 +560,14 @@ def table($s; $title; $cols):
     end;
 # Every slot step of every build (bench:C6): one line per build x rate.
 def steps:
-  [.[] | select(.scenario == "slots" and .steps) | . as $r | .steps[] | . + {build: $r.build}] as $s
-  | ([["p95 ms", "p95"], ["delivered /s", "achieved"], ["passed", "pass", "tally"], ["k6 CPU %", "k6_cpu_pct"],
+  [.[] | select(.scenario == "slots" and .steps) | . as $r | .steps[]
+   | . + {build: $r.build, error_pct: (if .error_rate == null then null else .error_rate * 100 end)}] as $s
+  | ([["p95 ms", "p95"], ["delivered /s", "achieved"], ["errors %", "error_pct"], ["degraded", "degraded"],
+      ["passed", "pass", "tally"], ["k6 CPU %", "k6_cpu_pct"],
       ["fake CPU %", "fake_cpu_pct"], ["server CPU %", "server_cpu_pct"], ["all processes CPU %", "all_cpu_pct"]]) as $cols
   | if ($s | length) == 0 then empty else
       "## Slot page steps\n\nEvery step of every run; \"passed\" counts the runs whose step met bench:C5.\n"
+      + "errors %: non-200 or degraded pages; degraded: 200s with `#google-notice` (bench B4).\n"
       + "CPU: 100 % = one core (bench:C6).\n\n"
       + "| build | rate /s | " + ($cols | map(.[0]) | join(" | ")) + " |\n|" + ("---|" * (($cols | length) + 2)) + "\n"
       + ([$s | group_by(.build) | sort_by(.[0].build | order)[] | group_by(.rate)[]
@@ -488,7 +575,8 @@ def steps:
          | join("\n"))
       + "\n"
     end;
-table("slots"; "Slot page (`slots.js`)";
+([.[] | select(.scenario == "slots") | .ref_rate | select(. != null)] | unique | map(tostring) | join(", ")) as $ref
+| table("slots"; "Slot page (`slots.js`)" + (if $ref == "" then "" else ", latency at \($ref)/s" end);
   [["p50 ms", "p50"], ["p95 ms", "p95"], ["p99 ms", "p99"], ["max throughput /s", "throughput"],
    ["peak within budget /s", "peak"], ["errors %", "error_pct"], ["memory max MiB", "mem_max_mib"],
    ["peak at top step (lower bound)", "peak_lower_bound", "tally"]]),
@@ -505,12 +593,58 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
    ["memory max MiB", "mem_max_mib"], ["KiB per booker", "kib_per_booker"]])
 '
 
+# The header's facts, one line each, from the rows (bench B7): the rows
+# record what k6 ran, the shell's environment only what the next run would.
+# shellcheck disable=SC2016 # a jq program
+header_jq='
+def order: {"slots": 0, "booking": 1, "race": 2, "liveview_join": 3}[.] // 9;
+def vals(f): [.[] | f | select(. != null)] | unique;
+def list(f; $sep): vals(f) | map(tostring) | join($sep);
+def num: if . == (. | floor) then . else (. * 10 | round) / 10 end;
+"runs\t\(map(.run // 0) | max)",
+"scenarios\t\(map(.scenario) | unique | sort_by(order) | join(" "))",
+"budget\t\(list(.budget_ms; ", "))",
+"dates\t\(list(.start_epoch_s | select(. != null) | floor | strflocaltime("%Y-%m-%d"); ", "))",
+([.[] | select(.scenario == "slots")] as $s
+ | "slot_rates\t\($s | vals(.steps[]?.rate) | map(tostring) | join(","))",
+   "slot_step\t\($s | list(.step_s; "/"))",
+   "slot_warmup\t\($s | list(.warmup_s; "/"))",
+   "slot_ref\t\($s | list(.ref_rate; ", "))"),
+([.[] | select(.scenario == "booking")] as $b
+ | "booking_rate\t\($b | list(.rate; "/"))",
+   "booking_s\t\($b | list(.duration_s // (if (.throughput // 0) > 0 then .booked / .throughput | round else null end); "/"))"),
+"lv_vus\t\([.[] | select(.scenario == "liveview_join")] | list(.vus; "/"))"
+'
+declare -A head=()
+while IFS=$'\t' read -r key value; do
+  head[$key]=$value
+done < <(jq -rs "$header_jq" "$out"/*/*.row.json 2>/dev/null || true)
+
+# The fake's latency and the machine of the run being summed up: with
+# --summary, from versions.md and machine.md beside the rows, else now.
+cell_of() { [ -f "$1" ] && awk -F' *\\| *' -v k="$2" '$2 == k { print $3; exit }' "$1"; }
+machine="$(sysctl -n hw.model 2>/dev/null || uname -m), $(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -p), $(sysctl -n hw.ncpu 2>/dev/null || nproc) cores, $(sw_vers -productName 2>/dev/null || uname -s) $(sw_vers -productVersion 2>/dev/null || uname -r)"
+if [ "$summary_only" = 1 ]; then
+  ran=$(grep -oE 'FAKE_GOOGLE_LATENCY_MS=[0-9]+' "$out/versions.md" 2>/dev/null | head -n 1 | cut -d= -f2 || true)
+  latency=${ran:-$latency}
+  if [ -f "$out/machine.md" ]; then
+    machine="$(cell_of "$out/machine.md" model), $(cell_of "$out/machine.md" CPU), $(cell_of "$out/machine.md" cores | cut -d' ' -f1) cores, $(cell_of "$out/machine.md" OS | sed 's/ (.*//')"
+  fi
+fi
+
+# Hand-written notes under the title of the summary being rebuilt.
+notes=
+if [ "$summary_only" = 1 ] && [ -f "$out/summary.md" ]; then
+  notes=$(awk 'NR > 2 && /^(Rebuilt from the rows|Run of |SMOKE RUN)/ { exit } NR > 2 { print }' "$out/summary.md")
+fi
+
 {
   echo "# Bench summary"
   echo
+  [ -z "$notes" ] || printf '%s\n\n' "$notes"
   if [ "$summary_only" = 1 ]; then
-    echo "Rebuilt from the rows in this directory on $day (\`bench.sh --summary\`,"
-    echo "bench:T4, bench:V3); each build's runs: the dates in its rows and configs."
+    echo "Rebuilt from the rows in this directory (\`bench.sh --summary\`, bench:T4,"
+    echo "bench:V3); runs of ${head[dates]:-unknown dates}: the dates in the rows and configs."
   elif [ "$smoke" = 1 ]; then
     echo "SMOKE RUN of $day: tiny loads and durations to prove the pipeline"
     echo "(bench:T4); these numbers measure nothing and are not published."
@@ -518,19 +652,23 @@ table("liveview_join"; "LiveView join (`liveview_join.js`, Phoenix only)";
     echo "Run of $day (bench:T4, bench:V3)."
   fi
   echo
-  echo "- machine: $(sysctl -n hw.model 2>/dev/null || uname -m), $(sysctl -n machdep.cpu.brand_string 2>/dev/null || uname -p), $(sysctl -n hw.ncpu 2>/dev/null || nproc) cores, $(sw_vers -productName 2>/dev/null || uname -s) $(sw_vers -productVersion 2>/dev/null || uname -r): \`machine.md\`"
+  echo "- machine: $machine: \`machine.md\`"
   echo "- versions: \`versions.md\`; server settings: \`config-<build>.md\` (root C8)"
   if [ "$latency" = 50 ]; then
     echo "- fake Google latency $latency ms (root V13); calendar connected (bench:T6)"
   else
     echo "- fake Google latency $latency ms (root V13): supplementary, root C17 decides at 50 ms (bench:C7); calendar connected (bench:T6)"
   fi
-  echo "- $runs run(s) per scenario per build, one build running at a time (bench:C3)"
-  echo "- p95 budget for peak throughput: ${P95_BUDGET_MS:-200} ms (bench:C5)"
-  echo "- scenarios: $scenarios"
-  ! picked slots || echo "- slot page rates: ${SLOTS_RATES:-25,50,100,200,400,800,1600,3200,6400}/s, ${SLOTS_STEP_S:-30} s each after ${SLOTS_WARMUP_S:-15} s uncounted warm-up at 20/s; latency at ${SLOTS_REF_RATE:-50}/s"
-  ! picked booking || echo "- booking: ${BOOKING_RATE:-5}/s for ${BOOKING_DURATION_S:-30} s"
-  ! picked liveview_join || echo "- LiveView: ${LV_VUS:-200} bookers"
+  echo "- ${head[runs]:-$runs} run(s) per scenario per build, one build running at a time (bench:C3)"
+  echo "- p95 budget for peak throughput: ${head[budget]:-${P95_BUDGET_MS:-200}} ms (bench:C5)"
+  echo "- scenarios: ${head[scenarios]:-$scenarios}"
+  if [ -n "${head[slot_rates]:-}" ]; then
+    echo "- slot page rates: ${head[slot_rates]}/s, ${head[slot_step]:-?} s each after ${head[slot_warmup]:-?} s uncounted warm-up at 20/s; latency at ${head[slot_ref]:-?}/s"
+  elif [ -n "${head[slot_ref]:-}" ]; then
+    echo "- slot page: latency at ${head[slot_ref]}/s"
+  fi
+  [ -z "${head[booking_rate]:-}" ] || echo "- booking: ${head[booking_rate]}/s for ${head[booking_s]:-?} s"
+  [ -z "${head[lv_vus]:-}" ] || echo "- LiveView: ${head[lv_vus]} bookers"
   echo
   echo "Each cell: median (min-max) over the runs. Memory: physical footprint"
   echo "of the server's process tree (macOS \`footprint\`, \"Summary Footprint\" over"

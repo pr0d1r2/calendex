@@ -2,7 +2,7 @@
 
 median (min-max). Machine and versions: machine.txt. Parity: parity.txt.
 
-Smoke only (analytics T4): 3 runs at 1m while another agent worked on the same machine, so the numbers are noisy. pyspark starts a JVM per run; connect reuses one warm server JVM (its first run includes JIT warm-up). sql CPU is psql plus every postgres process; its RSS is not comparable. The timed runs are analytics T5 (`run.sh` on a quiet machine).
+Smoke only (analytics T4): 3 runs at 1m while another agent worked on the same machine, so the numbers are noisy. pyspark starts a JVM per run; connect reuses one warm server JVM (its first run includes JIT warm-up). sql CPU is the Python client (`engine_sql`, psycopg) plus every postgres process; its RSS is not comparable. CPU here is the last ps sample, which missed what ran after it (analytics B5): an undercount, worst for the short Go runs. The timed runs are analytics T5 (`run.sh` on a quiet machine).
 
 | size | engine | wall s | CPU s | peak RSS MiB |
 |---|---|---|---|---|

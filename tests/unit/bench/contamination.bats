@@ -6,13 +6,22 @@
 setup() {
   script="$BATS_TEST_DIRNAME/../../../bench/contamination.sh"
   export CONTAM_ROOT=/work/tree CONTAM_SAMPLE_S=0.1 FAKE_GOOGLE_PORT=3110
+  export BENCH_TMP="$BATS_TEST_TMPDIR/tmp" CONTAM_BENCH_PID=300
   dir="$BATS_TEST_TMPDIR/out"
-  mkdir -p "$dir" "$BATS_TEST_TMPDIR/bin"
+  mkdir -p "$dir" "$BATS_TEST_TMPDIR/bin" "$BENCH_TMP"
+  # pid ppid pgid pcpu rss command. bench.sh is 300 (k6 204 under it); the
+  # server, 201, leads group 201 (bench/run.sh); 202 is its worker, left
+  # with ppid 1 by a master that died; 203 is a Puma worker from elsewhere.
   stub ps 'cat <<EOF
-  101     1  50.0  2048 /work/tree/phoenix/_build/prod/rel/calendex/bin/beam.smp -- -root x
-  102   101   0.5  1024 /work/tree/bench/tmp/calendex-go
-  103     1  12.5  4096 /nix/store/abc-rustc/bin/rustc --crate-name foo
-  104     1   3.0  8192 Finder | with a pipe
+  101     1   101  50.0  2048 /work/tree/phoenix/_build/prod/rel/calendex/bin/beam.smp -- -root x
+  102   101   101   0.5  1024 /work/tree/bench/tmp/calendex-go
+  103     1   103  12.5  4096 /nix/store/abc-rustc/bin/rustc --crate-name foo
+  104     1   104   3.0  8192 Finder | with a pipe
+  201     1   201   0.5  1024 puma 7.1.0 (tcp://0.0.0.0:3101) [rails]
+  202     1   201  40.0  1024 puma: cluster worker 0: 201 [rails]
+  203     1   203  30.0  1024 puma: cluster worker 1: 77 [rails]
+  204   300   300  20.0  1024 k6 run --quiet slots.js
+  300     1   300   0.1  1024 bash bench/bench.sh
 EOF'
   stub sysctl 'echo "{ 2.50 2.00 1.50 }"'
   stub netstat 'cat <<EOF
@@ -49,9 +58,9 @@ stub() {
   for _ in $(seq 100); do [ "$(cat "$dir/timewait.log" 2>/dev/null | wc -l)" -lt 2 ] || break; sleep 0.1; done
   kill "$pid"
   wait "$pid" || true
-  # ts|loadavg1|pid|ppid|pcpu|rss_kb|command; 102 is under 1 %.
-  grep -qE '^[0-9.]+\|2\.50\|101\|1\|50\.0\|2048\|/work/tree/phoenix/_build/prod/rel/calendex/bin/beam\.smp -- -root x$' "$dir/contamination.log"
-  grep -qE '^[0-9.]+\|2\.50\|104\|1\|3\.0\|8192\|Finder \| with a pipe$' "$dir/contamination.log"
+  # ts|loadavg1|pid|ppid|pcpu|rss_kb|T<in tree>|command; 102 is under 1 %.
+  grep -qE '^[0-9.]+\|2\.50\|101\|1\|50\.0\|2048\|T0\|/work/tree/phoenix/_build/prod/rel/calendex/bin/beam\.smp -- -root x$' "$dir/contamination.log"
+  grep -qE '^[0-9.]+\|2\.50\|104\|1\|3\.0\|8192\|T0\|Finder \| with a pipe$' "$dir/contamination.log"
   ! grep -q '|102|' "$dir/contamination.log"
   # ts|loadavg1|time_wait: both ends of :3110, not ESTABLISHED, not :31100.
   [ "$(wc -l <"$dir/timewait.log")" -ge 2 ]
@@ -94,6 +103,37 @@ stub() {
   [ "${lines[3]}" = "$(printf 'go\tslots\t1\t50\t3\t3.00\t0.00\t1.20\t0.00\t0.00\trustc 1.00\t40.0\t40')" ]
   # A window no tick falls in: no figures, not zeros.
   [ "${lines[4]}" = "$(printf 'go\tbooking\t1\t-\t0\t-\t-\t-\t-\t-\t-\t-\t-')" ]
+}
+
+@test "sample marks the bench's tree: under bench.sh, or in the server's process group, not by name (B11)" {
+  echo 201 >"$BENCH_TMP/rails.pid"
+  bash "$script" sample "$dir" &
+  pid=$!
+  for _ in $(seq 100); do [ -s "$dir/timewait.log" ] && break; sleep 0.1; done
+  kill "$pid"
+  wait "$pid" || true
+  # the worker its master left, still in the server's group
+  grep -qE '^[0-9.]+\|2\.50\|202\|1\|40\.0\|1024\|T1\|puma: cluster worker 0' "$dir/contamination.log"
+  # k6, a child of bench.sh
+  grep -qE '\|204\|300\|20\.0\|1024\|T1\|k6 run' "$dir/contamination.log"
+  # a Puma worker of no tree of this bench
+  grep -qE '\|203\|1\|30\.0\|1024\|T0\|puma: cluster worker 1' "$dir/contamination.log"
+}
+
+@test "report: in the tree is bench; k6 or puma outside it is foreign; untagged old rows keep the name rule (B11)" {
+  printf 'build\tscenario\trun\tstep_rate\tstart_epoch_s\tend_epoch_s\n' >"$dir/times.tsv"
+  printf 'rails\tslots\t1\t-\t100\t100\n' >>"$dir/times.tsv"
+  echo '100|1.00|0' >"$dir/timewait.log"
+  {
+    echo '100|1.00|202|1|40.0|1|T1|puma: cluster worker 0: 201 [rails]'
+    echo '100|1.00|203|1|30.0|1|T0|puma: cluster worker 1: 77 [rails]'
+    echo '100|1.00|205|1|20.0|1|T0|postgres: postgres calendex_bench_rails [local] idle'
+    echo '100|1.00|206|1|10.0|1|k6 run --quiet slots.js'
+  } >"$dir/contamination.log"
+  run bash "$script" report "$dir"
+  [ "$status" -eq 0 ]
+  # bench: tree 0.4 + postgres 0.2 + untagged k6 0.1; foreign: orphan puma 0.3.
+  [ "${lines[1]}" = "$(printf 'rails\tslots\t1\t-\t1\t1.00\t0.70\t0.30\t0.00\t0.00\tpuma 0.30\t0.0\t0')" ]
 }
 
 @test "report: nix tools by any name are foreign (B6)" {

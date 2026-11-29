@@ -104,3 +104,21 @@ teardown() {
   sleep 0.2
   ! kill -0 "$pid" 2>/dev/null
 }
+
+@test "Ctrl-C while the server boots still stops it (analytics B4)" {
+  export STUB_DEAF=1 ANALYTICS_CONNECT_TIMEOUT=30
+  # Its own process group, as a terminal's foreground job: Ctrl-C sends
+  # INT to the whole group. The server, started in the background as
+  # spark-daemon.sh starts it, ignores INT, so only the trap stops it.
+  set -m
+  bash "$script" run true 3>&- &
+  runner=$!
+  set +m
+  for _ in $(seq 100); do ls "$ANALYTICS_STATE"/connect/*.pid >/dev/null 2>&1 && break; sleep 0.1; done
+  pid=$(cat "$ANALYTICS_STATE"/connect/*.pid)
+  kill -INT -- "-$runner"
+  wait "$runner" || true
+  sleep 0.2
+  ! kill -0 "$pid" 2>/dev/null
+  grep -q '^stop ' "$CALLS"
+}

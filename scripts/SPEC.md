@@ -22,17 +22,18 @@ sib|analytics|side research: booking analytics in SQL, Go, PySpark, Spark Connec
 
 - C1: ∀ gate row in `.pklith`, rendered by `pklith`.
 - C2: name guard reads `.private/denylist` (git-excluded) + employer & offer names; refuses commit & push (`.:V14`).
-- C3: build rows per build §C, wired here.
+- C3: build rows per build §C.
 
 ## §I INTERFACES
 
 - file: `.pklith`, `hk.pkl`, `.private/denylist` (local only).
-- cmd: `scripts/effort.sh <build> <wave> <node>` appends row to `bench/effort.md`.
+- cmd: `scripts/effort.sh build wave node calls refusals defects wall [notes]` → `bench/effort.md` row.
+- hook: `.githooks/commit-msg` → `names.sh` on message & staged paths.
 
 ## §V INVARIANTS
 
-V1: staged text matching denylist → commit refused.
-V2: `hk.pkl` = `pklith` output of `.pklith` (drift refused).
+V1: staged text, path | message matching denylist → commit refused.
+V2: `hk.pkl` = `pklith gen` of `.pklith` (drift refused).
 
 ## §T TASKS
 
@@ -41,13 +42,15 @@ V2: `hk.pkl` = `pklith` output of `.pklith` (drift refused).
 | M1 | gate skeleton | T1, T2, T3 | hk green on clean tree; planted name refused |
 
 id|status|task|cites
-T1|x|`.pklith` skeleton, spec tools rows (mth, sherd, itok)|V2
+T1|x|`.pklith` skeleton, spec tool rows|V2
 T2|x|name guard step|V1
-T3|.|effort recorder|-
+T3|x|effort recorder|-
 
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|`names.sh` sought denylist in worktree root ∴ worktree commits refused (root B2)|`.:V14`
+B1|2026-11-22|`names.sh` sought denylist in worktree ∴ its commits refused (root B2)|`.:V14`
 B2|2026-11-22|`names.sh` repo pattern cut at dot: `crates.io-index` → `crates` (root B3)|`.:V14`
-B3|2026-11-22|denylist substring hit a browser API name inside vendored htmx; `re:` entries match whole words|`.:V14`
+B3|2026-11-22|denylist substring hit an htmx API name; `re:` entries match whole words|`.:V14`
+B4|2026-11-29|names read contents only ∴ message & paths unchecked|V1
+B5|2026-11-29|`fixtures/google/*.json` ∉ test globs ∴ ran ⊥ test|`.:C5`

@@ -6,7 +6,8 @@
 #
 #   sample <dir>  every CONTAM_SAMPLE_S (5) seconds until killed, appends
 #                 to <dir>/contamination.log one row per process above
-#                 1 % CPU, `ts|loadavg1|pid|ppid|pcpu|rss_kb|command`, and
+#                 1 % CPU, `ts|loadavg1|pid|ppid|pcpu|rss_kb|T<0|1>|command`
+#                 (T1: in the bench's tree, below), and
 #                 to <dir>/timewait.log one row `ts|loadavg1|time_wait`:
 #                 TCP sockets in TIME_WAIT with an end on FAKE_GOOGLE_PORT
 #                 (3110). timewait.log has a row every tick, so it also
@@ -17,11 +18,20 @@
 #                 foreign command, TIME_WAIT mean and max. A window no
 #                 tick falls in gets `-`.
 #
+# The bench's tree, decided at sample time from every process, not only
+# those above 1 %: CONTAM_BENCH_PID (bench.sh, so k6, its samplers and
+# builds) and the pids in BENCH_TMP's *.pid files (the running server and
+# the fake), their descendants, and the members of their process groups
+# (bench/run.sh makes the server a group leader, so a worker its master
+# left behind still counts). A k6 or Puma outside it is not this bench's:
+# by name alone an orphan from an earlier run was billed as bench (B11).
+#
 # Classes, first match wins (bench/README.md):
-#   bench    command holds CONTAM_ROOT (the worktree, default this repo),
-#            or its name is k6, puma, postgres, solid-queue-*, mailpit or
-#            footprint (bench.sh's memory sampler), or its parent in the
-#            same tick is bench
+#   bench    in the bench's tree (T1), or a shared service (postgres,
+#            mailpit), or command holds CONTAM_ROOT (the worktree, default
+#            this repo), or its parent in the same tick is bench. Rows
+#            logged before B11 (no T field) keep the old rule: by name k6,
+#            puma, solid-queue-* and footprint too
 #   claude   the agent sessions (claude)
 #   foreign  builds and tools outside the worktree: rustc, cargo, clang,
 #            cc, ld, build scripts, nix and nix-* (B6), java, git, ruby,
@@ -48,6 +58,8 @@ esac
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 root=${CONTAM_ROOT:-$(dirname "$here")}
+tmp=${BENCH_TMP:-$here/tmp}
+bench_pid=${CONTAM_BENCH_PID:-$PPID}
 interval=${CONTAM_SAMPLE_S:-5}
 port=${FAKE_GOOGLE_PORT:-3110}
 
@@ -59,8 +71,19 @@ tick() {
   now=${now/,/.}
   load=$(sysctl -n vm.loadavg 2>/dev/null | awk '{ print $2 }' || true)
   load=${load:-0}
-  { ps -A -o pid=,ppid=,pcpu=,rss=,command= 2>/dev/null || true; } | awk -v t="$now" -v l="$load" '
-    $3 > 1 { c = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9.]+ +[0-9]+ /, "", c); printf "%s|%s|%s|%s|%s|%s|%s\n", t, l, $1, $2, $3, $4, c }' \
+  local roots
+  roots="$bench_pid $( (cat "$tmp"/*.pid 2>/dev/null || true) | tr "\n" " ")"
+  { ps -A -o pid=,ppid=,pgid=,pcpu=,rss=,command= 2>/dev/null || true; } | awk -v t="$now" -v l="$load" -v roots="$roots" '
+    BEGIN { n = split(roots, r, " "); for (i = 1; i <= n; i++) if (r[i] > 1) R[r[i]] = 1 }
+    { k++; pid[k] = $1; up[$1] = $2; grp[$1] = $3; cpu[k] = $4; rss[k] = $5
+      c = $0; sub(/^ *[0-9]+ +[0-9]+ +[0-9]+ +[0-9.]+ +[0-9]+ /, "", c); cmd[k] = c }
+    function mine(p, d) {
+      if (grp[p] in R) return 1
+      for (d = 0; p != "" && p > 1 && d < 64; d++) { if (p in R) return 1; p = up[p] }
+      return 0
+    }
+    END { for (i = 1; i <= k; i++) if (cpu[i] > 1)
+      printf "%s|%s|%s|%s|%s|%s|T%d|%s\n", t, l, pid[i], up[pid[i]], cpu[i], rss[i], mine(pid[i]), cmd[i] }' \
     >>"$dir/contamination.log"
   { netstat -an -p tcp 2>/dev/null || true; } | awk -v t="$now" -v l="$load" -v port="$port" '
     $NF == "TIME_WAIT" && ($4 ~ ("[.:]" port "$") || $5 ~ ("[.:]" port "$")) { n++ } END { printf "%s|%s|%d\n", t, l, n }' >>"$dir/timewait.log"
@@ -84,9 +107,10 @@ done
 # shellcheck disable=SC2016 # an awk program
 awk -F'|' -v root="$root" '
   function name(c, w) { w = c; sub(/ .*/, "", w); sub(/.*\//, "", w); sub(/:$/, "", w); return w }
-  function direct(c, w) {
+  function direct(c, tagged, mine, w) {
     w = name(c)
-    if (index(c, root) > 0 || w ~ /^(k6|puma|postgres|mailpit|footprint|solid-queue.*)$/) return "bench"
+    if (mine || index(c, root) > 0 || w ~ /^(postgres|mailpit)$/) return "bench"
+    if (w ~ /^(k6|puma|footprint|solid-queue.*)$/) return tagged ? "foreign" : "bench"
     if (w == "claude") return "claude"
     if (w ~ /^(rustc|cargo|clang|clang\+\+|cc|ld|ld64|build-script-.*|nix|nix-.*|java|git|git-.*|ruby|node|go|compile|link|asm|cgo|beam\.smp|mix|bundle)$/) return "foreign"
     return "desktop"
@@ -94,7 +118,9 @@ awk -F'|' -v root="$root" '
   FILENAME ~ /timewait\.log$/ { n++; T[n] = $1; L[n] = $2; W[n] = $3; next }
   FILENAME ~ /contamination\.log$/ {
     r++; ts[r] = $1; pid[r] = $3; cores[r] = $5 / 100
-    c = $0; sub(/^([^|]*\|){6}/, "", c); cmd[r] = c; cls[r] = direct(c); fname[r] = name(c)
+    c = $0; sub(/^([^|]*\|){6}/, "", c); tagged = 0; mine = 0
+    if (c ~ /^T[01]\|/) { tagged = 1; mine = (substr(c, 2, 1) == "1"); c = substr(c, 4) }
+    cmd[r] = c; cls[r] = direct(c, tagged, mine); fname[r] = name(c)
     up[$1, $3] = $4; isb[$1, $3] = (cls[r] == "bench")
     next
   }

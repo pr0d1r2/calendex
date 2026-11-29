@@ -118,8 +118,12 @@ case "$1" in
   run)
     shift
     [ "$#" -ge 1 ] || usage
-    remote=$(start)
+    # The trap goes first: an interrupt while the JVM boots still stops
+    # it (analytics B4).
     trap stop EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    remote=$(start)
     status=0
     SPARK_REMOTE=$remote "$@" || status=$?
     exit "$status"

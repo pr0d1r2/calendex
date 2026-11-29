@@ -19,8 +19,21 @@
 #
 # What each engine's numbers cover: go and pyspark = the command's
 # process tree (pyspark's includes its JVM); connect = the Go client
-# plus the Spark Connect server JVM; sql = psql plus every postgres
-# process (CPU only: their RSS counts shared buffers once per process).
+# plus the Spark Connect server JVM; sql = the Python client plus every
+# postgres process (CPU only: their RSS counts shared buffers once per
+# process).
+#
+# Wall and CPU (analytics B5): the command runs under /usr/bin/time
+# (ANALYTICS_TIME); wall is its real time (the sampling loop ended up to
+# one sample late), CPU its user + sys, which covers it and every
+# descendant it waited for, to the end; a descendant it never waited for (a JVM) counts by the last ps
+# sample of its tree, whichever is more. The long-lived processes (the
+# Connect server, postgres) count by a ps snapshot before and after.
+# Sampling alone missed what ran after the last sample: a Go run shorter
+# than one sample read 0.25 s for seconds of CPU.
+#
+# The Connect server's stop is trapped before it starts, so an interrupt
+# while its JVM boots still stops it (analytics B4).
 set -euo pipefail
 
 here=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
@@ -31,6 +44,7 @@ runs=${ANALYTICS_RUNS:-5}
 engines=${ANALYTICS_ENGINES:-sql go pyspark connect}
 dsn=${ANALYTICS_DSN:-postgresql://postgres@localhost:5432/calendex_analytics}
 sample=${ANALYTICS_SAMPLE:-0.1}
+timer=${ANALYTICS_TIME:-/usr/bin/time}
 # Parquet ~70 B and PostgreSQL ~290 B per row (1M measured 2026-11-29),
 # plus 2 GiB for Spark's scratch.
 bytes_per_row=360
@@ -80,63 +94,72 @@ prepare() {
 }
 
 # One `ps` snapshot: summed RSS (KiB) and CPU (s) of the process trees
-# rooted at the given pids. -S (BSD ps) adds each reaped child's CPU to
-# its parent, so short-lived PostgreSQL parallel workers still count.
+# rooted at the given pids, then the CPU of the first pid's tree alone.
+# -S (BSD ps) adds each reaped child's CPU to its parent, so short-lived
+# PostgreSQL parallel workers still count.
 snapshot() {
   ps -S -A -o pid=,ppid=,rss=,time= | awk -v roots="$*" '
     function secs(t,  p, n) { n = split(t, p, ":"); return n == 3 ? p[1] * 3600 + p[2] * 60 + p[3] : p[1] * 60 + p[2] }
     { pid[NR] = $1; ppid[NR] = $2; rss[NR] = $3; cpu[NR] = secs($4) }
     END {
       n = split(roots, r, " "); for (i = 1; i <= n; i++) inside[r[i]] = 1
+      first[r[1]] = 1
       do { grew = 0; for (i = 1; i <= NR; i++) if (!(pid[i] in inside) && (ppid[i] in inside)) { inside[pid[i]] = 1; grew = 1 } } while (grew)
-      for (i = 1; i <= NR; i++) if (pid[i] in inside) { kib += rss[i]; s += cpu[i] }
-      printf "%d %.2f\n", kib, s
+      do { grew = 0; for (i = 1; i <= NR; i++) if (!(pid[i] in first) && (ppid[i] in first)) { first[pid[i]] = 1; grew = 1 } } while (grew)
+      for (i = 1; i <= NR; i++) { if (pid[i] in inside) { kib += rss[i]; s += cpu[i] } if (pid[i] in first) f += cpu[i] }
+      printf "%d %.2f %.2f\n", kib, s, f
     }'
 }
 
-# measure OUTFILE EXTRA_PIDS CMD...: run CMD (stdout to OUTFILE) and
-# print "wall_s cpu_s peak_rss_mib" for CMD's tree plus EXTRA_PIDS'.
+# measure OUTFILE EXTRA_PIDS CMD...: run CMD (stdout to OUTFILE) in
+# python/, under /usr/bin/time, and print "wall_s cpu_s peak_rss_mib" for
+# CMD's tree plus EXTRA_PIDS' (analytics B5).
 measure() {
-  local outfile=$1 extra=$2 start end cpu0 child kib cpu peak=0 last=0 status=0
+  local outfile=$1 extra=$2 start end cpu0 cpu1 child kib tree peak=0 sampled=0 status=0 timed
   shift 2
-  read -r _ cpu0 < <(snapshot "$extra")
+  timed=$(mktemp)
+  read -r _ cpu0 _ < <(snapshot "$extra")
   start=$EPOCHREALTIME
-  "$@" >"$outfile" &
+  # shellcheck disable=SC2016 # the inner bash expands $0 and $@
+  "$timer" -p -o "$timed" bash -c 'cd "$0" && exec "$@"' "$here/python" "$@" >"$outfile" &
   child=$!
   while kill -0 "$child" 2>/dev/null; do
-    read -r kib cpu < <(snapshot "$child $extra")
+    read -r kib _ tree < <(snapshot "$child $extra")
     [ "$kib" -gt "$peak" ] && peak=$kib
-    last=$cpu
+    sampled=$tree
     sleep "$sample"
   done
   wait "$child" || status=$?
   end=$EPOCHREALTIME
-  [ "$status" -eq 0 ] || return "$status"
-  awk -v s="$start" -v e="$end" -v c0="$cpu0" -v c="$last" -v k="$peak" \
-    'BEGIN { printf "%.3f\t%.2f\t%.0f\n", e - s, (c > c0 ? c - c0 : 0), k / 1024 }'
+  read -r _ cpu1 _ < <(snapshot "$extra")
+  [ "$status" -eq 0 ] || {
+    rm -f "$timed"
+    return "$status"
+  }
+  awk -v s="$start" -v e="$end" -v c0="$cpu0" -v c1="$cpu1" -v t="$sampled" -v k="$peak" '
+    $1 == "real" { real = $2 } $1 == "user" || $1 == "sys" { own += $2 }
+    END { if (t > own) own = t; d = c1 > c0 ? c1 - c0 : 0; w = real != "" ? real : e - s; printf "%.3f\t%.2f\t%.0f\n", w, own + d, k / 1024 }' "$timed"
+  rm -f "$timed"
 }
 
 postgres_pids() {
   pgrep -x postgres | tr '\n' ' '
 }
 
-# engine NAME SIZE: the command for one engine on one size.
+# engine NAME SIZE: the command for one engine on one size, run in
+# python/ (measure).
 engine() {
   local file=$state/bookings-$2.parquet
   case "$1" in
-    sql) echo "psql_engine $2" ;;
+    sql) echo "python3 -m calendex_analytics.engine_sql --dsn $dsn --schema s$2" ;;
     go) echo "$state/agg -engine parquet $file" ;;
-    pyspark) echo "py engine_pyspark $file" ;;
+    pyspark) echo "python3 -m calendex_analytics.engine_pyspark $file" ;;
     connect) echo "$state/agg -engine connect -remote $remote $file" ;;
     *)
       echo "run: unknown engine $1" >&2
       exit 2
       ;;
   esac
-}
-
-psql_engine() {
-  py engine_sql --dsn "$dsn" --schema "s$1"
 }
 
 main() {
@@ -148,8 +171,10 @@ main() {
   (cd "$here/go" && go build -trimpath -o "$state/agg" ./cmd/agg)
   remote=
   if [[ " $engines " == *" connect "* ]]; then
-    remote=$(bash "$here/connect.sh" start)
     trap 'bash "$here/connect.sh" stop' EXIT
+    trap 'exit 130' INT
+    trap 'exit 143' TERM
+    remote=$(bash "$here/connect.sh" start)
   fi
   printf 'size\tengine\trun\twall_s\tcpu_s\tpeak_rss_mib\n' >"$out/times.tsv"
   : >"$out/parity.txt"

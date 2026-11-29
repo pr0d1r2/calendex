@@ -1,6 +1,7 @@
 # Bench summary
 
-Run of 2026-11-29 (bench:T4, bench:V3).
+Rebuilt from the rows in this directory (`bench.sh --summary`, bench:T4,
+bench:V3); runs of 2026-11-29: the dates in the rows and configs.
 
 - machine: Mac16,12, Apple M4, 10 cores, macOS 26.7.2: `machine.md`
 - versions: `versions.md`; server settings: `config-<build>.md` (root C8)
@@ -16,7 +17,7 @@ of the server's process tree (macOS `footprint`, "Summary Footprint" over
 every pid in the tree; shared pages counted once), sampled every 1 s;
 max = highest sample during the run (bench:T7).
 
-## Slot page (`slots.js`)
+## Slot page (`slots.js`), latency at 50/s
 
 | build | runs | p50 ms | p95 ms | p99 ms | max throughput /s | peak within budget /s | errors % | memory max MiB | peak at top step (lower bound) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -25,13 +26,14 @@ max = highest sample during the run (bench:T7).
 ## Slot page steps
 
 Every step of every run; "passed" counts the runs whose step met bench:C5.
+errors %: non-200 or degraded pages; degraded: 200s with `#google-notice` (bench B4).
 CPU: 100 % = one core (bench:C6).
 
-| build | rate /s | p95 ms | delivered /s | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |
-|---|---|---|---|---|---|---|---|---|
-| rails | 50 | 67.8 (67-83.5) | 50 (50-50) | 3 of 3 | 1.8 (1.8-1.8) | 0.8 (0.8-0.9) | 39.1 (39-53.9) | 138 (127-143) |
-| rails | 200 | 75.2 (74.5-75.9) | 200 (200-200) | 3 of 3 | 5.5 (5.5-5.5) | 2.4 (2.4-2.5) | 140 (139-141) | 225 (225-227) |
-| rails | 400 | 422 (375-606) | 397 (395-398) | 0 of 3 | 14 (13.6-14.3) | 6.2 (6.2-6.2) | 335 (334-338) | 443 (438-490) |
+| build | rate /s | p95 ms | delivered /s | errors % | degraded | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |
+|---|---|---|---|---|---|---|---|---|---|---|
+| rails | 50 | 67.8 (67-83.5) | 50 (50-50) | 0 (0-0) | 0 (0-0) | 3 of 3 | 1.8 (1.8-1.8) | 0.8 (0.8-0.9) | 39.1 (39-53.9) | 138 (127-143) |
+| rails | 200 | 75.2 (74.5-75.9) | 200 (200-200) | 0 (0-0) | 0 (0-0) | 3 of 3 | 5.5 (5.5-5.5) | 2.4 (2.4-2.5) | 140 (139-141) | 225 (225-227) |
+| rails | 400 | 422 (375-606) | 397 (395-398) | 0 (0-0) | 0 (0-0) | 0 of 3 | 14 (13.6-14.3) | 6.2 (6.2-6.2) | 335 (334-338) | 443 (438-490) |
 
 ## Single booking (`booking.js`)
 

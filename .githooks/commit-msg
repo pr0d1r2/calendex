@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# The name guard on the commit message and the staged paths (root V14,
+# scripts B4); the pre-commit hook checks the staged contents through hk.
+# The dev shell points core.hooksPath here, so this hook is installed with
+# the other two.
+set -e
+exec bash "$(git rev-parse --show-toplevel)/scripts/commit-msg.sh" "$1"

@@ -31,7 +31,7 @@ sib|analytics|side research: booking analytics in SQL, Go, PySpark, Spark Connec
 ## §I INTERFACES
 
 - file: `contract/*.js` HTTP contract suite (1 VU, ∀ check ! pass).
-- file: k6 `*.js`, `seed.sql`, `effort.md`, `results/<date>/`, `*.sh` (`schema-check.sh`: `.:V12`); usage & env `README.md`.
+- file: k6 `*.js`, `seed.sql`, `effort.md`, `results/<date>/`, `*.sh`; usage & env `README.md`.
 
 ## §V INVARIANTS
 
@@ -39,6 +39,8 @@ V1: contract suite green ∀ build before any load run.
 V2: `race.js` → exactly 1 × 303 & 49 × 409 ∀ build.
 V3: ∀ published number: date, machine, versions beside.
 V4: `tests.md` per build, columns `README.md` (`.:V16`).
+V5: ⊥ stray process: stop kills server's group; interrupt stops k6, build, fake; smoke deletes only `results/smoke`.
+V6: run starts w/ ⊥ leftover job, seed's Warsaw week.
 
 ## §T TASKS
 
@@ -61,8 +63,16 @@ T8|x|ceiling: ladder, 0 ms mode, rerun|C5,C6,C7
 
 id|date|cause|fix
 B1|2026-11-22|contract took newest owner mail, a notice ∴ Rails red|V1
-B2|2026-11-22|contract took connect's spent owner link (t − 1 s, 0 ms) ∴ Go red|V1
-B3|2026-11-29|bats CPU %: ps stub's clock ≠ sample's ∴ off when busy|C6
-B4|2026-11-29|status-only check could pass degraded pages (`.:V5`)|C5
+B2|2026-11-22|contract took connect's spent owner link ∴ Go red|V1
+B3|2026-11-29|bats ps stub clock ≠ sample's|C6
+B4|2026-11-29|status-only check passed degraded pages|C5
 B5|2026-11-29|power sampled at run end only|V3
 B6|2026-11-29|`nix-*` tools classed desktop|C6
+B7|2026-11-29|summary header from env, ⊥ rows ∴ wrong ref rate|V3
+B8|2026-11-29|smoke deleted any `BENCH_OUT`; interrupt left k6 running|V5
+B9|2026-11-29|notice jobs retried into next run|V6
+B10|2026-11-29|stop signalled pid only ∴ Puma workers outlived it|V5
+B11|2026-11-29|k6, puma classed bench by name ∴ orphans too|C6
+B12|2026-11-29|`schema-check.sh` w/ 1 build passed|`.:V12`
+B13|2026-11-29|`load.js` peak rule untested|C5
+B14|2026-11-29|week rolls Mon 00:00 ∴ contract week ≠ seed's|V6

@@ -78,11 +78,16 @@
 #   their ceiling: go/internal/auth 4930 -> 4960 (4947),
 #   go/internal/booking 5090 -> 5130 (5122), go/internal/calendar
 #   4990 -> 5010 (5000).
+# RAISED 2026-11-29 (wave 28 infra review): bench/SPEC.md 1040 -> 1280
+# (1262) for V5-V6 and B7-B14, one row per harness bug the review found
+# (summary header, smoke delete, stop by group, k6 on interrupt, leftover
+# jobs, contamination by tree, one-build schema check, week rollover);
+# B2-B4 and §I were shortened first.
 
 # Files
 SPEC.md                                  4300
 analytics/SPEC.md                        1730
-bench/SPEC.md                            1040
+bench/SPEC.md                            1280
 corpus/SPEC.md                           680
 fixtures/SPEC.md                         950
 go/SPEC.md                               1100
