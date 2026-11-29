@@ -30,7 +30,7 @@ func TestReadFileMissing(t *testing.T) {
 func TestParseReadsTheFixture(t *testing.T) {
 	a := expected(t)
 
-	if len(a.Heatmap) != 7 || len(a.CancelRate) != 8 || len(a.LeadTime) != 3 || len(a.Reschedules) != 4 {
+	if len(a.Heatmap) != 7 || len(a.CancelRate) != 9 || len(a.LeadTime) != 3 || len(a.Reschedules) != 4 {
 		t.Fatalf("rows: %+v", a)
 	}
 
@@ -48,11 +48,12 @@ func TestJSONIsTheCanonicalText(t *testing.T) {
 	}
 
 	want := "{\n" +
-		`  "q1_heatmap": [[1,10,1],[3,10,1],[5,0,1],[7,0,1],[7,1,1],[7,2,2],[7,3,2]],` + "\n" +
+		`  "q1_heatmap": [[1,10,1],[3,10,2],[5,0,1],[7,0,1],[7,1,1],[7,2,2],[7,3,2]],` + "\n" +
 		`  "q2_cancel_rate": [[1,"2026-02",1,0,0],[1,"2026-03",2,0,0],[1,"2026-10",3,2,6666],` +
-		`[2,"2026-07",2,1,5000],[2,"2026-11",2,1,5000],[3,"2026-03",1,0,0],[3,"2026-10",1,0,0],[3,"2027-01",1,0,0]],` + "\n" +
-		`  "q3_lead_time": [[1,6,3600,172800],[2,4,200,400],[3,3,20,30]],` + "\n" +
-		`  "q4_reschedules": [[0,9],[1,2],[2,1],[3,1]]` + "\n" +
+		`[2,"2026-07",2,1,5000],[2,"2026-11",2,1,5000],[3,"2026-03",1,0,0],[3,"2026-05",1,0,0],` +
+		`[3,"2026-10",1,0,0],[3,"2027-01",1,0,0]],` + "\n" +
+		`  "q3_lead_time": [[1,6,3600,172800],[2,4,200,400],[3,4,16,30]],` + "\n" +
+		`  "q4_reschedules": [[0,10],[1,2],[2,1],[3,1]]` + "\n" +
 		"}\n"
 	if string(got) != want {
 		t.Errorf("JSON:\n%s\nwant:\n%s", got, want)

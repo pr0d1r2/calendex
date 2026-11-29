@@ -22,7 +22,8 @@ setup() {
 echo "go $*" >>"$CALLS"
 if [ "$1" = build ]; then
   while [ "$1" != -o ]; do shift; done
-  printf '#!/usr/bin/env bash\necho "$ANSWER"\n' >"$2"
+  # AGG_BURN=n: n loop turns of CPU before the answer (analytics B5).
+  printf '#!/usr/bin/env bash\ni=0; while [ "$i" -lt "${AGG_BURN:-0}" ]; do i=$((i + 1)); done\necho "$ANSWER"\n' >"$2"
   chmod +x "$2"
 else
   echo "go version stub"
@@ -127,4 +128,35 @@ STUB
   [ "$status" -eq 0 ]
   grep -qE $'^1m\tsql\t1\t[0-9.]+\t[0-9.]+\t-$' "$ANALYTICS_OUT/times.tsv"
   grep -q '^| 1m | sql | .* | - |$' "$ANALYTICS_OUT/summary.md"
+}
+
+@test "CPU counts the whole run, after the last sample too (analytics B5)" {
+  # One sample at the start at most: the run burns its CPU after it.
+  AGG_BURN=400000 ANALYTICS_ENGINES=go ANALYTICS_RUNS=1 ANALYTICS_SAMPLE=5 run bash "$script" 1m
+  [ "$status" -eq 0 ]
+  cpu=$(awk -F'\t' '$2 == "go" { print $5 }' "$ANALYTICS_OUT/times.tsv")
+  wall=$(awk -F'\t' '$2 == "go" { print $4 }' "$ANALYTICS_OUT/times.tsv")
+  # Nearly all of a busy loop's wall time is CPU; a last-sample reading
+  # gave 0 here.
+  awk -v c="$cpu" -v w="$wall" 'BEGIN { exit !(c >= 0.5 * w && c > 0.1) }'
+}
+
+@test "each engine runs under /usr/bin/time, in python/, and its user + sys is the CPU (analytics B5)" {
+  stub_time="$BATS_TEST_TMPDIR/bin/fake-time"
+  cat >"$stub_time" <<'STUB'
+#!/usr/bin/env bash
+echo "time $*" >>"$CALLS"
+out=$3
+shift 3
+"$@"
+s=$?
+printf 'real 1.00\nuser 2.50\nsys 0.50\n' >"$out"
+exit "$s"
+STUB
+  chmod +x "$stub_time"
+  ANALYTICS_TIME=$stub_time ANALYTICS_RUNS=1 run bash "$script" 1m
+  [ "$status" -eq 0 ]
+  grep -q '^time -p -o .* bash -c cd "$0" && exec "$@" .*/analytics/python .*/state/agg -engine parquet ' "$CALLS"
+  grep -q '^time -p -o .* python3 -m calendex_analytics.engine_pyspark ' "$CALLS"
+  [ "$(awk -F'\t' '$2 == "go" { print $5 }' "$ANALYTICS_OUT/times.tsv")" = 3.00 ]
 }

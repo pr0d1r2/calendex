@@ -16,7 +16,7 @@ def test_csv_rows_turn_buffers_into_intervals_and_times_into_utc_wall_clock():
 
 def test_load_builds_the_v12_columns(conn):
     count = load_pg.load(conn, "load_test", canonical.FIXTURES / "tiny.parquet")
-    assert count == 13
+    assert count == 14
     cols = conn.execute(
         "SELECT column_name, data_type FROM information_schema.columns "
         "WHERE table_schema = 'load_test' AND table_name = 'bookings' ORDER BY ordinal_position"
@@ -31,7 +31,7 @@ def test_load_builds_the_v12_columns(conn):
 
 def test_load_replaces_the_schema(conn):
     load_pg.load(conn, "load_test", canonical.FIXTURES / "tiny.parquet")
-    assert load_pg.load(conn, "load_test", canonical.FIXTURES / "tiny.parquet") == 13
+    assert load_pg.load(conn, "load_test", canonical.FIXTURES / "tiny.parquet") == 14
 
 
 def test_bad_schema_name_is_refused(conn):
@@ -54,7 +54,7 @@ def test_ensure_database_creates_once(dsn):
 
 def test_cli(dsn, capsys):
     assert load_pg.main(["--dsn", dsn, "--schema", "load_cli", str(canonical.FIXTURES / "tiny.parquet")]) == 0
-    assert capsys.readouterr().out.strip() == "13"
+    assert capsys.readouterr().out.strip() == "14"
 
 
 def test_timestamp_columns_lose_the_zone_only():

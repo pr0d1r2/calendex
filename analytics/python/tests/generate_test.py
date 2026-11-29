@@ -29,6 +29,13 @@ def test_tiny_rows_follow_the_json():
     assert all(len(r["token_sha256"]) == 64 for r in rows)
 
 
+def test_tiny_keeps_a_sub_second_created_at():
+    row = generate.tiny_table().to_pylist()[13]
+    assert row["id"] == 14
+    assert row["start_at"].isoformat() == "2026-05-06T08:00:00+00:00"
+    assert row["created_at"].isoformat() == "2026-05-06T07:59:44.500000+00:00"
+
+
 def test_synthetic_is_seeded_and_digest_pinned(tmp_path):
     a = generate.write_synthetic(tmp_path / "a.parquet", 2500)
     b = generate.write_synthetic(tmp_path / "b.parquet", 2500)
