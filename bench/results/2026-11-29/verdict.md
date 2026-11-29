@@ -165,3 +165,11 @@ measured advantage is server CPU.
 - The 2026-11-22 caveats on core sizing, pool sizes, Phoenix's second
   free/busy call over the LiveView socket and build-order bias still
   apply (`../2026-11-22/verdict.md`).
+
+## Addendum: rerun 2026-11-29
+
+Wave 24 fixed Phoenix's connection churn and made `slots.js` count
+degraded pages. The rerun (`../2026-11-29-rerun/verdict.md`) is CLEAN and
+changes no C17 outcome. Phoenix's slot peak rose from 800 to 1600/s
+(8× Rails), and its race win narrowed to 2.20×. The 1600/s failure
+above was the connection churn, not the BEAM.

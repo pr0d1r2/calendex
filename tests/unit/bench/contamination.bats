@@ -96,6 +96,16 @@ stub() {
   [ "${lines[4]}" = "$(printf 'go\tbooking\t1\t-\t0\t-\t-\t-\t-\t-\t-\t-\t-')" ]
 }
 
+@test "report: nix tools by any name are foreign (B6)" {
+  printf 'build\tscenario\trun\tstep_rate\tstart_epoch_s\tend_epoch_s\n' >"$dir/times.tsv"
+  printf 'phoenix\tslots\t2\t-\t100\t100\n' >>"$dir/times.tsv"
+  echo '100|1.00|0' >"$dir/timewait.log"
+  echo '100|1.00|51|1|70.0|1|/nix/store/n/bin/nix-collect-garbage --delete-older-than 30d' >"$dir/contamination.log"
+  run bash "$script" report "$dir"
+  [ "$status" -eq 0 ]
+  [ "${lines[1]}" = "$(printf 'phoenix\tslots\t2\t-\t1\t1.00\t0.00\t0.70\t0.00\t0.00\tnix-collect-garbage 0.70\t0.0\t0')" ]
+}
+
 @test "report without times.tsv or the sampler's logs fails and says which" {
   run bash "$script" report "$dir"
   [ "$status" -eq 1 ]
