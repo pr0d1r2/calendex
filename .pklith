@@ -22,8 +22,8 @@ gen-check|gate|-|-|pklith gen --check|-|-|a step in hk.pklith.pkl no longer matc
 pklith-check|gate|-|-|pklith check|-|-|a tracked file type has no row in .pklith, or a row matches nothing
 names|gate|-|**/*|bash scripts/names.sh {{files}}|-|-|a private name or an unlisted repository is staged (.:V14, paradigm/V37)
 # Any rename in any build can strand a corpus citation, so the corpus is
-# checked whole whatever changed (corpus:V1).
-corpus-paths|gate|-|**/*|bash scripts/corpus-paths.sh corpus/*.md|-|-|a corpus page cites a repository path that does not exist; fix the citation (corpus:V1)
+# checked whole whatever changed (corpus:V1, V2).
+corpus-paths|gate|-|**/*|bash scripts/corpus-paths.sh corpus/*.md|-|-|a corpus page cites a repository path that does not exist, or a symbol its path no longer names; fix the citation (corpus:V1, V2)
 confirm|gate|-|-|pklith confirm|-|-|the gate is incomplete, stale, unrunnable or evaluates to no steps (paradigm/V22)
 k6-inspect|lint|k6|bench/**/*.js|(for f in {{files}}; do k6 inspect "$f" >/dev/null \|\| exit 1; done)|-|-|a k6 script does not parse or an import does not resolve (bench:T1)
 json-parse|lint|jq|**/*.json|jq empty {{files}}|-|-|JSON does not parse (fixtures/google forged responses, fixtures:T1)

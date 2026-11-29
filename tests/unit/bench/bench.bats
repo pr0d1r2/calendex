@@ -318,16 +318,22 @@ teardown() {
   [ ! -s "$CALLS" ]
 }
 
-# ps: CPU time grows with wall time from the first call, per process:
-# k6 1.5 s/s, the fake 0.25, the server 2 plus a child of it 2 (its tree
-# 4), one unrelated process 1; so every process together 6.75.
+# ps: CPU time grows with the injected clock from the first call, per
+# process: k6 2 s/s, the fake 1, the server 3 plus a child of it 3 (its
+# tree 6), one unrelated process 1; so every process together 10.
+# BENCH_CLOCK (bench.sh's now_s) prints the wall clock cut to 10 ms and
+# keeps it in clock.last; ps reads that same time, not its own, so a
+# sample's CPU and its time agree however late ps starts (bench B3), and
+# whole rates of 10 ms steps leave nothing for ps's 10 ms format to round.
 cpu_ps() {
-  stub "$BATS_TEST_TMPDIR/bin/ps" 'now=${EPOCHREALTIME/,/.}
+  stub "$BATS_TEST_TMPDIR/bin/clock" 't=${EPOCHREALTIME/,/.}; t=${t%????}; echo "$t" >"$BATS_TEST_TMPDIR/clock.last"; echo "$t"'
+  export BENCH_CLOCK=$BATS_TEST_TMPDIR/bin/clock
+  stub "$BATS_TEST_TMPDIR/bin/ps" 'now=$(cat "$BATS_TEST_TMPDIR/clock.last")
     [ -f "$BATS_TEST_TMPDIR/ps.t0" ] || echo "$now" >"$BATS_TEST_TMPDIR/ps.t0"
     e=$(awk -v a="$(cat "$BATS_TEST_TMPDIR/ps.t0")" -v b="$now" "BEGIN { print b - a }")
     line() { awk -v p="$1" -v q="$2" -v e="$e" -v f="$3" "BEGIN { x = e * f; printf \"%d %d %d:%05.2f\n\", p, q, int(x / 60), x - 60 * int(x / 60) }"; }
     k6=$(cat "$BENCH_TMP/k6.pid" 2>/dev/null || echo 2); fake=$(cat "$BENCH_TMP/fake-google.pid"); server=$(cat "$BENCH_TMP/go.pid" 2>/dev/null || echo 3)
-    line 1 0 1; line "$k6" 1 1.5; line "$fake" 1 0.25; line "$server" 1 2; line 99999 "$server" 2'
+    line 1 0 1; line "$k6" 1 2; line "$fake" 1 1; line "$server" 1 3; line 99999 "$server" 3'
 }
 
 @test "slot rows carry each step's CPU: k6, fake, server tree, every process (bench:C6)" {
@@ -337,11 +343,11 @@ cpu_ps() {
   row=$BENCH_OUT/go/slots-1.row.json
   [ -s "$BENCH_OUT/go/slots-1.cpu" ]
   jq -e '.steps | length == 2' "$row"
-  near() { jq -e --arg f "$1" --argjson want "$2" 'all(.steps[]; (.[$f] - $want | fabs) <= $want * 0.1)' "$row"; }
-  near k6_cpu_pct 150
-  near fake_cpu_pct 25
-  near server_cpu_pct 400
-  near all_cpu_pct 675
+  exact() { jq -e --arg f "$1" --argjson want "$2" 'all(.steps[]; .[$f] == $want)' "$row"; }
+  exact k6_cpu_pct 200
+  exact fake_cpu_pct 100
+  exact server_cpu_pct 600
+  exact all_cpu_pct 1000
   jq -e '.cores > 0' "$row"
 }
 
@@ -351,7 +357,7 @@ cpu_ps() {
   [ "$status" -eq 0 ]
   grep -q '^## Slot page steps' "$BENCH_OUT/summary.md"
   grep -q '^| build | rate /s | p95 ms | delivered /s | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |$' "$BENCH_OUT/summary.md"
-  grep -q '^| go | 5 | 20 (20-20) | 5 (5-5) | 2 of 2 | 1[45][0-9] ' "$BENCH_OUT/summary.md"
+  grep -q '^| go | 5 | 20 (20-20) | 5 (5-5) | 2 of 2 | 200 (200-200) | 100 (100-100) | 600 (600-600) | 1000 (1000-1000) |$' "$BENCH_OUT/summary.md"
   grep -q '^| go | 10 | 250 (250-250) | 9 (9-9) | 0 of 2 | ' "$BENCH_OUT/summary.md"
 }
 

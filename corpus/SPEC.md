@@ -31,17 +31,18 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 ## §V INVARIANTS
 
 V1: ∀ backticked node path cited before `## Exercises` exists (gate `corpus-paths`, any change).
+V2: ∀ symbol tied to cited path (`` `P`, `S` `` · `` `S` in `P` `` · `` `S` (`P`) ``) → last name ∈ P as word (same gate); path only nearby ⊥ tie.
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
 | M1 | corpus | T1 | 10 pages, V1 green |
-| M2 | symbol check | T2 | cited symbols checked in gate |
+| M2 | symbol check | T2 | cited symbols checked in gate, V2 green |
 
 id|status|task|cites
 T1|x|10 feature pages, index, path check|C1,V1
-T2|.|symbol check: cited `Module.fun` / `Type.Method` still defined|C2
+T2|x|symbol check: cited `Module.fun` / `Type.Method` still defined|C2,V2
 
 ## §B BUGS
 

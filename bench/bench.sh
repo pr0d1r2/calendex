@@ -175,8 +175,14 @@ mem_kib() {
     END { print int((summary ? total : one) / 1024) }'
 }
 
-# Epoch seconds, to the microsecond where bash gives it.
+# Epoch seconds, to the microsecond where bash gives it. BENCH_CLOCK, a
+# command printing them, replaces the clock: the bats mirror shares it
+# with its ps stub, so a CPU sample and its time agree (bench B3).
 now_s() {
+  if [ -n "${BENCH_CLOCK:-}" ]; then
+    "$BENCH_CLOCK"
+    return
+  fi
   local t=${EPOCHREALTIME:-$(date +%s)}
   echo "${t/,/.}"
 }
@@ -184,8 +190,9 @@ now_s() {
 # CPU seconds so far, one line: the time, then k6's tree, the fake's, the
 # server's and every process's (bench:C6). A pid of 0 counts nothing.
 cpu_line() {
-  local now=${EPOCHREALTIME:-$(date +%s)}
-  { ps -A -o pid=,ppid=,time= 2>/dev/null || true; } | awk -v t="${now/,/.}" -v k="$1" -v f="$2" -v s="$3" '
+  local now
+  now=$(now_s)
+  { ps -A -o pid=,ppid=,time= 2>/dev/null || true; } | awk -v t="$now" -v k="$1" -v f="$2" -v s="$3" '
     function secs(x, n, a, i, v) { n = split(x, a, ":"); for (i = 1; i <= n; i++) v = v * 60 + a[i]; return v }
     function under(p, r, d) { for (d = 0; p != "" && d < 64; d++) { if (p == r) return 1; p = up[p] } return 0 }
     { pid[NR] = $1; up[$1] = $2; c[$1] = secs($3); all += c[$1] }

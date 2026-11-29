@@ -121,7 +121,7 @@ row stands for it. Its settings and why prefork is off:
 
 | script | usage | environment |
 |---|---|---|
-| `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `CONTAM_SAMPLE_S`, `BENCH_COOLDOWN`, and each k6 script's own variables |
+| `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `CONTAM_SAMPLE_S`, `BENCH_COOLDOWN`, `BENCH_CLOCK` (tests: a command printing epoch seconds), and each k6 script's own variables |
 | `run.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_RESULTS`, `BENCH_CORES`, `BENCH_BOOT_TIMEOUT` |
 | `stop.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_STOP_TIMEOUT` |
 | `run-race.sh` | `rails\|phoenix\|go\|go-fiber [runs]` | `RACE_OUT` |
