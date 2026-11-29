@@ -21,6 +21,7 @@ sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|phoenix|phoenix build: Phoenix LiveView, Ecto, Oban
 sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 sib|corpus|feature corpus ∀ build
+sib|analytics|side research: booking analytics in SQL, Go, PySpark, Spark Connect
 
 ## §C CONSTRAINTS
 

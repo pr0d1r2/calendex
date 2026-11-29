@@ -1,0 +1,50 @@
+# The analytics Python package (analytics C2): no build, no install; the
+# dev shell's python3 has pyspark, pyarrow, psycopg and pytest, and
+# pytest puts this directory on sys.path.
+[project]
+name = "calendex-analytics"
+version = "0.0.0"
+requires-python = ">=3.13"
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+testpaths = ["tests"]
+python_files = ["*_test.py"]
+addopts = "-q -p no:cacheprovider"
+
+# ruff, the strict set as golangci-lint's in analytics/go/.golangci.yml:
+# style, bugs, complexity (mccabe 10 = cyclop), security (bandit = gosec).
+[tool.ruff]
+line-length = 120
+target-version = "py313"
+
+[tool.ruff.lint]
+select = [
+  "E",
+  "W",
+  "F",
+  "I",
+  "B",
+  "UP",
+  "SIM",
+  "RUF",
+  "PL",
+  "N",
+  "C90",
+  "PT",
+  "S",
+  "BLE",
+  "RET",
+  "PTH",
+]
+ignore = [
+  # Engines print their answer on stdout; that is their interface.
+  "T201",
+]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
+
+[tool.ruff.lint.per-file-ignores]
+# pytest's assert is the test.
+"tests/*" = ["S101", "PLR2004"]

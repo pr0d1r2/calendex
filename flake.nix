@@ -75,6 +75,19 @@
         # gate scripts (scripts §C)
         pkgs.bats
         pkgs.shellcheck
+        # analytics (analytics C2): PySpark 4.1.1 runs local Spark from its
+        # own bundled jars, and analytics/connect.sh starts the Spark
+        # Connect server from the same jars. pkgs.spark (4.0.1) is not
+        # used: its server dropped ~1 in 4 requests from the Go client
+        # (analytics B1). JDK 21 is the JDK nixpkgs builds Spark against.
+        pkgs.jdk21
+        (pkgs.python3.withPackages (ps: [
+          ps.pyspark
+          ps.pyarrow
+          ps.psycopg
+          ps.pytest
+        ]))
+        pkgs.ruff
       ];
     in
     {
@@ -104,6 +117,8 @@
                 # golangci-lint caches by package path in ~/Library/Caches, shared by
                 # every worktree: one worktree's results leaked into another (nix B2).
                 export GOLANGCI_LINT_CACHE="$PWD/.data/golangci-lint"
+                export RUFF_CACHE_DIR="$PWD/.data/ruff"
+                export PYTHONPYCACHEPREFIX="$PWD/.data/pycache"
                       # A linked worktree is a wave worker: it shares the main checkout's
                       # PostgreSQL, so its test databases carry its own suffix (B4).
                       if [ "$(git rev-parse --git-dir 2>/dev/null)" != "$(git rev-parse --git-common-dir 2>/dev/null)" ]; then

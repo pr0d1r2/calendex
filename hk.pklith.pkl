@@ -74,6 +74,11 @@ steps: Mapping<String, Config.Step> = new {
     check = #"command -v find >/dev/null 2>&1 || { echo 'templ-fmt: find is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v templ >/dev/null 2>&1 || { echo 'templ-fmt: templ is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'templ-fmt: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && for f in $(find . -name '*.templ'); do templ fmt -stdout "$f" | diff -u "$f" - || exit 1; done || { echo 'templ-fmt: a .templ view is not templ fmt-formatted (go C4; erb_lint in rails C5)' >&2; exit 1; }"#
     fix = "cd go && templ fmt ."
   }
+  ["analytics-gofmt"] {
+    glob = List("analytics/go/**/*.go")
+    check = "command -v gofmt >/dev/null 2>&1 || { echo 'analytics-gofmt: gofmt is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v grep >/dev/null 2>&1 || { echo 'analytics-gofmt: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/go && gofmt -l . | (! grep .) || { echo 'analytics-gofmt: Go file not gofmt-formatted; gofmt -l names it (analytics C4)' >&2; exit 1; }"
+    fix = "cd analytics/go && gofmt -w ."
+  }
   ["typos"] {
     glob = List("**/*")
     check = "command -v typos >/dev/null 2>&1 || { echo 'typos: typos is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; typos --force-exclude {{files}} || { echo 'typos: misspelling; fix it or teach .typos.toml' >&2; exit 1; }"
@@ -195,7 +200,7 @@ steps: Mapping<String, Config.Step> = new {
   }
   ["golangci-lint"] {
     glob = List("go/**/*.go", "go/go.mod", "go/go.sum", "go/.golangci.yml")
-    check = "command -v golangci-lint >/dev/null 2>&1 || { echo 'golangci-lint: golangci-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && golangci-lint run ./... || { echo 'golangci-lint: Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)' >&2; exit 1; }"
+    check = "command -v golangci-lint >/dev/null 2>&1 || { echo 'golangci-lint: golangci-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && golangci-lint run --allow-serial-runners ./... || { echo 'golangci-lint: Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)' >&2; exit 1; }"
     fix = "cd go && golangci-lint fmt ./..."
   }
   ["go-arch-lint"] {
@@ -210,6 +215,24 @@ steps: Mapping<String, Config.Step> = new {
   ["templ-generate"] {
     glob = List("go/**/*.templ", "go/**/*_templ.go")
     check = #"command -v find >/dev/null 2>&1 || { echo 'templ-generate: find is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v templ >/dev/null 2>&1 || { echo 'templ-generate: templ is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'templ-generate: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && for f in $(find . -name '*.templ'); do templ generate -stdout -f "$f" | diff -u "${f%.templ}_templ.go" - || exit 1; done || { echo 'templ-generate: a committed _templ.go differs from what templ generate writes from its .templ; run templ generate in go/ (go C4)' >&2; exit 1; }"#
+  }
+  ["analytics-ruff"] {
+    glob = List("analytics/python/**/*.py", "analytics/python/pyproject.toml")
+    check = "command -v ruff >/dev/null 2>&1 || { echo 'analytics-ruff: ruff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/python && ruff check . && ruff format --check . || { echo 'analytics-ruff: Python lint or format finding; ruff names the rule (analytics C4; rubocop in rails C5)' >&2; exit 1; }"
+    fix = "cd analytics/python && ruff check --fix . && ruff format ."
+  }
+  ["analytics-go-vet"] {
+    glob = List("analytics/go/**/*.go", "analytics/go/go.mod", "analytics/go/go.sum")
+    check = "command -v go >/dev/null 2>&1 || { echo 'analytics-go-vet: go is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/go && go vet ./... || { echo 'analytics-go-vet: go vet finding (analytics C4)' >&2; exit 1; }"
+  }
+  ["analytics-golangci-lint"] {
+    glob = List("analytics/go/**/*.go", "analytics/go/go.mod", "analytics/go/go.sum", "analytics/go/.golangci.yml")
+    check = "command -v golangci-lint >/dev/null 2>&1 || { echo 'analytics-golangci-lint: golangci-lint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/go && golangci-lint run --allow-serial-runners ./... || { echo 'analytics-golangci-lint: Go lint or format finding; the go/.golangci.yml set, copied (analytics C4)' >&2; exit 1; }"
+    fix = "cd analytics/go && golangci-lint fmt ./..."
+  }
+  ["analytics-yamllint"] {
+    glob = List("analytics/**/*.yml")
+    check = "command -v yamllint >/dev/null 2>&1 || { echo 'analytics-yamllint: yamllint is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; yamllint -d relaxed {{files}} || { echo 'analytics-yamllint: YAML error; yamllint names the rule (analytics C4)' >&2; exit 1; }"
   }
   ["mth-fmt"] {
     glob = List("**/SPEC.md")
@@ -272,6 +295,18 @@ steps: Mapping<String, Config.Step> = new {
   ["go-licenses"] {
     glob = List("go/go.mod", "go/go.sum")
     check = #"command -v go-licenses >/dev/null 2>&1 || { echo 'go-licenses: go-licenses is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && go-licenses check ./... --ignore calendex --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,MPL-2.0 || { echo 'go-licenses: a dependency'\''s licence is not on the allow-list in this row (go C4; licenses in rails C5)' >&2; exit 1; }"#
+  }
+  ["analytics-go-mod-tidy"] {
+    glob = List("analytics/go/go.mod", "analytics/go/go.sum", "analytics/go/**/*.go")
+    check = "command -v go >/dev/null 2>&1 || { echo 'analytics-go-mod-tidy: go is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/go && go mod tidy -diff && go mod verify || { echo 'analytics-go-mod-tidy: analytics/go/go.mod or go.sum is not tidy, or a downloaded module differs from go.sum (analytics C4)' >&2; exit 1; }"
+  }
+  ["analytics-govulncheck"] {
+    glob = List("analytics/go/go.mod", "analytics/go/go.sum", "analytics/go/**/*.go", "analytics/go/govulncheck.ignore")
+    check = #"command -v govulncheck >/dev/null 2>&1 || { echo 'analytics-govulncheck: govulncheck is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v jq >/dev/null 2>&1 || { echo 'analytics-govulncheck: jq is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v grep >/dev/null 2>&1 || { echo 'analytics-govulncheck: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/go && govulncheck -format json ./... | jq -rs --rawfile ignore govulncheck.ignore '[.[] | .finding? | select(. != null and .trace[0].function? != null) | .osv] | unique - ($ignore | split("\n") | map(select(startswith("GO-")) | split(" ")[0])) | .[]' | (! grep .) || { echo 'analytics-govulncheck: analytics code reaches a known vulnerability (govulncheck names it); an accepted one goes in analytics/go/govulncheck.ignore with its reason (analytics C4)' >&2; exit 1; }"#
+  }
+  ["analytics-go-licenses"] {
+    glob = List("analytics/go/go.mod", "analytics/go/go.sum")
+    check = #"command -v go-licenses >/dev/null 2>&1 || { echo 'analytics-go-licenses: go-licenses is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/go && go-licenses check ./... --ignore calendex --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,MPL-2.0 || { echo 'analytics-go-licenses: an analytics dependency'\''s licence is not on the allow-list in this row (analytics C4)' >&2; exit 1; }"#
   }
   ["no-stash"] {
     check = #"command -v grep >/dev/null 2>&1 || { echo 'no-stash: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; ! grep -nE 'stash *= *(true|"git"|"patch-file")' hk.pkl || { echo 'no-stash: hk.pkl stashes in a hook; parallel worktrees share git stash (paradigm/V15)' >&2; exit 1; }"#
@@ -382,5 +417,13 @@ push: Mapping<String, Config.Step> = new {
   ["go-test"] {
     glob = List("go/**/*.go", "go/**/*.templ", "go/**/*.sql", "go/**/*.js", "go/go.mod", "go/go.sum", "fixtures/slots/*.json", "fixtures/questions/*.json")
     check = #"command -v rm >/dev/null 2>&1 || { echo 'go-test: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v mkdir >/dev/null 2>&1 || { echo 'go-test: mkdir is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v go >/dev/null 2>&1 || { echo 'go-test: go is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v grep >/dev/null 2>&1 || { echo 'go-test: grep is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v sed >/dev/null 2>&1 || { echo 'go-test: sed is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd go && rm -rf tmp/cover && mkdir -p tmp/cover && go test -race -count=1 -coverprofile=tmp/cover/all.out ./... && (grep -rlE --include='*.go' '^// Code generated .* DO NOT EDIT\.$' . | sed 's|^\./|calendex/|; s|$|:|') > tmp/cover/generated.txt && grep -v -F -f tmp/cover/generated.txt tmp/cover/all.out > tmp/cover/own.out && go tool cover -func=tmp/cover/own.out > tmp/cover/func.txt && grep -qE '^total:.*[[:space:]]100\.0%$' tmp/cover/func.txt || { grep -v '100\.0%$' tmp/cover/func.txt; exit 1; } || { echo 'go-test: a Go test failed (race detector on), or statement coverage of hand-written code fell under 100%; the functions under it are listed (go V2)' >&2; exit 1; }"#
+  }
+  ["analytics-pytest"] {
+    glob = List("analytics/python/**/*.py", "analytics/python/pyproject.toml", "analytics/sql/*.sql", "analytics/fixtures/*")
+    check = "command -v pytest >/dev/null 2>&1 || { echo 'analytics-pytest: pytest is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd analytics/python && pytest || { echo 'analytics-pytest: an engine (PostgreSQL SQL, PySpark) answers fixtures/tiny.json other than fixtures/expected.json, tiny.parquet is not what the generator writes, or a generator or loader test fails (analytics V1, V3)' >&2; exit 1; }"
+  }
+  ["analytics-go-test"] {
+    glob = List("analytics/go/**/*.go", "analytics/go/**/*.sql", "analytics/go/go.mod", "analytics/go/go.sum", "analytics/fixtures/*", "analytics/connect.sh")
+    check = "command -v bash >/dev/null 2>&1 || { echo 'analytics-go-test: bash is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; bash analytics/connect.sh run bash -c 'cd analytics/go && go test -race -count=1 ./...' || { echo 'analytics-go-test: a Go engine (plain Parquet, Spark Connect) answers fixtures/tiny.json other than fixtures/expected.json, or a Go test fails (analytics V1)' >&2; exit 1; }"
   }
 }

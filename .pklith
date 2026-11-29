@@ -145,7 +145,7 @@ coveralls|test|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/coveralls.json, phoe
 gofmt|format|-|go/**/*.go|cd go && gofmt -l . \| (! grep .)|cd go && gofmt -w .|-|Go file not gofmt-formatted; gofmt -l names it (go C4)
 go-yamllint|lint|yamllint|go/**/*.yml, go/**/*.yaml|yamllint -d relaxed {{files}}|-|-|YAML error; yamllint names the rule (go C4)
 go-vet|lint|-|go/**/*.go, go/go.mod, go/go.sum|cd go && go vet ./...|-|-|go vet finding (go C4)
-golangci-lint|lint|-|go/**/*.go, go/go.mod, go/go.sum, go/.golangci.yml|cd go && golangci-lint run ./...|cd go && golangci-lint fmt ./...|-|Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)
+golangci-lint|lint|-|go/**/*.go, go/go.mod, go/go.sum, go/.golangci.yml|cd go && golangci-lint run --allow-serial-runners ./...|cd go && golangci-lint fmt ./...|-|Go lint or format finding; every linter is on but those .golangci.yml turns off with a reason (go C4; rubocop, reek, flog, flay, brakeman in rails C5)
 go-arch-lint|lint|-|go/**/*.go, go/.go-arch-lint.yml|cd go && go-arch-lint check --project-path .|-|-|a package imports a node its component does not list in go/.go-arch-lint.yml, which is the go/internal C1 graph (go V4, go/internal V1; packwerk validate and check in rails C5)
 templ-fmt|format|-|go/**/*.templ|cd go && for f in $(find . -name '*.templ'); do templ fmt -stdout "$f" \| diff -u "$f" - \|\| exit 1; done|cd go && templ fmt .|-|a .templ view is not templ fmt-formatted (go C4; erb_lint in rails C5)
 sqlc-diff|lint|-|go/sqlc.yaml, go/db/migrations/*.sql, go/internal/**/queries/*.sql, go/internal/**/queries/*.go|cd go && sqlc diff|cd go && sqlc generate|-|a committed sqlc package differs from what sqlc generates, or a query does not type-check against the migrations (go C4; database_consistency in rails C5)
@@ -166,6 +166,33 @@ go-test|test|-|go/**/*.go, go/**/*.templ, go/**/*.sql, go/**/*.js, go/go.mod, go
 #   first job (booking event insert), as rails job-queue-cop.
 # TODO go-branch-coverage: Go measures statements only; branch and
 #   method coverage (rails V2) have no Go tool. Gap in bench/parity.md.
+#
+# analytics (analytics:T2, analytics C4): the side research node. Python
+# rows run inside analytics/python (ruff and pytest read pyproject.toml
+# there); Go rows copy the go rows above for the analytics module in
+# analytics/go. The two parity rows need PostgreSQL (process-compose) and
+# a JDK: analytics-pytest starts local Spark in its JVM, analytics-go-test
+# starts a Spark Connect server through analytics/connect.sh and stops it.
+# golangci-lint holds one lock per machine, so both golangci-lint rows
+# (go/ and analytics/go) wait for it (--allow-serial-runners) instead of
+# failing when hk runs them side by side.
+# Every engine must answer fixtures/tiny.json exactly as
+# fixtures/expected.json (analytics V1).
+analytics-ruff|lint|-|analytics/python/**/*.py, analytics/python/pyproject.toml|cd analytics/python && ruff check . && ruff format --check .|cd analytics/python && ruff check --fix . && ruff format .|-|Python lint or format finding; ruff names the rule (analytics C4; rubocop in rails C5)
+analytics-pytest|test|-|analytics/python/**/*.py, analytics/python/pyproject.toml, analytics/sql/*.sql, analytics/fixtures/*|cd analytics/python && pytest|-|-|an engine (PostgreSQL SQL, PySpark) answers fixtures/tiny.json other than fixtures/expected.json, tiny.parquet is not what the generator writes, or a generator or loader test fails (analytics V1, V3)
+analytics-gofmt|format|-|analytics/go/**/*.go|cd analytics/go && gofmt -l . \| (! grep .)|cd analytics/go && gofmt -w .|-|Go file not gofmt-formatted; gofmt -l names it (analytics C4)
+analytics-go-vet|lint|-|analytics/go/**/*.go, analytics/go/go.mod, analytics/go/go.sum|cd analytics/go && go vet ./...|-|-|go vet finding (analytics C4)
+analytics-golangci-lint|lint|-|analytics/go/**/*.go, analytics/go/go.mod, analytics/go/go.sum, analytics/go/.golangci.yml|cd analytics/go && golangci-lint run --allow-serial-runners ./...|cd analytics/go && golangci-lint fmt ./...|-|Go lint or format finding; the go/.golangci.yml set, copied (analytics C4)
+analytics-yamllint|lint|yamllint|analytics/**/*.yml|yamllint -d relaxed {{files}}|-|-|YAML error; yamllint names the rule (analytics C4)
+analytics-go-mod-tidy|supply|-|analytics/go/go.mod, analytics/go/go.sum, analytics/go/**/*.go|cd analytics/go && go mod tidy -diff && go mod verify|-|-|analytics/go/go.mod or go.sum is not tidy, or a downloaded module differs from go.sum (analytics C4)
+analytics-govulncheck|supply|jq|analytics/go/go.mod, analytics/go/go.sum, analytics/go/**/*.go, analytics/go/govulncheck.ignore|cd analytics/go && govulncheck -format json ./... \| jq -rs --rawfile ignore govulncheck.ignore '[.[] \| .finding? \| select(. != null and .trace[0].function? != null) \| .osv] \| unique - ($ignore \| split("\n") \| map(select(startswith("GO-")) \| split(" ")[0])) \| .[]' \| (! grep .)|-|-|analytics code reaches a known vulnerability (govulncheck names it); an accepted one goes in analytics/go/govulncheck.ignore with its reason (analytics C4)
+analytics-go-licenses|supply|-|analytics/go/go.mod, analytics/go/go.sum|cd analytics/go && go-licenses check ./... --ignore calendex --allowed_licenses=MIT,BSD-2-Clause,BSD-3-Clause,Apache-2.0,ISC,MPL-2.0|-|-|an analytics dependency's licence is not on the allow-list in this row (analytics C4)
+analytics-go-test|test|-|analytics/go/**/*.go, analytics/go/**/*.sql, analytics/go/go.mod, analytics/go/go.sum, analytics/fixtures/*, analytics/connect.sh|bash analytics/connect.sh run bash -c 'cd analytics/go && go test -race -count=1 ./...'|-|-|a Go engine (plain Parquet, Spark Connect) answers fixtures/tiny.json other than fixtures/expected.json, or a Go test fails (analytics V1)
+#
+# analytics rows not yet honest (analytics C4), each for its reason:
+# TODO analytics-coverage: go/ demands 100 % statements, rails/ a
+#   baseline; analytics has neither yet. pytest-cov and a Go threshold
+#   land when the node outgrows research (owner decides).
 
 ## rules
 id|kind|select|target|except
@@ -219,6 +246,14 @@ go-test-exists|exists|go/**/*.go|{dir}/{stem}_test.go|go/**/*_test.go, go/**/*_t
 go-test-orphan|orphan|go/**/*_test.go|{dir}/{stem\|chop:_test}.go|go/**/*_templ_test.go
 go-templ-test|exists|go/**/*.templ|{dir}/{stem}_templ_test.go|-
 go-templ-orphan|orphan|go/**/*_templ_test.go|{dir}/{stem\|chop:_templ_test}.templ|-
+
+# analytics mirror tests, both ways (analytics C4): Python modules to
+# tests/<module>_test.py (pytest finds *_test.py, pyproject.toml), Go as
+# the go rules above.
+analytics-py-test|exists|analytics/python/calendex_analytics/*.py|analytics/python/tests/{stem}_test.py|analytics/python/calendex_analytics/__init__.py
+analytics-py-orphan|orphan|analytics/python/tests/*_test.py|analytics/python/calendex_analytics/{stem\|chop:_test}.py|-
+analytics-go-test-exists|exists|analytics/go/**/*.go|{dir}/{stem}_test.go|analytics/go/**/*_test.go
+analytics-go-test-orphan|orphan|analytics/go/**/*_test.go|{dir}/{stem\|chop:_test}.go|-
 
 ## types
 type|checks|min|exempt
@@ -338,3 +373,15 @@ path:go/.go-arch-lint.yml|go-yamllint, go-arch-lint|-|-
 path:go/govulncheck.ignore|govulncheck|-|-
 path:go/internal/web/static/*.js|go-test|-|-
 path:.typos.toml|taplo|-|-
+# analytics (analytics C4)
+path:analytics/python/**/*.py|analytics-ruff, analytics-pytest|-|-
+path:analytics/python/pyproject.toml|taplo, analytics-ruff, analytics-pytest|-|-
+path:analytics/sql/*.sql|analytics-pytest|-|-
+path:analytics/fixtures/*.json|json-parse, analytics-pytest, analytics-go-test|-|-
+path:analytics/fixtures/tiny.parquet|analytics-pytest, analytics-go-test|-|-
+path:analytics/go/**/*.go|analytics-gofmt, analytics-go-vet, analytics-golangci-lint, analytics-go-mod-tidy, analytics-govulncheck, analytics-go-test|-|-
+path:analytics/go/**/*.sql|analytics-go-test|-|-
+path:analytics/go/go.mod|analytics-go-mod-tidy, analytics-govulncheck, analytics-go-licenses, analytics-go-test|-|-
+path:analytics/go/go.sum|analytics-go-mod-tidy, analytics-govulncheck, analytics-go-licenses, analytics-go-test|-|-
+path:analytics/go/.golangci.yml|analytics-yamllint, analytics-golangci-lint|-|-
+path:analytics/go/govulncheck.ignore|analytics-govulncheck|-|-
