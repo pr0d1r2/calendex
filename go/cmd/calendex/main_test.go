@@ -6,10 +6,12 @@ import (
 	"calendex/internal/testdb"
 	"context"
 	"html"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"strings"
 	"testing"
@@ -55,6 +57,48 @@ func TestMainExitsWithRunsStatus(t *testing.T) {
 	if status != 1 {
 		t.Fatalf("main() exit status = %d; want 1 for a bad DATABASE_URL", status)
 	}
+}
+
+// .:V11: the binary reads CALENDEX_ENV and refuses production without
+// CALENDEX_SECRET_KEY before it touches the database.
+func TestMainRefusesProductionWithoutASecret(t *testing.T) {
+	t.Setenv(databaseURL, "postgres://%zz")
+	t.Setenv("CALENDEX_ENV", "production")
+	t.Setenv("CALENDEX_SECRET_KEY", "")
+
+	var status int
+
+	saved := exit
+	exit = func(code int) { status = code }
+
+	t.Cleanup(func() { exit = saved })
+
+	said := stderrOf(t, main)
+
+	if status != 1 || !strings.Contains(said, "CALENDEX_SECRET_KEY is required") {
+		t.Fatalf("main() = %d, %q; want 1 and the secret refused", status, said)
+	}
+}
+
+// stderrOf is what run wrote to os.Stderr.
+func stderrOf(t *testing.T, run func()) string {
+	t.Helper()
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	saved := os.Stderr
+	os.Stderr = w
+
+	t.Cleanup(func() { os.Stderr = saved })
+	run()
+
+	_ = w.Close()
+	said, _ := io.ReadAll(r)
+
+	return string(said)
 }
 
 func TestRunServesUntilCancelled(t *testing.T) {

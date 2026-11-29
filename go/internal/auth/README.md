@@ -14,7 +14,7 @@ neither said, and the one place it reads Rails differently.
 - For other nodes: `Owner(ctx)`, `CSRFToken(ctx)`, `Flash(ctx, kind)` /
   `SetFlash(ctx, kind, msg)` (a Rails flash: shown on the next request
   only), `Value` / `SetValue` (for the OAuth state, root V10),
-  `RequireOwner` for an owner-only route outside `/admin`, and the templ
+  `OwnerOnly` for an owner-only route outside `/admin`, and the templ
   components `CSRFInput()` (in every state-changing form) and
   `LogoutForm()` (on every admin page). Session changes must happen before
   the response is written: the cookie goes out with the header.
@@ -28,9 +28,12 @@ neither said, and the one place it reads Rails differently.
   on localhost). It holds the owner flag, the CSRF token, the flash and
   node values, as Rails' session does; signed, not encrypted (as
   Phoenix's default). A cookie that does not verify is a new session.
-- Key: HKDF-SHA256 of `CALENDEX_SECRET_KEY`; when it is unset the key is
-  random per process, so sessions end on restart (Rails reads a dev secret
-  file instead).
+- Key: HKDF-SHA256 of `CALENDEX_SECRET_KEY` (`DeriveKey`, which calendar
+  and booking call too, each with its own info string); when it is unset
+  the key is random per process, so sessions end on restart (Rails reads a
+  dev secret file instead). With `CALENDEX_ENV=production`, `internal/app`
+  refuses to start without the secret, as Rails and Phoenix do in
+  production.
 - CSRF: synchronizer token as Rails: 128 random bits per session, sent
   back as the `authenticity_token` form field (Rails' name) or the
   `X-CSRF-Token` header, which the layout's `<meta name="csrf-token">`

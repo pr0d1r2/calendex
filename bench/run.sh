@@ -99,7 +99,7 @@ phoenix_env() {
 }
 
 go_env() {
-  export GOMAXPROCS=$cores
+  export GOMAXPROCS=$cores CALENDEX_ENV=production
   DATABASE_URL="$DATABASE_URL?pool_max_conns=$cores"
 }
 

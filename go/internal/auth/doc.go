@@ -8,4 +8,5 @@
 // Other nodes read the session with Owner, CSRFToken, Flash and Value,
 // render CSRFInput in every state-changing form and LogoutForm on every
 // admin page; /admin and /admin/* are guarded without their help.
+// calendar and booking derive their keys from the secret with DeriveKey.
 package auth

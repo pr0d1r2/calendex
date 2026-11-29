@@ -21,6 +21,12 @@ const databaseURL = "DATABASE_URL"
 // portVar is the variable naming the port Run listens on.
 const portVar = "PORT"
 
+// envVar names the environment; "production" requires the secret.
+const envVar = "CALENDEX_ENV"
+
+// badDatabaseURL does not parse, so Run stops at the database.
+const badDatabaseURL = "postgres://%zz"
+
 func env(values map[string]string) func(string) string {
 	return func(key string) string { return values[key] }
 }
@@ -109,7 +115,7 @@ func TestRunReportsABadDatabaseURL(t *testing.T) {
 
 	var stderr bytes.Buffer
 
-	code := Run(context.Background(), env(map[string]string{databaseURL: "postgres://%zz"}), &stderr, plain)
+	code := Run(context.Background(), env(map[string]string{databaseURL: badDatabaseURL}), &stderr, plain)
 	if code != 1 || !strings.Contains(stderr.String(), "calendex: database:") {
 		t.Fatalf("Run() = %d, %q; want 1 and a database error", code, stderr.String())
 	}
@@ -195,6 +201,42 @@ func TestRunReportsAnUnknownTimeZone(t *testing.T) {
 	code := Run(context.Background(), env(map[string]string{"CALENDEX_TIME_ZONE": "Mars/Olympus"}), &stderr, plain)
 	if code != 1 || !strings.Contains(stderr.String(), "calendex: availability: time zone:") {
 		t.Fatalf("Run() = %d, %q; want 1 and a time zone error", code, stderr.String())
+	}
+}
+
+// .:V11: in production a missing CALENDEX_SECRET_KEY stops the boot
+// before anything connects, as RAILS_ENV=production and MIX_ENV=prod do.
+func TestRunRefusesProductionWithoutASecret(t *testing.T) {
+	t.Parallel()
+
+	var stderr bytes.Buffer
+
+	code := Run(context.Background(), env(map[string]string{
+		envVar: "production", databaseURL: badDatabaseURL,
+	}), &stderr, plain)
+	if code != 1 || !strings.Contains(stderr.String(), "calendex: CALENDEX_SECRET_KEY is required") {
+		t.Fatalf("Run() = %d, %q; want 1 and the secret refused", code, stderr.String())
+	}
+}
+
+// With the secret set, or outside production, the boot goes on: here as
+// far as the database error.
+func TestRunBootsWithASecretOrOutsideProduction(t *testing.T) {
+	t.Parallel()
+
+	for name, values := range map[string]map[string]string{
+		"production with a secret":   {envVar: "production", "CALENDEX_SECRET_KEY": "k"},
+		"development without secret": {envVar: "development"},
+		"no CALENDEX_ENV":            {},
+	} {
+		values[databaseURL] = badDatabaseURL
+
+		var stderr bytes.Buffer
+
+		code := Run(context.Background(), env(values), &stderr, plain)
+		if code != 1 || !strings.Contains(stderr.String(), "calendex: database:") {
+			t.Errorf("Run(%s) = %d, %q; want the boot to reach the database", name, code, stderr.String())
+		}
 	}
 }
 
