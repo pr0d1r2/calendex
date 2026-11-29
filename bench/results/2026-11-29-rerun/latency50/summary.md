@@ -1,6 +1,7 @@
 # Bench summary
 
-Run of 2026-11-29 (bench:T4, bench:V3).
+Rebuilt from the rows in this directory (`bench.sh --summary`, bench:T4,
+bench:V3); runs of 2026-11-29: the dates in the rows and configs.
 
 - machine: Mac16,12, Apple M4, 10 cores, macOS 26.7.2: `machine.md`
 - versions: `versions.md`; server settings: `config-<build>.md` (root C8)
@@ -17,7 +18,7 @@ of the server's process tree (macOS `footprint`, "Summary Footprint" over
 every pid in the tree; shared pages counted once), sampled every 1 s;
 max = highest sample during the run (bench:T7).
 
-## Slot page (`slots.js`)
+## Slot page (`slots.js`), latency at 50/s
 
 | build | runs | p50 ms | p95 ms | p99 ms | max throughput /s | peak within budget /s | errors % | memory max MiB | peak at top step (lower bound) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -26,19 +27,20 @@ max = highest sample during the run (bench:T7).
 ## Slot page steps
 
 Every step of every run; "passed" counts the runs whose step met bench:C5.
+errors %: non-200 or degraded pages; degraded: 200s with `#google-notice` (bench B4).
 CPU: 100 % = one core (bench:C6).
 
-| build | rate /s | p95 ms | delivered /s | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |
-|---|---|---|---|---|---|---|---|---|
-| phoenix | 25 | 61.3 (61.2-61.9) | 25 (25-25) | 5 of 5 | 1.3 (1.2-1.4) | 0.4 (0.3-0.4) | 13 (12.6-14) | 95.4 (95.1-313) |
-| phoenix | 50 | 59.3 (59.3-59.6) | 50 (50-50) | 5 of 5 | 1.9 (1.7-2.7) | 0.5 (0.5-0.6) | 21.2 (20.7-23.2) | 110 (98.4-379) |
-| phoenix | 100 | 56.8 (56.2-57) | 100 (100-100) | 5 of 5 | 3.4 (2.5-3.5) | 0.9 (0.7-0.9) | 33.9 (33.5-35) | 114 (112-174) |
-| phoenix | 200 | 55.6 (55.4-55.8) | 200 (200-200) | 5 of 5 | 4.3 (4-4.3) | 1.5 (1.2-1.6) | 55 (53.9-56.7) | 127 (125-201) |
-| phoenix | 400 | 55.3 (55.3-55.3) | 400 (400-400) | 5 of 5 | 7.5 (7.1-7.6) | 2.2 (2-2.3) | 125 (123-128) | 194 (193-271) |
-| phoenix | 800 | 55.6 (55.5-56) | 800 (800-800) | 5 of 5 | 15.4 (15-16.4) | 4.6 (4.6-5) | 284 (277-308) | 362 (355-439) |
-| phoenix | 1600 | 99.5 (89.2-246) | 1600 (1597-1600) | 4 of 5 | 35 (34.3-35.1) | 9.4 (9-9.7) | 783 (776-789) | 915 (889-925) |
-| phoenix | 3200 | 1518 (1459-1605) | 1901 (1647-2024) | 0 of 5 | 49.1 (42.3-53.7) | 9.2 (8.6-9.4) | 769 (763-773) | 920 (917-922) |
-| phoenix | 6400 | 1712 (1567-1859) | 1841 (1449-2120) | 0 of 5 | 52.6 (48.7-60.6) | 9.4 (8.8-9.5) | 743 (728-754) | 900 (891-908) |
+| build | rate /s | p95 ms | delivered /s | errors % | degraded | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |
+|---|---|---|---|---|---|---|---|---|---|---|
+| phoenix | 25 | 61.3 (61.2-61.9) | 25 (25-25) | 0 (0-0) | 0 (0-0) | 5 of 5 | 1.3 (1.2-1.4) | 0.4 (0.3-0.4) | 13 (12.6-14) | 95.4 (95.1-313) |
+| phoenix | 50 | 59.3 (59.3-59.6) | 50 (50-50) | 0 (0-0) | 0 (0-0) | 5 of 5 | 1.9 (1.7-2.7) | 0.5 (0.5-0.6) | 21.2 (20.7-23.2) | 110 (98.4-379) |
+| phoenix | 100 | 56.8 (56.2-57) | 100 (100-100) | 0 (0-0) | 0 (0-0) | 5 of 5 | 3.4 (2.5-3.5) | 0.9 (0.7-0.9) | 33.9 (33.5-35) | 114 (112-174) |
+| phoenix | 200 | 55.6 (55.4-55.8) | 200 (200-200) | 0 (0-0) | 0 (0-0) | 5 of 5 | 4.3 (4-4.3) | 1.5 (1.2-1.6) | 55 (53.9-56.7) | 127 (125-201) |
+| phoenix | 400 | 55.3 (55.3-55.3) | 400 (400-400) | 0 (0-0) | 0 (0-0) | 5 of 5 | 7.5 (7.1-7.6) | 2.2 (2-2.3) | 125 (123-128) | 194 (193-271) |
+| phoenix | 800 | 55.6 (55.5-56) | 800 (800-800) | 0 (0-0) | 0 (0-0) | 5 of 5 | 15.4 (15-16.4) | 4.6 (4.6-5) | 284 (277-308) | 362 (355-439) |
+| phoenix | 1600 | 99.5 (89.2-246) | 1600 (1597-1600) | 0 (0-0) | 0 (0-0) | 4 of 5 | 35 (34.3-35.1) | 9.4 (9-9.7) | 783 (776-789) | 915 (889-925) |
+| phoenix | 3200 | 1518 (1459-1605) | 1901 (1647-2024) | 24.5 (7.5-31.9) | 0 (0-0) | 0 of 5 | 49.1 (42.3-53.7) | 9.2 (8.6-9.4) | 769 (763-773) | 920 (917-922) |
+| phoenix | 6400 | 1712 (1567-1859) | 1841 (1449-2120) | 31.3 (8.5-36.6) | 0 (0-0) | 0 of 5 | 52.6 (48.7-60.6) | 9.4 (8.8-9.5) | 743 (728-754) | 900 (891-908) |
 
 ## Single booking (`booking.js`)
 

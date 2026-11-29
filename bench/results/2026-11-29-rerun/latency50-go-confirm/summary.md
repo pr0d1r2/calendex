@@ -1,6 +1,7 @@
 # Bench summary
 
-Run of 2026-11-29 (bench:T4, bench:V3).
+Rebuilt from the rows in this directory (`bench.sh --summary`, bench:T4,
+bench:V3); runs of 2026-11-29: the dates in the rows and configs.
 
 - machine: Mac16,12, Apple M4, 10 cores, macOS 26.7.2: `machine.md`
 - versions: `versions.md`; server settings: `config-<build>.md` (root C8)
@@ -16,7 +17,7 @@ of the server's process tree (macOS `footprint`, "Summary Footprint" over
 every pid in the tree; shared pages counted once), sampled every 1 s;
 max = highest sample during the run (bench:T7).
 
-## Slot page (`slots.js`)
+## Slot page (`slots.js`), latency at 50/s
 
 | build | runs | p50 ms | p95 ms | p99 ms | max throughput /s | peak within budget /s | errors % | memory max MiB | peak at top step (lower bound) |
 |---|---|---|---|---|---|---|---|---|---|
@@ -26,16 +27,17 @@ max = highest sample during the run (bench:T7).
 ## Slot page steps
 
 Every step of every run; "passed" counts the runs whose step met bench:C5.
+errors %: non-200 or degraded pages; degraded: 200s with `#google-notice` (bench B4).
 CPU: 100 % = one core (bench:C6).
 
-| build | rate /s | p95 ms | delivered /s | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |
-|---|---|---|---|---|---|---|---|---|
-| go | 50 | 56 (55.9-56.1) | 50 (50-50) | 3 of 3 | 3.4 (3.2-3.6) | 1 (1-1) | 6.3 (6.1-6.8) | 90.9 (90.6-93.2) |
-| go | 6400 | 54 (53.9-54.3) | 6400 (6400-6400) | 3 of 3 | 98.9 (98.2-99.5) | 24.7 (24.7-25.6) | 219 (218-222) | 478 (467-481) |
-| go | 12800 | 229 (227-230) | 11159 (11102-11253) | 0 of 3 | 191 (190-192) | 49.3 (49.2-49.3) | 433 (433-434) | 899 (899-900) |
-| go-fiber | 50 | 56 (56-56) | 50 (50-50) | 3 of 3 | 3.3 (3.2-4.2) | 1 (1-1) | 5.9 (5.8-6) | 90.8 (90.6-92.9) |
-| go-fiber | 6400 | 53.8 (53.4-53.9) | 6400 (6398-6400) | 3 of 3 | 97.1 (96.5-97.4) | 24.4 (24.1-24.4) | 199 (199-202) | 448 (441-450) |
-| go-fiber | 12800 | 213 (204-215) | 11652 (11648-11889) | 0 of 3 | 199 (197-199) | 52 (51.7-52.7) | 413 (409-415) | 896 (896-897) |
+| build | rate /s | p95 ms | delivered /s | errors % | degraded | passed | k6 CPU % | fake CPU % | server CPU % | all processes CPU % |
+|---|---|---|---|---|---|---|---|---|---|---|
+| go | 50 | 56 (55.9-56.1) | 50 (50-50) | 0 (0-0) | 0 (0-0) | 3 of 3 | 3.4 (3.2-3.6) | 1 (1-1) | 6.3 (6.1-6.8) | 90.9 (90.6-93.2) |
+| go | 6400 | 54 (53.9-54.3) | 6400 (6400-6400) | 0 (0-0) | 0 (0-0) | 3 of 3 | 98.9 (98.2-99.5) | 24.7 (24.7-25.6) | 219 (218-222) | 478 (467-481) |
+| go | 12800 | 229 (227-230) | 11159 (11102-11253) | 0 (0-0) | 0 (0-0) | 0 of 3 | 191 (190-192) | 49.3 (49.2-49.3) | 433 (433-434) | 899 (899-900) |
+| go-fiber | 50 | 56 (56-56) | 50 (50-50) | 0 (0-0) | 0 (0-0) | 3 of 3 | 3.3 (3.2-4.2) | 1 (1-1) | 5.9 (5.8-6) | 90.8 (90.6-92.9) |
+| go-fiber | 6400 | 53.8 (53.4-53.9) | 6400 (6398-6400) | 0 (0-0) | 0 (0-0) | 3 of 3 | 97.1 (96.5-97.4) | 24.4 (24.1-24.4) | 199 (199-202) | 448 (441-450) |
+| go-fiber | 12800 | 213 (204-215) | 11652 (11648-11889) | 0 (0-0) | 0 (0-0) | 0 of 3 | 199 (197-199) | 52 (51.7-52.7) | 413 (409-415) | 896 (896-897) |
 
 ## Single booking (`booking.js`)
 
