@@ -159,9 +159,14 @@ require_relative '../../support/booking'
       sent.reject { |sql, _| sql.match?(/\A(BEGIN|COMMIT|ROLLBACK|SAVEPOINT|RELEASE)/) }
     end
 
-    # A sql.active_record listener adding [sql, binds] to sent.
+    # A sql.active_record listener adding [sql, binds] to sent. Rails' own
+    # catalog reads (name SCHEMA) are left out: the first lock on a fresh
+    # connection makes Rails look up the void type (OID 2278) between two
+    # locks, which made this suite fail by test order (booking B4).
     def recorder(sent)
       lambda do |*, payload|
+        next if payload[:name] == 'SCHEMA'
+
         binds = payload[:type_casted_binds]
         sent << [payload[:sql], binds.respond_to?(:call) ? binds.call : binds]
       end

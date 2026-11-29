@@ -312,7 +312,7 @@ push: Mapping<String, Config.Step> = new {
   }
   ["cargo-test"] {
     glob = List("**/*.rs", "**/Cargo.toml", "**/Cargo.lock")
-    check = "command -v cargo >/dev/null 2>&1 || { echo 'cargo-test: cargo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo test -q) || { echo 'cargo-test: a fake Google test fails (fixtures:V1, V2, V3)' >&2; exit 1; }"
+    check = "command -v cargo >/dev/null 2>&1 || { echo 'cargo-test: cargo is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; (cd fixtures && cargo test -q) || { echo 'cargo-test: a fake Google test fails (fixtures:V1, V2, V3, V5)' >&2; exit 1; }"
   }
   ["rails-schema"] {
     glob = List("rails/db/**/*.rb")

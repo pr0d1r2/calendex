@@ -42,7 +42,7 @@ rustfmt|format|rustfmt|**/*.rs|(cd fixtures && cargo fmt --check)|(cd fixtures &
 clippy|lint|clippy|**/*.rs, **/Cargo.toml, **/Cargo.lock, **/.cargo/config.toml|(cd fixtures && cargo clippy --all-targets -q -- -D warnings)|-|-|clippy finding
 cargo-deployment-target|lint|cargo-deployment-target|**/Cargo.toml, **/.cargo/config.toml|(cd fixtures && cargo-deployment-target)|-|-|the macOS floor is not pinned: fixtures/.cargo/config.toml must set [env] MACOSX_DEPLOYMENT_TARGET to the paradigm V28 floor with force = true
 cargo-universal|test|cargo-universal|**/*.rs, **/Cargo.toml, **/Cargo.lock, **/.cargo/config.toml|(cd fixtures && cargo-universal)|-|-|a Mac release binary is not universal: it must hold exactly the arm64 and x86_64 slices, each at the paradigm V28 minos floor
-cargo-test|test|cargo|**/*.rs, **/Cargo.toml, **/Cargo.lock|(cd fixtures && cargo test -q)|-|-|a fake Google test fails (fixtures:V1, V2, V3)
+cargo-test|test|cargo|**/*.rs, **/Cargo.toml, **/Cargo.lock|(cd fixtures && cargo test -q)|-|-|a fake Google test fails (fixtures:V1, V2, V3, V5)
 #
 # rails build (rails:T1, rails:C5 = paradigm docs/RUBY.md gate map). Every
 # row runs inside rails/ through the Gemfile's own tools (nix `-`), on the

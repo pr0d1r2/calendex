@@ -25,7 +25,7 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 ## §I INTERFACES
 
 - http: GET `/` & `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel, reschedule, `/admin` list (`.:§I`).
-- table: `bookings` (event_type_id, start/end_at, buffer_before/after, name, email, answers jsonb, tz, token_sha256, google_event_id, meet_url, cancelled_at, sequence) + `.:V2` constraint.
+- table: `bookings` (columns: `rails/db/schema.rb`) + `.:V2` constraint.
 - job: insert event, confirm (V3).
 
 ## §V INVARIANTS
@@ -53,3 +53,4 @@ id|date|cause|fix
 B1|2026-11-22|.:V2 tstzrange(timestamptz - interval) STABLE, PG refuses EXCLUDE|UTC timestamp + tsrange (V2)
 B2|2026-11-22|HTTP race 49 × 500: 40P01 in exclusion check|retry ≤ 3 → 409 (V1)
 B3|2026-11-22|root B8|day locks
+B4|2026-11-29|spec order flake: fresh conn → Rails void-type lookup between locks|spec skips SCHEMA
