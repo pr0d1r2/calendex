@@ -7,7 +7,7 @@
 # usage: scripts/corpus-paths.sh FILE...
 #
 # Paths (V1): only paths under a top-level node count (rails/, phoenix/,
-# go/, fixtures/, bench/, scripts/, nix/, corpus/). A path with * must
+# go/, fixtures/, bench/, scripts/, nix/, corpus/, analytics/). A path with * must
 # match at least one file.
 #
 # Symbols (V2): only a symbol written right beside a path is tied to it,
@@ -36,7 +36,7 @@ set -euo pipefail
 shopt -s nullglob
 
 # A cited path is inline code: backticks around a path under a node.
-node='(rails|phoenix|go|fixtures|bench|scripts|nix|corpus)/[A-Za-z0-9_./*-]+'
+node='(rails|phoenix|go|fixtures|bench|scripts|nix|corpus|analytics)/[A-Za-z0-9_./*-]+'
 # shellcheck disable=SC2016
 cited="\`$node\`"
 

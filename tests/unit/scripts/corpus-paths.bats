@@ -93,3 +93,18 @@ symbols() {
   run bash "$script" page.md
   [ "$status" -eq 0 ]
 }
+
+@test "analytics is a node too: its paths and symbols are checked" {
+  mkdir -p analytics/go/internal/parquetagg
+  printf 'func merge(parts []*partial) *partial { return newPartial() }\n' >analytics/go/internal/parquetagg/agg.go
+  printf 'see `analytics/go/internal/parquetagg/agg.go`, `newPartial`\n' >page.md
+  run bash "$script" page.md
+  [ "$status" -eq 0 ]
+  printf 'see `analytics/go/internal/parquetagg/agg.go`, `scanGroups`\n' >page.md
+  run bash "$script" page.md
+  [ "$status" -eq 1 ]
+  printf 'see `analytics/sql/q1_heatmap.sql`\n' >page.md
+  run bash "$script" page.md
+  [ "$status" -eq 1 ]
+  [ "$output" = 'page.md:1: `analytics/sql/q1_heatmap.sql` does not exist' ]
+}

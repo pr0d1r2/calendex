@@ -30,6 +30,7 @@ then the work that happens after the response.
 | [calendar.md](calendar.md) | OAuth, encrypted refresh token, HTTP client to fake Google | V5, V10 |
 | [jobs-and-reminders.md](jobs-and-reminders.md) | event-insert job, confirmation, 24 h reminder, Solid Queue vs Oban vs River | V6, V8 |
 | [mail-and-ics.md](mail-and-ics.md) | SMTP, templates, `.ics` builder | V7 |
+| [analytics.md](analytics.md) | side research, not product: the same booking reports in SQL, Go, PySpark and Go + Spark Connect | V12, C14, T18 |
 
 ## What writing it found (2026-11-29)
 
