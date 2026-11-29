@@ -16,13 +16,18 @@ type Config struct {
 	// SecretKey is CALENDEX_SECRET_KEY, from which the session cookie's
 	// signing key is derived; empty means a random key for this process.
 	SecretKey string
+	// Production is CALENDEX_ENV=production: the session cookie is
+	// Secure, sent over HTTPS only (.:V11).
+	Production bool
 }
 
-// ConfigFromEnv reads PORT and CALENDEX_SECRET_KEY through getenv.
+// ConfigFromEnv reads PORT, CALENDEX_SECRET_KEY and CALENDEX_ENV through
+// getenv.
 func ConfigFromEnv(getenv func(string) string) Config {
 	return Config{
-		BaseURL:   "http://localhost:" + cmp.Or(getenv("PORT"), defaultPort),
-		SecretKey: getenv("CALENDEX_SECRET_KEY"),
+		BaseURL:    "http://localhost:" + cmp.Or(getenv("PORT"), defaultPort),
+		SecretKey:  getenv("CALENDEX_SECRET_KEY"),
+		Production: getenv("CALENDEX_ENV") == "production",
 	}
 }
 

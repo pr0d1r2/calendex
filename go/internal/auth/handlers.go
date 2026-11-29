@@ -61,6 +61,7 @@ func (a *Auth) redeemLink(req web.Request) web.Reply {
 	s := current(req.Context())
 	s.reset()
 	s.Owner = true
+	s.SignedIn = a.now().Unix()
 
 	return web.Redirect(http.StatusSeeOther, "/admin")
 }

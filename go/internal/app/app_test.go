@@ -24,6 +24,9 @@ const portVar = "PORT"
 // envVar names the environment; "production" requires the secret.
 const envVar = "CALENDEX_ENV"
 
+// secretVar is the secret key's variable.
+const secretVar = "CALENDEX_SECRET_KEY" //nolint:gosec // the variable's name, not a secret.
+
 // badDatabaseURL does not parse, so Run stops at the database.
 const badDatabaseURL = "postgres://%zz"
 
@@ -212,7 +215,7 @@ func TestRunRefusesProductionWithoutASecret(t *testing.T) {
 	var stderr bytes.Buffer
 
 	code := Run(context.Background(), env(map[string]string{
-		envVar: "production", databaseURL: badDatabaseURL,
+		envVar: production, databaseURL: badDatabaseURL,
 	}), &stderr, plain)
 	if code != 1 || !strings.Contains(stderr.String(), "calendex: CALENDEX_SECRET_KEY is required") {
 		t.Fatalf("Run() = %d, %q; want 1 and the secret refused", code, stderr.String())
@@ -225,8 +228,9 @@ func TestRunBootsWithASecretOrOutsideProduction(t *testing.T) {
 	t.Parallel()
 
 	for name, values := range map[string]map[string]string{
-		"production with a secret":   {envVar: "production", "CALENDEX_SECRET_KEY": "k"},
+		"production with a secret":   {envVar: production, secretVar: strings.Repeat("k", 32)},
 		"development without secret": {envVar: "development"},
+		"test, a short secret":       {envVar: "test", secretVar: "k"},
 		"no CALENDEX_ENV":            {},
 	} {
 		values[databaseURL] = badDatabaseURL
@@ -236,6 +240,29 @@ func TestRunBootsWithASecretOrOutsideProduction(t *testing.T) {
 		code := Run(context.Background(), env(values), &stderr, plain)
 		if code != 1 || !strings.Contains(stderr.String(), "calendex: database:") {
 			t.Errorf("Run(%s) = %d, %q; want the boot to reach the database", name, code, stderr.String())
+		}
+	}
+}
+
+// .:V11: a CALENDEX_ENV the build does not know, a typo of production
+// above all, stops the boot rather than running as development; in
+// production a secret under 32 bytes is refused too.
+func TestRunRefusesAnUnknownEnvironmentAndAShortProductionSecret(t *testing.T) {
+	t.Parallel()
+
+	for want, values := range map[string]map[string]string{
+		"calendex: CALENDEX_ENV must be": {envVar: "Production"},
+		"calendex: CALENDEX_SECRET_KEY must be at least 32 bytes": {
+			envVar: production, secretVar: strings.Repeat("k", 31),
+		},
+	} {
+		values[databaseURL] = badDatabaseURL
+
+		var stderr bytes.Buffer
+
+		code := Run(context.Background(), env(values), &stderr, plain)
+		if code != 1 || !strings.Contains(stderr.String(), want) {
+			t.Errorf("Run(%v) = %d, %q; want %q", values, code, stderr.String(), want)
 		}
 	}
 }

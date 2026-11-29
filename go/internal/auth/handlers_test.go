@@ -9,6 +9,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -235,6 +236,34 @@ func TestTheMailedLinkSignsTheOwnerInAndGoesTo303Admin(t *testing.T) {
 
 	if resp := b.get(adminPath); resp.code != http.StatusOK {
 		t.Fatalf("GET /admin after the link = %d; want 200, signed in", resp.code)
+	}
+}
+
+// .:V11: signed in at noon, the owner is still in 14 days less a
+// second later, and sent to /login at 14 days.
+func TestTheOwnerSessionEndsFourteenDaysAfterSignIn(t *testing.T) {
+	t.Parallel()
+
+	a, _ := newAuth(t, noon())
+
+	var clock atomic.Int64
+
+	clock.Store(noon().Unix())
+
+	a.now = func() time.Time { return time.Unix(clock.Load(), 0).UTC() }
+	b := newBrowser(t, a, &fakeJobs{})
+	b.signIn(t, a)
+
+	clock.Store(noon().Add(SessionAge - time.Second).Unix())
+
+	if resp := b.get(adminPath); resp.code != http.StatusOK {
+		t.Fatalf("GET /admin 14 days less a second on = %d; want 200", resp.code)
+	}
+
+	clock.Store(noon().Add(SessionAge).Unix())
+
+	if resp := b.get(adminPath); resp.code != http.StatusSeeOther || resp.loc != loginPath {
+		t.Fatalf("GET /admin 14 days on = %d → %q; want 303 /login", resp.code, resp.loc)
 	}
 }
 

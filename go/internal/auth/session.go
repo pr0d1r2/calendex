@@ -9,19 +9,27 @@ import (
 	"encoding/json"
 	"net/http"
 	"strings"
+	"time"
 )
 
 // CookieName is the session cookie: signed, not stored server side.
 const CookieName = "_calendex_session"
 
+// SessionAge is how long an owner session lasts after sign-in (.:V11):
+// the cookie carries the sign-in time, signed, and the gate ends the
+// session once it is this old, whatever the browser keeps.
+const SessionAge = 14 * 24 * time.Hour
+
 // session is what the cookie holds (rails auth README): the owner flag,
 // the CSRF token, the flash for the next request and values other nodes
-// keep, such as the OAuth state (.:V10). No session table.
+// keep, such as the OAuth state (.:V10), and when the owner signed in
+// (Unix seconds, .:V11). No session table.
 type session struct {
-	Owner  bool              `json:"owner,omitempty"`
-	CSRF   string            `json:"csrf,omitempty"`
-	Flash  map[string]string `json:"flash,omitempty"`
-	Values map[string]string `json:"values,omitempty"`
+	Owner    bool              `json:"owner,omitempty"`
+	SignedIn int64             `json:"iat,omitempty"`
+	CSRF     string            `json:"csrf,omitempty"`
+	Flash    map[string]string `json:"flash,omitempty"`
+	Values   map[string]string `json:"values,omitempty"`
 
 	flash map[string]string // the flash the previous request set, shown now.
 	dirty bool              // the cookie must be written back.
@@ -29,8 +37,12 @@ type session struct {
 
 type sessionKey struct{}
 
-// codec signs and reads the session cookie with HMAC-SHA256.
-type codec struct{ key []byte }
+// codec signs and reads the session cookie with HMAC-SHA256; secure
+// marks the cookie Secure (production).
+type codec struct {
+	key    []byte
+	secure bool
+}
 
 // encode is base64url(JSON) "." base64url(HMAC of that).
 func (c codec) encode(s *session) string {
@@ -72,14 +84,15 @@ func (c codec) sign(payload string) []byte {
 	return mac.Sum(nil)
 }
 
-// load is the session of a cookie value: the cookie's when it verifies,
+// load is the session of a cookie value at now: the cookie's when it
+// verifies and, if the owner's, was signed in less than SessionAge ago;
 // else a new one. A CSRF token is made when there is none, and the flash
 // the last request set moves to this one, so either change writes the
 // cookie.
-func (c codec) load(value string) *session {
+func (c codec) load(value string, now time.Time) *session {
 	s := &session{}
 
-	if read, ok := c.decode(value); ok {
+	if read, ok := c.decode(value); ok && !read.expired(now) {
 		s = read
 	}
 
@@ -96,15 +109,23 @@ func (c codec) load(value string) *session {
 	return s
 }
 
+// expired reports whether s is an owner session signed in SessionAge or
+// more before now; one without a sign-in time has ended too.
+func (s *session) expired(now time.Time) bool {
+	return s.Owner && now.Sub(time.Unix(s.SignedIn, 0)) >= SessionAge
+}
+
 // cookie is the Set-Cookie for s: the whole site, no script access, sent
 // on top-level links (the mailed magic link), ended by the browser.
+// Secure in production only: locally the build serves plain http (root
+// C3), where a Secure cookie would never come back.
 func (c codec) cookie(s *session) *http.Cookie {
-	// Not Secure: the build serves plain http on localhost (root C3).
-	return &http.Cookie{ //nolint:gosec // HttpOnly and SameSite are set; Secure would never reach http.
+	return &http.Cookie{ //nolint:gosec // HttpOnly and SameSite are set; Secure is, in production.
 		Name:     CookieName,
 		Value:    c.encode(s),
 		Path:     "/",
 		HttpOnly: true,
+		Secure:   c.secure,
 		SameSite: http.SameSiteLaxMode,
 	}
 }

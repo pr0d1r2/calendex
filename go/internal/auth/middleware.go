@@ -23,7 +23,7 @@ const (
 // session get 303 /login (auth:V2). The pass's cookie is the session's,
 // once anything in it changed.
 func (a *Auth) Gate(req web.Request) web.Pass {
-	s := a.codec.load(req.Cookie(CookieName))
+	s := a.codec.load(req.Cookie(CookieName), a.now())
 	ctx := web.WithCSRFToken(context.WithValue(req.Context(), sessionKey{}, s), s.CSRF)
 	pass := web.Pass{Context: ctx, Cookie: func() string {
 		if !s.dirty {
