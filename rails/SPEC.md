@@ -53,7 +53,7 @@ id|status|task|cites
 T1|x|scaffold app & gate rows (C5)|V2,V3,V4
 T2|x|waves: mail → auth → availability, calendar → slots → booking → reminder|V1
 T3|x|`cover_views`: ERB measured by ∀ spec, ⊥ view specs only (B4)|V2
-T4|.|integration row: specs vs running fake Google w/o WebMock (catches unrequired libs, calendar B1)|V1
+T4|x|integration row: specs vs running fake Google w/o WebMock (catches unrequired libs, calendar B1)|V1
 T5|x|flaky `show.html.erb` coverage (B4)|V2
 
 ## §B BUGS

@@ -342,6 +342,13 @@ push: Mapping<String, Config.Step> = new {
     glob = List("rails/**/*.rb", "rails/**/*.erb", "rails/**/*.yml", "rails/.rspec", "rails/Gemfile.lock", "fixtures/slots/*.json", "fixtures/questions/*.json")
     check = "command -v rm >/dev/null 2>&1 || { echo 'rspec: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v bundle >/dev/null 2>&1 || { echo 'rspec: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 spec packs/*/spec || { echo 'rspec: a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)' >&2; exit 1; }"
   }
+  ["rspec-integration"] {
+    glob = List("rails/**/*.rb", "rails/**/*.yml", "rails/Gemfile.lock", "rails/.rspec-integration", "fixtures/**/*.rs", "fixtures/Cargo.toml", "fixtures/Cargo.lock", "fixtures/google/*.json")
+    check = "command -v bundle >/dev/null 2>&1 || { echo 'rspec-integration: bundle is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd rails && bundle exec rspec -O .rspec-integration packs/*/integration || { echo 'rspec-integration: an integration spec failed against the running fake Google: an unrequired library, or a call the WebMock stubs let pass (rails T4, calendar B1)' >&2; exit 1; }"
+    env {
+      ["BUNDLE_WITHOUT"] = "test"
+    }
+  }
   ["phoenix-schema"] {
     glob = List("phoenix/priv/repo/**/*.exs", "phoenix/priv/repo/structure.sql")
     check = #"command -v rm >/dev/null 2>&1 || { echo 'phoenix-schema: rm is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v mix >/dev/null 2>&1 || { echo 'phoenix-schema: mix is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; command -v diff >/dev/null 2>&1 || { echo 'phoenix-schema: diff is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && export CALENDEX_DATABASE="calendex_phoenix_schema_check${CALENDEX_WORKER:-}" && rm -f tmp/structure-from-empty.sql && mix ecto.drop --quiet && mix ecto.create --quiet && mix ecto.migrate --quiet && mix ecto.dump --quiet -d tmp/structure-from-empty.sql && diff -u priv/repo/structure.sql tmp/structure-from-empty.sql || { echo 'phoenix-schema: migrating an empty database does not reproduce priv/repo/structure.sql; regenerate it with `mix ecto.dump` (phoenix C5, root V12)' >&2; exit 1; }"#

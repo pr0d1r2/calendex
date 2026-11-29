@@ -64,6 +64,11 @@ rails-schema|test|-|rails/db/**/*.rb|cd rails && rm -f tmp/schema-from-empty.rb 
 database-consistency|test|-|rails/**/*.rb|cd rails && export DATABASE_URL="postgres://postgres@localhost:5432/calendex_rails_consistency_check${CALENDEX_WORKER:-}" && bundle exec rails db:drop db:create db:schema:load >/dev/null && bundle exec database_consistency|-|SKIP_TEST_DATABASE=true|models and schema disagree (rails C5)
 eager-load|test|-|rails/**/*.rb, rails/config/**/*.yml, rails/Gemfile.lock, rails/packs/*/config/**/*.yml|cd rails && bundle exec rails runner 'Rails.application.eager_load!'|-|RAILS_ENV=production, BUNDLE_WITHOUT=development:test, CALENDEX_SECRET_KEY=eager-load-check|production does not eager-load without the development and test gems (rails C5)
 rspec|test|-|rails/**/*.rb, rails/**/*.erb, rails/**/*.yml, rails/.rspec, rails/Gemfile.lock, fixtures/slots/*.json, fixtures/questions/*.json|cd rails && rm -rf coverage && bundle exec rake 'parallel:setup[2]' >/dev/null && bundle exec parallel_rspec -n 2 spec packs/*/spec|-|-|a spec failed, or coverage fell under 100% lines, branches or methods or under a .simplecov_baseline.yml floor (rails V2)
+# Integration row (rails:T4): specs in packs/*/integration hit a fake Google
+# that spec/integration_helper.rb builds and starts on a free port, over real
+# HTTP, without WebMock or the test gem group, so a library the app uses
+# but never requires fails (calendar B1). Its own process: no SimpleCov.
+rspec-integration|test|-|rails/**/*.rb, rails/**/*.yml, rails/Gemfile.lock, rails/.rspec-integration, fixtures/**/*.rs, fixtures/Cargo.toml, fixtures/Cargo.lock, fixtures/google/*.json|cd rails && bundle exec rspec -O .rspec-integration packs/*/integration|-|BUNDLE_WITHOUT=test|an integration spec failed against the running fake Google: an unrequired library, or a call the WebMock stubs let pass (rails T4, calendar B1)
 #
 # rails rows not yet honest (rails C5), each for its reason:
 # TODO gemset-nix: rails C1 vendors Gemfile.lock through gemset.nix, but the
@@ -257,7 +262,7 @@ path:rails/packs/auth/config/**/*.yml|yamllint, rspec|-|-
 path:rails/packs/availability/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
 path:rails/packs/availability/config/**/*.rb|rubocop, packwerk-check, eager-load, rspec|-|-
 path:rails/packs/availability/config/**/*.yml|yamllint, rspec|-|-
-path:rails/packs/calendar/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
+path:rails/packs/calendar/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec, rspec-integration|-|-
 path:rails/packs/calendar/config/**/*.rb|rubocop, packwerk-check, eager-load, rspec|-|-
 path:rails/packs/calendar/config/**/*.yml|yamllint, rspec|-|-
 path:rails/packs/slots/app/**/*.rb|rubocop, reek, flog, flay, brakeman, packwerk-check, eager-load, rspec|-|-
@@ -269,6 +274,8 @@ path:rails/packs/reminder/config/**/*.rb|rubocop, packwerk-check, eager-load, rs
 path:rails/lib/**/*.rb|rubocop, reek, flog, flay, packwerk-check, rspec|-|-
 path:rails/db/schema.rb|rails-schema, database-consistency|-|-
 path:rails/db/**/*.rb|rubocop, rails-schema|-|-
+path:rails/packs/*/integration/**/*.rb|rubocop, packwerk-check, rspec-integration|-|-
+path:rails/spec/integration_helper.rb|rubocop, rspec-integration|-|-
 path:rails/**/*.rb|rubocop, packwerk-check, rspec|-|-
 path:rails/**/*.rake|rubocop, packwerk-check|-|-
 path:rails/**/*.erb|erb-lint, brakeman, packwerk-check, rspec|-|-
@@ -286,6 +293,7 @@ path:rails/Gemfile.lock|bundler-audit, licenses, brakeman|-|-
 path:rails/Rakefile|rubocop|-|-
 path:rails/config.ru|rubocop|-|-
 path:rails/.rspec|rspec|-|-
+path:rails/.rspec-integration|rspec-integration|-|-
 path:rails/.ruby-version|brakeman|-|-
 path:rails/config/brakeman.ignore|brakeman|-|-
 path:rails/app/javascript/**/*.js|-|-|Stimulus and Turbo bootstrap from their installers; no JS linter or runner without a Node build (rails C3), recorded as a TODO row above
