@@ -1,6 +1,7 @@
 package reminder
 
 import (
+	"calendex/internal/booking"
 	"calendex/internal/mail"
 	"calendex/internal/testdb"
 	"context"
@@ -8,6 +9,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 )
@@ -16,9 +18,12 @@ func TestTheReminderRunsOnItsOwnQueue(t *testing.T) {
 	t.Parallel()
 
 	const want = "reminder"
-	if (Args{}).Kind() != want || (Args{}).InsertOpts().Queue != want || Queue != want {
-		t.Fatalf("kind %q, opts %+v; want queue and kind reminder (rails reminder README)",
-			Args{}.Kind(), Args{}.InsertOpts())
+
+	opts := Args{}.InsertOpts()
+	if (Args{}).Kind() != want || opts.Queue != want || Queue != want || opts.MaxAttempts != 5 ||
+		!opts.UniqueOpts.ByArgs {
+		t.Fatalf("kind %q, opts %+v; want queue and kind reminder (rails reminder README), 5 attempts, "+
+			"one per booking and SEQUENCE (.:V8)", Args{}.Kind(), opts)
 	}
 }
 
@@ -48,6 +53,11 @@ func TestTheJobMailsNothingForAStaleBooking(t *testing.T) {
 			return Args{ID: bookingID}
 		},
 		"no booking": func(*world) Args { return Args{ID: missingID} },
+		"started (.:V8)": func(w *world) Args {
+			w.at(testStart)
+
+			return Args{ID: bookingID}
+		},
 		"gone before its mail is read": func(w *world) Args {
 			w.bookings.mailGone = true
 
@@ -115,10 +125,12 @@ func TestRiverRunsAQueuedReminderThroughTheRegisteredWorker(t *testing.T) {
 
 	t.Cleanup(func() { _ = jobs.Stop(context.Background()) })
 
-	err = w.r.Schedule(t.Context(), jobs, id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	inTx(t, pool, true, func(tx pgx.Tx) {
+		err := w.r.Schedule(t.Context(), tx, jobs, booking.Event{Name: booking.Booked, ID: id, StartAt: now.Add(Lead)})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
 
 	select {
 	case event := <-done:

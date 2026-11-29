@@ -16,26 +16,28 @@ import (
 	"github.com/riverqueue/river/rivertype"
 )
 
-// The event names of committed booking changes (rails booking README
-// Booking::EVENTS), each announced with the booking's id after commit.
+// The event names of booking changes (rails booking README
+// Booking::EVENTS), each announced inside the change's transaction.
 const (
 	Booked      = "booked.booking"
 	Rescheduled = "rescheduled.booking"
 	Cancelled   = "cancelled.booking"
 )
 
-// Event is one committed change: its name (Booked, Rescheduled,
-// Cancelled) and the booking's id, Rails' payload `{ id: }`.
+// Event is one change: its name (Booked, Rescheduled, Cancelled), the
+// booking's id, and its start (UTC) and SEQUENCE once changed.
 type Event struct {
-	Name string
-	ID   int64
+	Name     string
+	ID       int64
+	StartAt  time.Time
+	Sequence int
 }
 
-// Listener follows committed booking changes, so reminder can follow
-// bookings without booking knowing reminder (go/internal C1). An error
-// fails the request that made the change, after its commit, as a raising
-// Rails subscriber does.
-type Listener func(ctx context.Context, event Event) error
+// Listener follows booking changes inside the transaction that makes
+// them, so reminder can queue on tx without booking knowing reminder
+// (go/internal C1): what it queues commits with the change or not at all
+// (.:V8). An error rolls the change back and fails its request.
+type Listener func(ctx context.Context, tx pgx.Tx, event Event) error
 
 // DB is the database booking needs: queries, and transactions for a
 // booking change and its job together. *pgxpool.Pool and pgx.Tx are one.
@@ -99,15 +101,16 @@ func New(cfg Config, db DB, deps Deps) *Booking {
 	}
 }
 
-// Follow adds a listener for every committed change; call it at boot,
-// before serving.
+// Follow adds a listener for every change; call it at boot, before
+// serving.
 func (b *Booking) Follow(listener Listener) {
 	b.listeners = append(b.listeners, listener)
 }
 
 // Summary is a booking as the other nodes see it (rails booking README
 // Booking::Summary): times UTC (.:V4), TZ the booker's zone, CreatedAt
-// when it was booked and CancelledAt nil while active.
+// when it was booked, CancelledAt nil while active, Sequence the .ics
+// SEQUENCE (.:V7).
 type Summary struct {
 	ID          int64
 	EventTypeID int64
@@ -118,6 +121,7 @@ type Summary struct {
 	TZ          string
 	CreatedAt   time.Time
 	CancelledAt *time.Time
+	Sequence    int
 }
 
 // Active reports whether it is still on.
@@ -171,12 +175,12 @@ func (b *Booking) Mail(ctx context.Context, id int64) (mail.Booking, bool, error
 	return mailOf(rec, title, ""), true, nil
 }
 
-// announce tells every listener of a committed change.
-func (b *Booking) announce(ctx context.Context, name string, id int64) error {
+// announce tells every listener of a change, inside its transaction.
+func (b *Booking) announce(ctx context.Context, tx pgx.Tx, event Event) error {
 	errs := make([]error, 0, len(b.listeners))
 
 	for _, listener := range b.listeners {
-		errs = append(errs, listener(ctx, Event{Name: name, ID: id}))
+		errs = append(errs, listener(ctx, tx, event))
 	}
 
 	return errors.Join(errs...)
@@ -247,5 +251,6 @@ func summaryOf(row queries.UpcomingBookingsRow) Summary {
 	return Summary{
 		ID: row.ID, EventTypeID: row.EventTypeID, StartAt: row.StartAt, EndAt: row.EndAt,
 		Name: row.Name, Email: row.Email, TZ: row.Tz, CreatedAt: row.CreatedAt, CancelledAt: row.CancelledAt,
+		Sequence: int(row.Sequence),
 	}
 }

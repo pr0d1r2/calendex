@@ -25,6 +25,16 @@ func TestTheMagicLinkJobRunsOnItsOwnQueue(t *testing.T) {
 	}
 }
 
+// A link lives 15 minutes (.:V9): 5 attempts, River's backoff about 6
+// minutes in all, not River's default 25 that outlive it by days.
+func TestTheMagicLinkJobTriesFiveTimes(t *testing.T) {
+	t.Parallel()
+
+	if got := (MagicLinkArgs{}).InsertOpts().MaxAttempts; got != 5 {
+		t.Fatalf("MagicLinkArgs MaxAttempts = %d; want 5", got)
+	}
+}
+
 // auth:V1, .:V9: the owner's address, whatever its case or spaces.
 func TestTheJobMailsTheOwnerAnAbsoluteLinkOnTheLocalServer(t *testing.T) {
 	t.Parallel()

@@ -146,7 +146,7 @@ func (b *Booking) sync(ctx context.Context, kind mail.Kind, rec record, title st
 
 // keepEvent stores the inserted event's id and Meet link (.:V6).
 func (b *Booking) keepEvent(ctx context.Context, rec record) error {
-	err := queries.New(b.db).SetEvent(ctx, queries.SetEventParams{
+	_, err := queries.New(b.db).SetEvent(ctx, queries.SetEventParams{
 		GoogleEventID: rec.GoogleEventID, MeetUrl: rec.MeetURL, Now: b.now().UTC(), ID: rec.ID,
 	})
 	if err != nil {

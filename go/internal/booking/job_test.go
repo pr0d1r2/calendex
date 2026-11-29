@@ -267,7 +267,7 @@ func TestTheNoticeReportsWhatItCannotReadOrStore(t *testing.T) {
 	id, token := w.insert(w.offering, at(9, 0), adaEmail)
 	w.cal.event = &calendar.Event{ID: eventID}
 
-	w.b.db = failingExec{DB: w.db}
+	w.b.db = failingQuery{DB: w.db, match: "UPDATE bookings"}
 
 	err := w.work(w.notice(id, mail.Confirmation, token, 1))
 	if !errors.Is(err, errBoom) {

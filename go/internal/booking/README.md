@@ -16,10 +16,14 @@ neither said, and the places it reads Rails differently.
   `Mail(ctx, id)` → `(mail.Booking, found, error)` without the token
   link, `Upcoming(ctx, since, until)` → active `[]Summary` starting in
   `[since, until)` by start (Rails takes a Ruby range, either end), and
-  `Follow(Listener)`: `func(ctx, Event{Name, ID}) error`, names `Booked`,
-  `Rescheduled`, `Cancelled` = the Rails event strings, called after the
-  commit. A listener error answers 500 after the commit, as a raising
-  Rails subscriber would.
+  `Follow(Listener)`: `func(ctx, tx, Event{Name, ID, StartAt, Sequence})
+  error`, names `Booked`, `Rescheduled`, `Cancelled` = the Rails event
+  strings, called inside the change's transaction, before its commit, so
+  what a listener queues on `tx` (the reminder) commits with the change
+  or not at all (root V8). A listener error rolls the change back and
+  answers 500; until wave 28 listeners ran after the commit, where a
+  failed reminder insert answered 500 for a stored booking and the
+  reminder was lost (review).
 - Transactional enqueue: the booking (or cancel, or move) and its notice
   job are inserted in one transaction (`InsertTx`), so a refused insert
   queues nothing and a committed one always has its job. Rails commits
@@ -76,6 +80,11 @@ neither said, and the places it reads Rails differently.
 - Reschedule of a booking cancelled between the page's checks and the
   move moves nothing and answers 303 `/b/:token` (the move's `UPDATE`
   matches active rows only); Rails would move it.
+- SEQUENCE (root V7): `MoveBooking` sets `sequence = sequence + 1` and
+  returns it. The `UPDATE` locks the row, so a move racing another waits
+  for its commit and counts on from its SEQUENCE; the listeners get the
+  new one. `TestTwoRacingMovesNeverShareASequence` holds one move's
+  transaction open while a second waits, and reads 1 then 2.
 - `/:slug` is chi's `{slug:[a-z0-9-]+}`: static routes (`/up`, `/login`,
   `/admin`) win over it in chi's tree, and two-segment paths never reach
   it. No `_method` override: every booking form is a plain POST.

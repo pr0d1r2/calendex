@@ -183,7 +183,7 @@ func Wire(pool *pgxpool.Pool, getenv func(string) string) (Nodes, error) {
 		return Nodes{}, fmt.Errorf("jobs: %w", err)
 	}
 
-	// Reminder follows booking's committed changes; booking never names
+	// Reminder follows booking's changes in their transaction; booking never names
 	// reminder (go/internal C1, rails reminder README).
 	remind.Follow(n.Book, n.Jobs)
 

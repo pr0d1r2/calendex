@@ -7,6 +7,7 @@ import (
 	"calendex/internal/slots"
 	"calendex/internal/web"
 	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"time"
@@ -64,8 +65,6 @@ func (s *site) cancel(req web.Request) web.Reply {
 		return refusal
 	}
 
-	done := false
-
 	err := s.inTx(req.Context(), func(ctx context.Context, tx pgx.Tx) error {
 		rows, err := queries.New(tx).CancelBooking(ctx, queries.CancelBookingParams{
 			Now: s.now().UTC(), ID: rec.ID,
@@ -74,18 +73,21 @@ func (s *site) cancel(req web.Request) web.Reply {
 			return fmt.Errorf("booking: cancel: %w", err)
 		}
 
-		done = rows == 1
-		if !done {
-			return nil
+		if rows == 0 {
+			return nil // cancelled already: nothing changes.
 		}
 
-		return s.enqueue(ctx, tx, rec.ID, mail.Cancel, token)
-	})
-	if err == nil && !done {
-		return back(token)
-	}
+		err = s.enqueue(ctx, tx, rec.ID, mail.Cancel, token)
+		if err != nil {
+			return err
+		}
 
-	return s.changed(req, err, Cancelled, rec.ID, token)
+		return s.announce(ctx, tx, Event{
+			Name: Cancelled, ID: rec.ID, StartAt: rec.StartAt, Sequence: int(rec.Sequence),
+		})
+	})
+
+	return s.changed(err, token)
 }
 
 // movable is the booking of the {token}, its event type (switched off or
@@ -158,18 +160,15 @@ func (s *site) reschedule(req web.Request) web.Reply {
 		return refusal
 	}
 
-	moved, err := s.move(req.Context(), rec, start, token)
-	if err == nil && !moved {
-		return back(token)
-	}
+	_, err = s.move(req.Context(), rec, start, token)
 
-	return s.changed(req, err, Rescheduled, rec.ID, token)
+	return s.changed(err, token)
 }
 
-// move moves the booking to start, with its reschedule job, in one
-// transaction whose first statements lock the dates of its old and new
-// padded ranges (root B8); false when it was cancelled meanwhile and
-// nothing moved.
+// move moves the booking to start, with its reschedule job and what the
+// listeners queue (the reminder, .:V8), in one transaction whose first
+// statements lock the dates of its old and new padded ranges (root B8);
+// false when it was cancelled meanwhile and nothing moved.
 func (s *site) move(ctx context.Context, rec record, start time.Time, token string) (bool, error) {
 	moved := false
 	id := rec.ID
@@ -182,19 +181,25 @@ func (s *site) move(ctx context.Context, rec record, start time.Time, token stri
 			return err
 		}
 
-		rows, err := queries.New(tx).MoveBooking(ctx, queries.MoveBookingParams{
+		sequence, err := queries.New(tx).MoveBooking(ctx, queries.MoveBookingParams{
 			StartAt: start, Now: s.now().UTC(), ID: id,
 		})
+		if errors.Is(err, pgx.ErrNoRows) {
+			return nil // cancelled meanwhile: nothing moves.
+		}
+
 		if err != nil {
 			return fmt.Errorf("booking: move: %w", err)
 		}
 
-		moved = rows == 1
-		if !moved {
-			return nil // cancelled meanwhile: nothing moves.
+		moved = true
+
+		err = s.enqueue(ctx, tx, id, mail.Reschedule, token)
+		if err != nil {
+			return err
 		}
 
-		return s.enqueue(ctx, tx, id, mail.Reschedule, token)
+		return s.announce(ctx, tx, Event{Name: Rescheduled, ID: id, StartAt: start, Sequence: int(sequence)})
 	})
 
 	return moved, err

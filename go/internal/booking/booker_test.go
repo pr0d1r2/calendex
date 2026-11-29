@@ -247,32 +247,27 @@ func mustID(t *testing.T, w *world, loc string) int64 {
 	return rec.ID
 }
 
-func TestABookingIsAnnouncedAfterItsCommit(t *testing.T) {
+// .:V8: a listener runs inside the booking's transaction, so what it
+// queues (the reminder) commits with the booking or not at all.
+func TestABookingIsAnnouncedInsideItsTransaction(t *testing.T) {
 	w := newWorld(t)
-
-	var heard []Event
-
-	w.b.Follow(func(ctx context.Context, e Event) error {
-		if _, ok, _ := w.b.Find(ctx, e.ID); ok {
-			heard = append(heard, e)
-		}
-
-		return nil
-	})
+	heard := w.listen()
 
 	resp := newBrowser(t, w).post("/intro-30/bookings", bookForm(at(9, 0), adaEmail))
-	if len(heard) != 1 || heard[0] != (Event{Name: Booked, ID: mustID(t, w, resp.loc)}) {
-		t.Fatalf("heard %+v; want booked.booking with the stored id", heard)
+	want := Event{Name: Booked, ID: mustID(t, w, resp.loc), StartAt: at(9, 0)}
+
+	if len(*heard) != 1 || (*heard)[0] != want {
+		t.Fatalf("heard %+v; want %+v, read back through its transaction", *heard, want)
 	}
 }
 
-func TestAListenerFailingAnswers500AfterTheCommit(t *testing.T) {
+func TestAListenerFailingRollsTheBookingBackWith500(t *testing.T) {
 	w := newWorld(t)
-	w.b.Follow(func(context.Context, Event) error { return errBoom })
+	w.b.Follow(func(context.Context, pgx.Tx, Event) error { return errBoom })
 
 	resp := newBrowser(t, w).post("/intro-30/bookings", bookForm(at(9, 0), adaEmail))
-	if resp.code != http.StatusInternalServerError || w.count() != 1 {
-		t.Fatalf("POST with a failing listener = %d, %d stored; want 500 after the commit", resp.code, w.count())
+	if resp.code != http.StatusInternalServerError || w.count() != 0 {
+		t.Fatalf("POST with a failing listener = %d, %d stored; want 500, nothing kept (.:V8)", resp.code, w.count())
 	}
 }
 

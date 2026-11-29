@@ -11,6 +11,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+	"github.com/jackc/pgx/v5/pgxpool"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 	"github.com/riverqueue/river/rivertype"
@@ -28,7 +30,14 @@ const (
 	missingID   = int64(0)
 )
 
-var errBoom = errors.New("boom")
+// changeTx stands for the transaction of the booking change a listener
+// is told of; the fakes only check it is the one handed on.
+type changeTx struct{ pgx.Tx }
+
+var (
+	errBoom      = errors.New("boom")
+	errOutsideTx = errors.New("queued outside the change's transaction")
+)
 
 // fakeBookings is the booking node as reminder reads it: one booking per
 // id, moved and cancelled as booking does, or an error per call.
@@ -81,12 +90,16 @@ func (f *fakeBookings) Follow(listener booking.Listener) {
 	f.listeners = append(f.listeners, listener)
 }
 
-// announce tells every listener of a committed change, as booking does.
+// announce tells every listener of a change in its transaction, with the
+// booking's start and SEQUENCE, as booking does.
 func (f *fakeBookings) announce(t *testing.T, name string) {
 	t.Helper()
 
+	b := f.bookings[bookingID]
+	event := booking.Event{Name: name, ID: bookingID, StartAt: b.start, Sequence: b.sequence}
+
 	for _, listener := range f.listeners {
-		err := listener(t.Context(), booking.Event{Name: name, ID: bookingID})
+		err := listener(t.Context(), changeTx{}, event)
 		if err != nil {
 			t.Fatal(name, err)
 		}
@@ -146,17 +159,22 @@ type queued struct {
 	at   time.Time
 }
 
-// fakeJobs records each insert, or answers err.
+// fakeJobs records each insert made in the change's transaction, or
+// answers err.
 type fakeJobs struct {
 	queued []queued
 	err    error
 }
 
-func (f *fakeJobs) Insert(_ context.Context, args river.JobArgs, opts *river.InsertOpts) (
+func (f *fakeJobs) InsertTx(_ context.Context, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) (
 	*rivertype.JobInsertResult, error,
 ) {
 	if f.err != nil {
 		return nil, f.err
+	}
+
+	if tx != (changeTx{}) {
+		return nil, errOutsideTx
 	}
 
 	reminder, _ := args.(Args)
@@ -198,11 +216,14 @@ func (w *world) at(now time.Time) {
 	w.r.now = func() time.Time { return now }
 }
 
-// schedule runs Schedule for id or fails the test.
-func (w *world) schedule(id int64) {
+// schedule runs Schedule for the world's booking as booked, or fails
+// the test.
+func (w *world) schedule() {
 	w.t.Helper()
 
-	err := w.r.Schedule(w.t.Context(), w.jobs, id)
+	err := w.r.Schedule(w.t.Context(), changeTx{}, w.jobs, booking.Event{
+		Name: booking.Booked, ID: bookingID, StartAt: testStart,
+	})
 	if err != nil {
 		w.t.Fatal(err)
 	}
@@ -256,7 +277,7 @@ func TestScheduleQueuesTheReminderAtStartLessTwentyFourHours(t *testing.T) {
 	t.Parallel()
 
 	w := newWorld(t)
-	w.schedule(bookingID)
+	w.schedule()
 	w.wantQueued(Args{ID: bookingID}, testStart.Add(-24*time.Hour))
 }
 
@@ -265,7 +286,7 @@ func TestScheduleQueuesOneForABookingMadeExactlyTwentyFourHoursAhead(t *testing.
 
 	w := newWorld(t)
 	w.at(testStart.Add(-24 * time.Hour))
-	w.schedule(bookingID)
+	w.schedule()
 	w.wantQueued(Args{ID: bookingID}, testStart.Add(-24*time.Hour))
 }
 
@@ -274,52 +295,19 @@ func TestScheduleQueuesNothingForABookingMadeLessThanTwentyFourHoursAhead(t *tes
 
 	w := newWorld(t)
 	w.at(testStart.Add(-23 * time.Hour))
-	w.schedule(bookingID)
+	w.schedule()
 	w.wantNone()
 }
 
-func TestScheduleQueuesNothingForACancelledBooking(t *testing.T) {
+func TestScheduleReportsAFailedQueue(t *testing.T) {
 	t.Parallel()
 
 	w := newWorld(t)
-	w.bookings.cancel()
-	w.schedule(bookingID)
-	w.wantNone()
-}
+	w.jobs.err = errBoom
 
-func TestScheduleQueuesNothingForNoBooking(t *testing.T) {
-	t.Parallel()
-
-	w := newWorld(t)
-	w.schedule(missingID)
-	w.wantNone()
-}
-
-func TestScheduleQueuesNothingForABookingGoneBeforeItsMailIsRead(t *testing.T) {
-	t.Parallel()
-
-	w := newWorld(t)
-	w.bookings.mailGone = true
-	w.schedule(bookingID)
-	w.wantNone()
-}
-
-func TestScheduleReportsEachFailingStep(t *testing.T) {
-	t.Parallel()
-
-	cases := map[string]func(*world){
-		"reminder: find: boom":  func(w *world) { w.bookings.findErr = errBoom },
-		"reminder: read: boom":  func(w *world) { w.bookings.mailErr = errBoom },
-		"reminder: queue: boom": func(w *world) { w.jobs.err = errBoom },
-	}
-	for want, breaks := range cases {
-		w := newWorld(t)
-		breaks(w)
-
-		err := w.r.Schedule(t.Context(), w.jobs, bookingID)
-		if !errors.Is(err, errBoom) || err.Error() != want {
-			t.Errorf("Schedule() = %v; want %q", err, want)
-		}
+	err := w.r.Schedule(t.Context(), changeTx{}, w.jobs, booking.Event{ID: bookingID, StartAt: testStart})
+	if !errors.Is(err, errBoom) || err.Error() != "reminder: queue: boom" {
+		t.Errorf("Schedule() = %v; want reminder: queue: boom", err)
 	}
 }
 
@@ -413,7 +401,9 @@ func TestEndToEndMailsNothingAfterACancel(t *testing.T) {
 	}
 }
 
-func TestScheduleQueuesARiverJobOnTheReminderQueueAtItsTime(t *testing.T) {
+// .:V8: the reminder rides the change's transaction (a rolled-back
+// change queues none) and is one per booking and SEQUENCE.
+func TestScheduleQueuesOneRiverJobPerBookingAndSequenceInTheTransaction(t *testing.T) {
 	t.Parallel()
 
 	pool, _ := testdb.Pool(t)
@@ -427,11 +417,25 @@ func TestScheduleQueuesARiverJobOnTheReminderQueueAtItsTime(t *testing.T) {
 	start := time.Date(2040, 1, 7, 9, 0, 0, 0, time.UTC)
 	id := int64(4040)
 	w := newWorld(t)
-	w.bookings.bookings[id] = &booked{start: start, sequence: 3}
+	event := booking.Event{Name: booking.Rescheduled, ID: id, StartAt: start, Sequence: 3}
 
-	err = w.r.Schedule(t.Context(), jobs, id)
-	if err != nil {
-		t.Fatal(err)
+	inTx(t, pool, false, func(tx pgx.Tx) { _ = w.r.Schedule(t.Context(), tx, jobs, event) })
+
+	for range 2 {
+		inTx(t, pool, true, func(tx pgx.Tx) {
+			err := w.r.Schedule(t.Context(), tx, jobs, event)
+			if err != nil {
+				t.Fatal(err)
+			}
+		})
+	}
+
+	var count int
+
+	_ = pool.QueryRow(t.Context(), `SELECT count(*) FROM river_job WHERE kind = 'reminder'
+		AND (args->>'id')::bigint = $1`, id).Scan(&count)
+	if count != 1 {
+		t.Fatalf("%d reminder jobs after a rolled-back change and two queued; want 1", count)
 	}
 
 	var (
@@ -454,5 +458,26 @@ func TestScheduleQueuesARiverJobOnTheReminderQueueAtItsTime(t *testing.T) {
 	if err != nil || queue != Queue || kind != Queue || !at.Equal(start.Add(-Lead)) || args != want {
 		t.Fatalf("river_job %s %s at %v args %s (%v); want reminder at start - 24 h with id and SEQUENCE",
 			queue, kind, at, raw, err)
+	}
+}
+
+// inTx runs fn in a transaction on pool, committed or rolled back.
+func inTx(t *testing.T, pool *pgxpool.Pool, commit bool, fn func(pgx.Tx)) {
+	t.Helper()
+
+	tx, err := pool.Begin(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = tx.Rollback(context.Background()) }()
+
+	fn(tx)
+
+	if commit {
+		err = tx.Commit(t.Context())
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 }

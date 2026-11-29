@@ -1,7 +1,9 @@
 package booking
 
 import (
+	"calendex/internal/booking/queries"
 	"calendex/internal/mail"
+	"context"
 	"net/http"
 	"net/url"
 	"testing"
@@ -107,7 +109,7 @@ func TestCancelCancelsQueuesTheNoticeAndAnswers303(t *testing.T) {
 
 	w.queuedOne(mail.Cancel, id, token)
 
-	if len(*heard) != 1 || (*heard)[0] != (Event{Name: Cancelled, ID: id}) {
+	if len(*heard) != 1 || (*heard)[0] != (Event{Name: Cancelled, ID: id, StartAt: at(9, 0)}) {
 		t.Fatalf("heard %+v; want cancelled.booking", *heard)
 	}
 }
@@ -252,7 +254,7 @@ func TestRescheduleMovesTheBooking303SequencePlusOne(t *testing.T) {
 
 	w.queuedOne(mail.Reschedule, id, token)
 
-	if len(*heard) != 1 || (*heard)[0] != (Event{Name: Rescheduled, ID: id}) {
+	if len(*heard) != 1 || (*heard)[0] != (Event{Name: Rescheduled, ID: id, StartAt: at(11, 0), Sequence: 1}) {
 		t.Fatalf("heard %+v; want rescheduled.booking", *heard)
 	}
 }
@@ -341,9 +343,48 @@ func TestRescheduleAnswers500WhenItCannotMove(t *testing.T) {
 
 	w.jobs.err = nil
 
-	w.b.db = failingExec{DB: w.db, match: "UPDATE bookings"}
+	w.b.db = failingQuery{DB: w.db, match: "UPDATE bookings"}
 
 	if resp := b.post("/b/"+token+"/reschedule", form); resp.code != http.StatusInternalServerError {
 		t.Errorf("POST reschedule with the update failing = %d; want 500", resp.code)
+	}
+}
+
+// .:V7: SEQUENCE + 1 comes from the row the move locked, so a move that
+// races another waits for it and counts on from its SEQUENCE: two moves
+// never share one.
+func TestTwoRacingMovesNeverShareASequence(t *testing.T) {
+	w, pool := committed(t)
+	id, _ := w.insert(w.offering, at(9, 0), adaEmail)
+	ctx := t.Context()
+
+	first, err := pool.Begin(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = first.Rollback(context.Background()) }()
+
+	one, err := queries.New(first).MoveBooking(ctx, queries.MoveBookingParams{StartAt: at(10, 0), Now: testNow, ID: id})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	second := make(chan int32, 1)
+
+	go func() {
+		seq, _ := queries.New(pool).MoveBooking(ctx, queries.MoveBookingParams{StartAt: at(11, 0), Now: testNow, ID: id})
+		second <- seq
+	}()
+
+	time.Sleep(100 * time.Millisecond) // the second move now waits on the row lock.
+
+	err = first.Commit(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if two := <-second; one != 1 || two != 2 || w.record(id).Sequence != 2 {
+		t.Fatalf("racing moves answered SEQUENCE %d and %d; want 1 then 2 (.:V7)", one, two)
 	}
 }
