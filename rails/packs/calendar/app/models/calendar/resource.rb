@@ -12,10 +12,13 @@ module Calendar
       { timeMin: range.begin.utc.iso8601, timeMax: range.end.utc.iso8601, items: [{ id: 'primary' }] }
     end
 
-    # The primary calendar's busy list of a freeBusy answer, as UTC ranges.
+    # The primary calendar's busy list of a freeBusy answer, as UTC ranges;
+    # Calendar::Error when it is malformed (.:V5).
     def busy(json)
-      json.dig('calendars', 'primary', 'busy').to_a.map do |busy|
-        ::Time.iso8601(busy['start'])...::Time.iso8601(busy['end'])
+      ::Calendar::Error.wrapping do
+        json.dig('calendars', 'primary', 'busy').to_a.map do |busy|
+          ::Time.iso8601(busy['start'])...::Time.iso8601(busy['end'])
+        end
       end
     end
 

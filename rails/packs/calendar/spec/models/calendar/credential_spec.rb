@@ -39,6 +39,16 @@ require_relative '../../support/google'
         .to(eq(['1//fake-refresh-token', 'ya29.fake-access-token', 3599.seconds.from_now]))
     end
 
+    it 'raises Calendar::Error for a token without expires_in, storing nothing' do
+      expect { described_class.store!(token.except('expires_in')) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
+
+    it 'raises Calendar::Error for a token without an access token' do
+      expect { described_class.store!(token.except('access_token')) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
+
     it 'replaces an earlier credential, so one row remains' do
       create(:calendar_credential, access_token: 'old')
       described_class.store!(token)
@@ -54,6 +64,16 @@ require_relative '../../support/google'
       credential.renew(token)
       expect([credential.reload.access_token, credential.expires_at])
         .to(eq(['ya29.fake-access-token', 3599.seconds.from_now]))
+    end
+
+    it 'raises Calendar::Error for a non-numeric expires_in (.:V6)' do
+      expect { credential.renew(token.merge(expires_in: 'soon').stringify_keys) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
+
+    it 'raises Calendar::Error for a token without an access token' do
+      expect { credential.renew(token.except('access_token')) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
     end
 
     it 'takes a new refresh token when Google sends one' do

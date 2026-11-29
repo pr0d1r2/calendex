@@ -10,6 +10,10 @@ module Calendar
     EVENTS = '/calendars/primary/events'
     public_constant :EVENTS
 
+    # Statuses of a delete whose event is gone: done, not failed (.:V6).
+    GONE = [404, 410].freeze
+    public_constant :GONE
+
     def initialize(credential)
       @credential = credential
     end
@@ -30,19 +34,24 @@ module Calendar
       ::Calendar::Event.from(call(:patch, path(id), ::Calendar::Resource.event(invite)))
     end
 
-    # Deletes the event (.:V7).
+    # Deletes the event (.:V7); one Google no longer has, 404 or 410, is
+    # deleted already (.:V6). Answers nil.
     def delete_event(id)
-      call(:delete, path(id))
+      reply = exchange(:delete, path(id))
+      reply.json! if ::Calendar::Api::GONE.exclude?(reply.status)
       nil
     end
 
     private
 
     # The 2xx JSON of a call, refreshing once on 401.
-    def call(verb, path, body = nil)
+    def call(verb, path, body = nil) = exchange(verb, path, body).json!
+
+    # The Reply of a call, refreshing once on 401.
+    def exchange(verb, path, body = nil)
       request = ::Calendar::Http.json(verb, "#{::Rails.configuration.x.calendar.api_base}/calendar/v3#{path}", body)
       reply = attempt(request)
-      (reply.status == 401 ? refreshed(request) : reply).json!
+      reply.status == 401 ? refreshed(request) : reply
     end
 
     # The request again after one refresh of the access token.
