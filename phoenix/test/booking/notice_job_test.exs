@@ -90,6 +90,22 @@ defmodule Calendex.Booking.NoticeJobTest do
       assert hd(bodies()) =~ meet
     end
 
+    # booking B4: a mail failure after the insert makes Oban run the whole
+    # job again; the retry must not insert a second event.
+    test "a retried confirmation inserts nothing again, mailing the kept Meet link", %{
+      booking: booking
+    } do
+      booking
+      |> Ecto.Changeset.change(
+        google_event_id: "fakeevent0000000000000000",
+        meet_url: "https://meet.example/kept"
+      )
+      |> Repo.update!()
+
+      assert run(booking, "confirmation", 2) == :ok
+      assert hd(bodies()) =~ "https://meet.example/kept"
+    end
+
     test "retries an insert failure, mailing nothing yet", %{booking: booking, bypass: bypass} do
       Bypass.expect_once(bypass, "POST", @events, &Google.reply(&1, "error-500", 500))
       assert {:error, %Calendex.Calendar.Error{}} = run(booking, "confirmation")

@@ -13,6 +13,9 @@ defmodule Calendex.Booking.CalendarSync do
 
   @doc "Brings the owner's calendar in line with the booking for that notice kind."
   @spec sync(Record.t(), String.t()) :: :ok | {:error, Exception.t()}
+  # A retry after a failed mail finds the event already inserted (B4).
+  def sync(%Record{google_event_id: id}, "confirmation") when is_binary(id), do: :ok
+
   def sync(%Record{} = booking, "confirmation") do
     booking
     |> Views.invite()
