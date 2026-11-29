@@ -3,7 +3,8 @@
 # SPDX-License-Identifier: MIT
 # The mail pack's public API (mail §I). Its namespace is `Mailing`, since
 # the mail gem owns `::Mail`. Delivery is synchronous: the callers send
-# from their own jobs (.:V6, .:V8) or, for the magic link, the request.
+# from their own jobs, Booking::NoticeJob and Reminder::ReminderJob
+# (.:V6, .:V8), and Auth::MagicLinkJob for the magic link.
 module Mailing
   BOOKING_KINDS = %i[confirmation reschedule cancel reminder].freeze
   public_constant :BOOKING_KINDS

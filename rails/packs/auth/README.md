@@ -16,7 +16,9 @@ chose where it was silent.
 - Session: the stack's signed cookie holding only the owner flag; no
   session table. Login and logout both reset the session; POST `/logout`
   answers `303 /login` with or without a session.
-- CSRF refusal is the stack default (Rails 422). The `<meta
+- CSRF refusal answers `403` in every build (root V11, B1); Rails maps
+  `InvalidAuthenticityToken` to it in `config/initializers/auth.rb`,
+  where its default is 422. The `<meta
   name="csrf-token">` value sent as `X-CSRF-Token` must be accepted.
 - Element ids: `login-form`, field `email`, `logout-form` (on every admin
   page).

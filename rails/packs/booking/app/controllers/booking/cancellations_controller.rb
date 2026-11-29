@@ -3,21 +3,13 @@
 # SPDX-License-Identifier: MIT
 module Booking
   # POST /b/:token/cancel (root §I): cancels, 303 /b/:token. The calendar
-  # event is deleted and METHOD:CANCEL mailed by NoticeJob (.:V7). A second
-  # cancel changes nothing and mails nothing.
+  # event is deleted and METHOD:CANCEL mailed by NoticeJob, queued with the
+  # cancel (.:V6, .:V7). A second cancel changes nothing and mails nothing.
   class CancellationsController < ::Booking::TokenController
-    # Cancels the booking.
+    # Cancels the booking and announces it.
     def create
-      notify if booking.cancel
+      ::Booking.announce(:cancelled, booking) if booking.cancel(params[:token])
       back
-    end
-
-    private
-
-    # Queues the calendar delete and cancel mail, and announces it.
-    def notify
-      ::Booking::NoticeJob.perform_later(booking.id, 'cancel', ::Booking::Token.seal(params[:token]))
-      ::Booking.announce(:cancelled, booking)
     end
   end
 end

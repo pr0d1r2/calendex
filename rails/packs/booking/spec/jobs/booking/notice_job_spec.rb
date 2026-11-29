@@ -50,7 +50,7 @@ require_relative '../../support/booking'
   end
 
   it 'mails nothing for a booking cancelled before it ran' do
-    booking.cancel
+    booking.cancel('raw-token')
     run('confirmation')
     expect(deliveries).to(be_empty)
   end

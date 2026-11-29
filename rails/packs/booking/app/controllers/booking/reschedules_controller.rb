@@ -6,8 +6,10 @@ module Booking
   # its own slot counted free; POST with `start_at`: 303 /b/:token, 409 when
   # not free (booking:V2) or taken meanwhile (booking:V1), 422 for a start
   # that is not ISO 8601, 503 when the fake Google fails (.:V5). Same UID,
-  # SEQUENCE + 1; NoticeJob moves the event and mails (.:V7). A cancelled
-  # booking cannot move: both answer 303 /b/:token.
+  # SEQUENCE + 1; NoticeJob, queued with the move, moves the event and
+  # mails (.:V6, .:V7). A cancelled booking cannot move, even when the
+  # cancel commits while this request runs: both answer 303 /b/:token
+  # (.:V9).
   class ReschedulesController < ::Booking::TokenController
     before_action :find_offering, :still_active
 
@@ -39,13 +41,7 @@ module Booking
     def move(start_at)
       return taken unless ::Booking::Openings.new(offering, booking.tz, except: booking.id).free?(start_at)
 
-      booking.move_to(start_at)
-      moved
-    end
-
-    def moved
-      ::Booking::NoticeJob.perform_later(booking.id, 'reschedule', ::Booking::Token.seal(params[:token]))
-      ::Booking.announce(:rescheduled, booking)
+      ::Booking.announce(:rescheduled, booking) if booking.move_to(start_at, params[:token])
       back
     end
   end

@@ -37,7 +37,7 @@ require_relative '../../support/booking'
       expect(::Booking::Booking.sole.token_sha256).to(eq(::Digest::SHA256.hexdigest(token)))
     end
 
-    it 'queues the confirmation after the commit, the token sealed (.:V6)' do
+    it 'queues the confirmation with the booking, the token sealed (.:V6)' do
       book
       sealed = satisfy { |value| ::BookingSpec.sealed?(value, token) }
       expect(::Booking::NoticeJob).to(have_been_enqueued.with(::Booking::Booking.sole.id, 'confirmation', sealed))
@@ -91,6 +91,13 @@ require_relative '../../support/booking'
       expect(response).to(have_http_status(:conflict))
     end
 
+    it 'queues no notice when the constraint refuses the insert (.:V6)' do
+      ::BookingSpec.book(offering, start)
+      allow(::Booking::Openings).to(receive(:new).and_return(instance_double(::Booking::Openings, free?: true)))
+      book
+      expect(enqueued_jobs).to(eq([]))
+    end
+
     it 'is 409, not 500, when every try of the insert deadlocks (40P01, booking B2)' do
       allow(::Booking::Booking).to(receive(:create!).and_raise(::ActiveRecord::Deadlocked, 'deadlock detected'))
       book
@@ -129,9 +136,9 @@ require_relative '../../support/booking'
         ::ActionController::Base.allow_forgery_protection = false
       end
 
-      it 'refuses a POST without a token and books nothing' do
+      it 'refuses a POST without a token with 403 and books nothing' do
         book
-        expect([response.status, ::Booking::Booking.count]).to(eq([422, 0]))
+        expect([response.status, ::Booking::Booking.count]).to(eq([403, 0]))
       end
     end
   end

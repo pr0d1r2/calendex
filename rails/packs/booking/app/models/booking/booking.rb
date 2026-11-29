@@ -7,6 +7,8 @@ module Booking
   # range overlaps another's (.:V2); callers rescue
   # ActiveRecord::ExclusionViolation as "slot taken" (booking:V1), and
   # ActiveRecord::Deadlocked once a write deadlocked on every try (B2).
+  # Each write queues its NoticeJob in its own transaction (.:V6, B6):
+  # Solid Queue shares this connection, so both commit or neither does.
   class Booking < ::ApplicationRecord
     # Tries of a write PostgreSQL aborts with 40P01 before it is taken (B2).
     TRIES = 3
@@ -31,14 +33,26 @@ module Booking
     # slot computation must keep free (.:V3).
     scope :near, ->(range) { active.where('start_at < ? AND end_at > ?', range.end + 1.day, range.begin - 1.day) }
 
-    # Books the offering for a valid Booking::Request: [booking, raw token].
-    # Raises ActiveRecord::ExclusionViolation when the slot was taken.
+    # Books the offering for a valid Booking::Request, its confirmation
+    # queued in the same transaction: [booking, raw token]. Raises
+    # ActiveRecord::ExclusionViolation when the slot was taken.
     def self.book!(offering, request)
       token = ::Booking::Token.generate
       fields = { **times(offering, request.start_time), **request.to_attributes, event_type_id: offering.id }
       range = (fields[:start_at] - fields[:buffer_before])...(fields[:end_at] + fields[:buffer_after])
-      [locked(range) { create!(**fields, token_sha256: ::Booking::Token.digest(token)) }, token]
+      [locked(range) { place(fields, token) }, token]
     end
+
+    # Inside the booking's transaction: inserts the row, keeping only the
+    # token's digest (.:V9), and queues its confirmation (.:V6).
+    def self.place(fields, token)
+      create!(**fields, token_sha256: ::Booking::Token.digest(token)).queue_notice('confirmation', token)
+    end
+
+    # The booking with that id, row-locked, while it is active; nil once a
+    # cancel committed (.:V9, B5). Go's MoveBooking has the same guard,
+    # `AND cancelled_at IS NULL`; the lock waits out a cancel in flight.
+    def self.movable(id:) = active.lock.find_by(id:)
 
     # Runs the write in a transaction whose first statements take the
     # advisory lock of every date the ranges touch (LOCK_SQL), retried as
@@ -90,16 +104,47 @@ module Booking
     # Whether its start has passed: the token is gone (.:V9, booking:V4).
     def started?(now = ::Time.current) = start_at <= now
 
-    # Cancels it: true for the one call that did, under a row lock, false
-    # for every later or concurrent one.
-    def cancel = with_lock { !cancelled? && update!(cancelled_at: ::Time.current) }
+    # Cancels it, its cancel notice queued in the same transaction (.:V6):
+    # true for the one call that did, under a row lock, false for every
+    # later or concurrent one. The raw token goes sealed into the job.
+    def cancel(token)
+      with_lock do
+        next false if cancelled?
+
+        update!(cancelled_at: ::Time.current)
+        queue_notice('cancel', token).present?
+      end
+    end
 
     # Moves it to start at that time, same length and buffers, SEQUENCE + 1
-    # (.:V7). Raises ActiveRecord::ExclusionViolation when taken.
-    def move_to(start_at)
-      fields = { start_at:, end_at: start_at + (end_at - self.start_at), sequence: sequence + 1 }
-      moved = (start_at - buffer_before)...(fields[:end_at] + buffer_after)
-      self.class.locked(padded, moved) { update!(**fields) }
+    # (.:V7), its reschedule notice queued in the same transaction (.:V6):
+    # true, or false when a cancel committed since it was read, nothing
+    # moved or queued (.:V9, B5). Raises ActiveRecord::ExclusionViolation
+    # when taken.
+    def move_to(start_at, token)
+      end_at = start_at + (self.end_at - self.start_at)
+      range = (start_at - buffer_before)...(end_at + buffer_after)
+      moved = self.class.locked(padded, range) { shifted?(start_at, end_at, token) }
+      reload && moved
+    end
+
+    # Queues the NoticeJob of that kind, the raw token sealed (.:V9), in
+    # the caller's transaction: self.
+    def queue_notice(kind, token)
+      ::Booking::NoticeJob.perform_later(id, kind, ::Booking::Token.seal(token))
+      self
+    end
+
+    private
+
+    # Inside the move's transaction: moves the row while it is active and
+    # queues its reschedule notice; whether it did.
+    def shifted?(start_at, end_at, token)
+      row = self.class.movable(id:)
+      return false unless row
+
+      row.update!(start_at:, end_at:, sequence: row.sequence + 1)
+      row.queue_notice('reschedule', token).present?
     end
   end
 end

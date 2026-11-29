@@ -17,6 +17,10 @@ module Booking
 
     queue_as :booking_notice
 
+    # Queued inside the writer's transaction, never deferred to its commit
+    # (.:V6, B6): a committed booking change always has its job.
+    self.enqueue_after_transaction_commit = false
+
     retry_on ::Calendar::Error, attempts: 5, wait: ->(executions) { 2**executions } do |job, _error|
       job.notify
     end

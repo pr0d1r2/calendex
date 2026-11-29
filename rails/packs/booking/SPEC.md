@@ -20,37 +20,39 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 ## §C CONSTRAINTS
 
-- C1: form `booking-form`, slot = submit `start_at`; token ✗ → 404, started → 410, cancelled → reschedule 303; `NoticeJob(id, kind, sealed token)`; README.
+- C1: form `booking-form`, slot = submit `start_at`; token ✗ → 404; job args & rest: README.
 
 ## §I INTERFACES
 
-- http: GET `/` & `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel, reschedule, `/admin` list (`.:§I`).
-- table: `bookings` (columns: `rails/db/schema.rb`) + `.:V2` constraint.
-- job: insert event, confirm (V3).
+- http: booker pages, cancel, reschedule, `/admin` list (`.:§I`).
+- table: `bookings` (`rails/db/schema.rb`) + `.:V2` constraint.
+- job: NoticeJob (V3).
 
 ## §V INVARIANTS
 
-V1: exclusion violation ∨ 40P01 × 3 → 409, ⊥ 500 (`.:V2`).
-V2: booking POST re-reads busy & recomputes slot; slot ∉ result → 409.
-V3: confirmation only after event-insert job, retries per `.:V6`.
-V4: token after start → 410 (`.:V9`).
+V1: 23P01 ∨ 40P01 × 3 → 409, ⊥ 500 (`.:V2`).
+V2: POST re-reads busy, recomputes slot; ∉ → 409.
+V3: write & NoticeJob 1 txn; insert, confirm, retries per `.:V6`.
+V4: token after start → 410; cancelled ⊥ moved, even mid-request → 303 (`.:V9`).
 
 ## §T TASKS
 
 | id | scope | tasks | done-when |
 |----|-------|-------|-----------|
-| M2 | booking node | T1-T4 | ∀ V green, coverage floor held |
+| M2 | booking node | T1-T4 | ∀ V green, coverage held |
 
 id|status|task|cites
 T1|x|slot page & booking POST|V1,V2
-T2|x|event-insert job & confirmation|V3
+T2|x|notice job|V3
 T3|x|cancel & reschedule|V4
 T4|x|admin bookings list|-
 
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|.:V2 tstzrange(timestamptz - interval) STABLE, PG refuses EXCLUDE|UTC timestamp + tsrange (V2)
-B2|2026-11-22|HTTP race 49 × 500: 40P01 in exclusion check|retry ≤ 3 → 409 (V1)
+B1|2026-11-22|.:V2 tstzrange ⊥ IMMUTABLE in EXCLUDE|tsrange on UTC (V2)
+B2|2026-11-22|HTTP race: 40P01 → 500|retry ≤ 3 → 409 (V1)
 B3|2026-11-22|root B8|day locks
-B4|2026-11-29|spec order flake: fresh conn → Rails void-type lookup between locks|spec skips SCHEMA
+B4|2026-11-29|spec flake: void-type lookup mid-locks|skip SCHEMA
+B5|2026-11-29|move by id moved cancelled|`cancelled_at IS NULL` (V4)
+B6|2026-11-29|job after commit|in txn (V3)

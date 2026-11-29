@@ -5,8 +5,9 @@ module Booking
   # POST /:slug/bookings (root §I): 303 /b/:token, 409 when the slot is not
   # free now (booking:V2) or another POST took it first (exclusion
   # constraint, booking:V1, .:V2), 422 for invalid fields, 503 when the
-  # fake Google cannot say what is busy (.:V5). The booking commits first;
-  # NoticeJob inserts the event and confirms after (.:V6).
+  # fake Google cannot say what is busy (.:V5). The booking and its
+  # NoticeJob commit together; the job inserts the event and confirms
+  # after (.:V6).
   class BookingsController < ::Booking::PageController
     # Books the slot for the booker.
     def create
@@ -28,10 +29,9 @@ module Booking
       confirm(*::Booking::Booking.book!(offering, form))
     end
 
-    # Queues the event insert and confirmation; the token only in the
-    # Location and, sealed, the job (.:V9).
+    # Announces the committed booking; the token only in the Location and,
+    # sealed, the job (.:V9).
     def confirm(booking, token)
-      ::Booking::NoticeJob.perform_later(booking.id, 'confirmation', ::Booking::Token.seal(token))
       ::Booking.announce(:booked, booking)
       redirect_to(booking_path(token), status: :see_other)
     end

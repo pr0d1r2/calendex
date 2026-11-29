@@ -81,8 +81,12 @@ serve the same booker pages and hold the same rows.
   (`LockBookingDay`).
 - Cancel is idempotent: a second cancel answers 303 and sends nothing. A
   cancelled booking cannot be rescheduled: GET and POST reschedule answer
-  `303 /b/:token`. A reschedule keeps the booking's length and buffers and
-  adds 1 to `sequence`.
+  `303 /b/:token`, also when the cancel commits while the reschedule
+  request runs (root V9, B5): the move re-reads the row under its locks
+  with `cancelled_at IS NULL` (Rails `Booking::Booking.movable`, Go
+  `MoveBooking`) and, finding none, moves and queues nothing. A
+  reschedule keeps the booking's length and buffers and adds 1 to
+  `sequence`.
 - `/admin`: `#admin-nav`, `#logout-form`, table `#bookings` with rows
   `#booking-<id>` (time in the owner's zone, event type, name and email,
   `Booked` or `Cancelled`) for bookings ending today or later, by start, at
@@ -91,7 +95,12 @@ serve the same booker pages and hold the same rows.
 ## Job
 
 - One job class, queue `booking_notice`, arguments `(booking id, kind,
-  sealed token)`, kind `confirmation` | `reschedule` | `cancel`. It runs
+  sealed token)`, kind `confirmation` | `reschedule` | `cancel`. It is
+  queued inside the transaction that books, moves or cancels (root V6,
+  B6), so a committed change always has its job and a rolled-back one
+  none. Solid Queue has no `connects_to` here: its rows go through the
+  app's own connection, and `enqueue_after_transaction_commit` is off. It
+  runs
   the calendar call, then `Mailing.deliver(kind, ...)`:
   confirmation inserts the event and stores its id and Meet link;
   reschedule updates the event, cancel deletes it, each only when an event

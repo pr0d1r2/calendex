@@ -30,7 +30,7 @@ require_relative '../../support/booking'
   end
 
   it 'shows a cancelled booking as cancelled, without actions' do
-    booking.cancel
+    booking.cancel(token)
     get "/b/#{token}"
     expect(response.body).to(include('data-status="cancelled"').and(not_include('cancel-form')))
   end
