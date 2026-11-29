@@ -155,6 +155,13 @@ teardown() {
   [ "$(grep -c "^psql .*calendex_bench_go .*DELETE FROM bookings WHERE email LIKE 'load-%@example.com'" "$CALLS")" -eq 3 ]
 }
 
+@test "go-fiber's booking rows are forgotten in calendex_bench_go_fiber, the database bench/run.sh made" {
+  BENCH_BUILDS=go-fiber BENCH_SCENARIOS=booking run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  [ "$(grep -c "^psql .*/calendex_bench_go_fiber .*DELETE FROM bookings" "$CALLS")" -eq 2 ]
+  ! grep -q 'calendex_bench_go-fiber' "$CALLS"
+}
+
 @test "a red contract suite skips that build's load runs and fails the bench" {
   STUB_CONTRACT_FAIL=go BENCH_BUILDS="go phoenix" run bash "$script" --smoke
   [ "$status" -eq 1 ]

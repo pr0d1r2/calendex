@@ -335,8 +335,10 @@ scenario() {
   [ "$status" -eq 0 ] || fail "$build $name $n: exit $status (log ${stem#"$root"/}.log)"
 }
 
+# The build's database as bench/run.sh names it: go-fiber's is
+# calendex_bench_go_fiber.
 forget_load_bookings() {
-  psql -X -q -d "$server/calendex_bench_$1" -c "DELETE FROM bookings WHERE email LIKE 'load-%@example.com'" >/dev/null
+  psql -X -q -d "$server/calendex_bench_${1//-/_}" -c "DELETE FROM bookings WHERE email LIKE 'load-%@example.com'" >/dev/null
 }
 
 if [ "$summary_only" = 1 ]; then
