@@ -117,6 +117,18 @@ export function formState(res, action) {
   return { fields, headers };
 }
 
+// The same form state with a forged token (root V11): every hidden field
+// whose name says token (csrf, authenticity, token) and the
+// `X-CSRF-Token` header replaced, so neither of the two ways a build may
+// read it carries the real one. Other hidden fields stay as sent.
+export function forgedToken(state) {
+  const fields = {};
+  for (const [name, value] of Object.entries(state.fields)) {
+    fields[name] = /csrf|authenticity|token/i.test(name) ? "forged-token" : value;
+  }
+  return { fields, headers: Object.assign({}, state.headers, { "X-CSRF-Token": "forged-token" }) };
+}
+
 // Page body with per-response secrets blanked: hidden input values and the
 // CSRF meta tag differ on every response by design.
 export function normalized(body) {

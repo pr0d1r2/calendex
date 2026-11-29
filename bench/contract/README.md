@@ -67,8 +67,13 @@ Grouped as in root §I:
   and are 200 with one; `POST /login` answers the same for the owner's and
   any other email, mails only the owner; the magic link gives a session and
   303 `/admin`, once; `POST /logout` ends the session.
+- A cancelled booking is never moved (root V9): its reschedule page and a
+  reschedule POST answer 303 `/b/:token`, and its page is unchanged.
 - CSRF (root V11): booking, cancel and logout POSTs without a token are
-  refused with a 4xx and change nothing.
+  refused with a 4xx and change nothing. With the owner signed in, the
+  `/admin/overrides` form and `POST /logout` with a forged token (every
+  hidden field named for a token and `X-CSRF-Token` replaced) answer 403;
+  no override is stored and the session stays.
 
 ## How it sends CSRF tokens
 

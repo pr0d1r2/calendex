@@ -25,6 +25,7 @@ import {
   TARGET,
   addDays,
   contractWeek,
+  forgedToken,
   formState,
   get,
   inSeedAvailability,
@@ -180,6 +181,28 @@ function booking(week, page, ids, runId) {
   });
   check(get(pathA), { "GET /b/:token after cancel → 200": (r) => r.status === 200 });
 
+  // A cancelled booking is never moved (root V9): reschedule page and POST
+  // answer 303 back to the booking (rails/packs/booking/README.md, binding
+  // by root C16), and the booking's page shows the same time after. slotD
+  // is free: the invalid-email POST above booked nothing. The token comes
+  // from the booking's page, else, when that page has no form or meta, the
+  // slot page.
+  const lateView = get(`${pathA}/reschedule`);
+  check(lateView, {
+    "GET /b/:token/reschedule after cancel → 303 /b/:token": (r) =>
+      r.status === 303 && locationPath(r) === pathA,
+  });
+  const before = get(pathA);
+  let lateState = formState(before, `${pathA}/reschedule`);
+  if (Object.keys(lateState.fields).length === 0 && Object.keys(lateState.headers).length === 0) {
+    lateState = formState(slotPage(week, TZ), action);
+  }
+  const lateMove = post(`${pathA}/reschedule`, { start_at: isoUtc(slotD) }, lateState);
+  check(lateMove, {
+    "reschedule POST after cancel → 303 /b/:token": (r) => r.status === 303 && locationPath(r) === pathA,
+    "reschedule POST after cancel moves nothing": () => normalized(get(pathA).body) === normalized(before.body),
+  });
+
   // Leave the week as found, so the suite can run again.
   if (pathB) post(`${pathB}/cancel`, {}, formState(get(pathB), `${pathB}/cancel`));
 }
@@ -233,6 +256,27 @@ function admin(runId) {
   check(reused, {
     "magic link single use": (r) => !(isRedirect(r) && locationPath(r) === "/admin"),
   });
+
+  // A forged token on a state-changing admin form → 403 (root V11), with the
+  // owner signed in, and nothing changes. The override form (`#override-form`,
+  // rails/packs/availability/README.md) is sent with its hidden fields only,
+  // no date, so even a build that let it through could store nothing.
+  const overrides = get("/admin/overrides", jar);
+  const overrideRows = (body) => ((body || "").match(/id="override-\d+"/g) || []).length;
+  const forgedAdmin = post(
+    "/admin/overrides",
+    {},
+    forgedToken(formState(overrides, "/admin/overrides")),
+    jar,
+  );
+  check(forgedAdmin, { "admin form POST with forged CSRF token → 403": (r) => r.status === 403 });
+  check(get("/admin/overrides", jar), {
+    "admin form POST with forged CSRF token stores nothing": (r) =>
+      r.status === 200 && overrideRows(r.body) === overrideRows(overrides.body),
+  });
+  const forgedOut = post("/logout", {}, forgedToken(formState(get("/admin", jar), "/logout")), jar);
+  check(forgedOut, { "POST /logout with forged CSRF token → 403": (r) => r.status === 403 });
+  check(get("/admin", jar), { "POST /logout with forged CSRF token keeps the session": (r) => r.status === 200 });
 
   const forgedLogout = post("/logout", {}, { fields: {}, headers: {} }, jar);
   check(forgedLogout, {
