@@ -219,6 +219,12 @@ require_relative '../../support/booking'
       expect(booking.reload.slice(:start_at, :end_at, :sequence).values).to(eq([start + 2.hours, start + 2.5.hours, 1]))
     end
 
+    it 'adds one to the SEQUENCE of the locked row, not of a stale copy (.:V7)' do
+      described_class.find(booking.id).move_to(start + 1.hour, 'token')
+      booking.move_to(start + 2.hours, 'token')
+      expect(booking.sequence).to(eq(2))
+    end
+
     it 'answers true and shows the new times' do
       moved = booking.move_to(start + 2.hours, 'token')
       expect([moved, booking.start_at, booking.sequence]).to(eq([true, start + 2.hours, 1]))
