@@ -130,4 +130,14 @@ defmodule Calendex.Booking.BookingsTest do
     refute Bookings.cancel(booking, now)
     assert Repo.get!(Record, booking.id).cancelled_at == now
   end
+
+  test "lock_active/1 holds an active row, refuses one cancelled since it was read (.:V9)", %{
+    offering: offering,
+    start: start
+  } do
+    booking = book(offering, start)
+    assert Bookings.lock_active(booking)
+    Bookings.cancel(booking, ~U[2026-11-30 08:00:00.000000Z])
+    refute Bookings.lock_active(booking)
+  end
 end

@@ -6,8 +6,8 @@ defmodule Calendex.Booking.Web.RescheduleController do
   (booking:V2) or taken meanwhile (booking:V1); 422 for a start that is
   not ISO 8601; 503 when the fake Google fails (.:V5). Same UID,
   SEQUENCE + 1; `NoticeJob` moves the event and mails (.:V7). An event
-  type gone is 404; a cancelled booking cannot move: both answer 303
-  `/b/:token` (booking README).
+  type gone is 404; a cancelled booking cannot move, even one cancelled
+  while this request ran (.:V9): 303 `/b/:token` (booking README).
   """
   use CalendexWeb, :controller
 
@@ -38,7 +38,7 @@ defmodule Calendex.Booking.Web.RescheduleController do
     %{booking: booking, offering: offering, token: token} = conn.assigns
 
     case Booker.reschedule(booking, offering, params["start_at"], token, DateTime.utc_now()) do
-      :ok -> Pages.see_other(conn, "/b/" <> token)
+      done when done in [:ok, {:error, :cancelled}] -> Pages.see_other(conn, "/b/" <> token)
       {:error, refusal} -> Pages.problem(conn, refusal)
     end
   end

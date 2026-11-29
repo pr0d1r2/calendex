@@ -2,7 +2,7 @@
 
 ## §G GOAL
 
-booker books, cancels, reschedules; no double booking (`.:V2`, `.:V5`, `.:V6`, `.:V9`).
+booker books, cancels, reschedules; ⊥ double booking (`.:V2`).
 
 ## §N NAV
 
@@ -20,17 +20,19 @@ sib|phoenix/lib/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES
 
-- http: GET `/`, GET `/:slug`, POST `/:slug/bookings`, `/b/:token`, cancel & reschedule, `/admin` list (`.:§I`).
-- table: `bookings` (columns: `phoenix/priv/repo/structure.sql`) + `.:V2` exclusion constraint.
+- http: `/`, `/:slug`, `/:slug/bookings`, `/b/:token` + cancel, reschedule, `/admin` (`.:§I`).
+- table: `bookings` (`priv/repo/structure.sql`) + `.:V2` exclusion.
 - job: insert event then confirm (`.:V6`).
 
 ## §V INVARIANTS
 
-V1: exclusion violation → 409 page, ⊥ 500 (`.:V2`).
-V2: booking POST re-reads busy & recomputes slot; slot ∉ result → 409.
-V3: confirmation only after event-insert job, retries per `.:V6`.
+V1: exclusion violation → 409, ⊥ 500 (`.:V2`).
+V2: POST re-reads busy; slot ∉ result → 409.
+V3: mail after event insert; retries per `.:V6`.
 V4: token after start → 410 (`.:V9`).
-V5: confirmation retry ⊥ 2nd event insert (Go parity).
+V5: confirmation retry ⊥ 2nd event (Go parity).
+V6: cancelled ⊥ moved, even mid-request → 303 (`.:V9`).
+V7: digest 64 hex, unique (`.:V9`).
 
 ## §T TASKS
 
@@ -47,7 +49,9 @@ T4|x|admin bookings list|-
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|`.:V2` constraint: insert waits on open txn w/ overlapping row ∴ async sandbox tests same time deadlock|factory: 1 day per test process
-B2|2026-11-22|HTTP race 1 × 303, 49 × 500: overlapping inserts wait on each other ∴ PG 40P01, unmapped; gate green|`Commit.run` retries txn, then 409 (V1)
+B1|2026-11-22|async sandbox tests deadlock on `.:V2`|day per test
+B2|2026-11-22|race: 40P01 → 500|retry, then 409 (V1)
 B3|2026-11-22|root B8|day locks
-B4|2026-11-29|mail error after insert → Oban reruns job → 2nd event|skip insert if event id (V5)
+B4|2026-11-29|mail error → rerun → 2nd event|skip if event id (V5)
+B5|2026-11-29|move by id ∴ cancelled moved|lock row if active (V6)
+B6|2026-11-29|digest only required|length, hex, unique (V7)

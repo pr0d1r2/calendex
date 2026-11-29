@@ -66,6 +66,57 @@ defmodule Calendex.Booking.RecordTest do
     end
   end
 
+  describe "token digest (.:V9: 64 hex, unique)" do
+    setup %{offering: offering, start: start} do
+      %{booking: book(offering, start)}
+    end
+
+    test "a digest not 64 characters is refused", %{booking: booking} do
+      changeset =
+        booking
+        |> Ecto.Changeset.change(token_sha256: "abc")
+        |> Record.checked()
+
+      assert {"should be %{count} character(s)", _opts} = changeset.errors[:token_sha256]
+    end
+
+    test "a digest not hex is refused", %{booking: booking} do
+      changeset =
+        booking
+        |> Ecto.Changeset.change(token_sha256: String.duplicate("g", 64))
+        |> Record.checked()
+
+      assert {"has invalid format", _opts} = changeset.errors[:token_sha256]
+    end
+
+    test "a duplicate digest is a unique error, not taken", %{
+      offering: offering,
+      booking: booking
+    } do
+      later = DateTime.add(booking.start_at, 2, :hour)
+      times = Record.times(offering, later)
+
+      {:error, changeset} =
+        %Record{}
+        |> Ecto.Changeset.change(
+          Map.merge(times, %{
+            event_type_id: offering.id,
+            token_sha256: booking.token_sha256,
+            name: "Ada",
+            email: "ada@example.com",
+            tz: "Europe/Warsaw"
+          })
+        )
+        |> Record.checked()
+        |> Repo.insert()
+
+      assert {_message, [constraint: :unique, constraint_name: "index_bookings_on_token_sha256"]} =
+               changeset.errors[:token_sha256]
+
+      assert_raise Ecto.InvalidChangesetError, fn -> Record.taken(changeset) end
+    end
+  end
+
   test "times/2 is the offering's slot at that start", %{offering: offering, start: start} do
     assert Record.times(offering, start) == %{
              start_at: start,
