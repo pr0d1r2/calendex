@@ -19,7 +19,7 @@ module Calendex
   # The app shell (rails C2): names no pack; each pack wires itself in.
   class Application < ::Rails::Application
     config.load_defaults(8.1)
-    config.autoload_lib(ignore: %w[assets gate gate.rb tasks])
+    config.autoload_lib(ignore: %w[assets calendex_filtered_path.rb gate gate.rb tasks])
     config.generators.system_tests = nil
     # Times stored in UTC (root V4).
     config.time_zone = 'UTC'

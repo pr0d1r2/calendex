@@ -9,7 +9,9 @@ chose where it was silent.
   and sends the mail. Request timing never reveals the owner address, and
   the raw token never sits in the job table.
 - The link is `http://localhost:$PORT/login/:token`, from config at boot,
-  never from the request Host header.
+  never from the request Host header. The token never reaches the log:
+  `/login/` is in `config.filter_redirect`, and `CalendexFilteredPath`
+  (app shell) logs such a request path as `[FILTERED]` (root V9).
 - A used, expired or unknown token answers `410` with the login form and a
   notice. Valid while `expires_at > now`: expired at exactly 15 minutes.
   Redeem takes a row lock, so two concurrent redeems cannot both win.

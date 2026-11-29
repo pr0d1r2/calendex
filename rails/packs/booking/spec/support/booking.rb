@@ -69,6 +69,15 @@ module BookingSpec
     ::Booking::Week.new(offering:, tz: zone, first: ::BookingSpec::WEEK, starts:, google_down:)
   end
 
+  # What the Rails log got while the block ran.
+  def logged
+    ::Rails.logger.broadcast_to(sink = ::Logger.new(io = ::StringIO.new))
+    yield
+    io.string
+  ensure
+    ::Rails.logger.stop_broadcasting_to(sink)
+  end
+
   # Whether a sealed job argument opens to that token (.:V9).
   def sealed?(sealed, token) = ::Booking::Token.unseal(sealed) == token
 end

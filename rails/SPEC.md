@@ -65,3 +65,4 @@ B1|2026-11-22|gate `rspec` row ran `parallel_rspec` w/o `packs/*/spec` ∴ pack 
 B2|2026-11-22|gate `rails-schema` loaded a leftover dump, ⊥ migrated; ∴ `rm -f` first|V2
 B3|2026-11-22|gate `database-consistency` rewrote `db/schema.rb` under parallel diff; ∴ `db:schema:load`|V2
 B4|2026-11-22|template recompile resets its coverage (rspec-rails `""` stub) ∴ 16.67% by order; README|V2
+B5|2026-11-29|token paths in prod log|path filter (`.:V9`)

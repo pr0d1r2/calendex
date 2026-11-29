@@ -77,6 +77,11 @@ require 'rails_helper'
         .to(eq([303, 'http://www.example.com/admin', ::Time.current.to_i]))
     end
 
+    it 'writes no magic-link token to the log (.:V9)' do
+      link = token
+      expect(logged { get("/login/#{link}") }).to(include('Started GET "[FILTERED]"').and(not_include(link)))
+    end
+
     it 'works once (auth:V1)' do
       get "/login/#{token}"
       reset!
@@ -96,6 +101,15 @@ require 'rails_helper'
       get '/login/nope'
       expect([response.status, response.body]).to(match([410, include('id="login-form"', 'Ask for a new one.')]))
     end
+  end
+
+  # What the Rails log got while the block ran.
+  def logged
+    ::Rails.logger.broadcast_to(sink = ::Logger.new(io = ::StringIO.new))
+    yield
+    io.string
+  ensure
+    ::Rails.logger.stop_broadcasting_to(sink)
   end
 
   # The hidden authenticity_token of the form on the page just shown.

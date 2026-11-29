@@ -39,6 +39,10 @@ serve the same booker pages and hold the same rows.
   hidden `tz`, `name`, `email`, one `answers[<key>]` per question, and the
   slot buttons as its submits. The reschedule page is one form
   `#reschedule-form` posting `start_at` to `/b/:token/reschedule`.
+- The booker's token never reaches the log: `/b/` is in
+  `config.filter_redirect` (the 303 to `/b/:token` logs `Redirected to
+  [FILTERED]`), and `CalendexFilteredPath` (app shell) logs a request for
+  `/b/...` as `Started GET "[FILTERED]"` (root V9).
 - `/b/:token`: `#booking-status` (`data-status="active|cancelled"`),
   `#booking-when` in the booker's zone, `#meet-link` when there is one, and
   while active `#reschedule-link` and the form `#cancel-form`.
