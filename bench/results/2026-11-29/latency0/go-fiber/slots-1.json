@@ -1,0 +1,328 @@
+{
+    "root_group": {
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {},
+        "checks": {}
+    },
+    "metrics": {
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 383557,
+            "value": 0
+        },
+        "slots_errors_25": {
+            "count": 0,
+            "rate": 0
+        },
+        "dropped_iterations{scenario:step_400}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "slots_ms_200": {
+            "max": 8.578,
+            "count": 6001,
+            "min": 0.453,
+            "med": 1.226,
+            "avg": 1.3443166138976845,
+            "p(90)": 2.181,
+            "p(95)": 2.426,
+            "p(99)": 3.006
+        },
+        "slots_errors_3200": {
+            "count": 0,
+            "rate": 0
+        },
+        "iteration_duration": {
+            "p(95)": 1.1938332,
+            "p(99)": 4.92966152,
+            "max": 36.460333,
+            "count": 383557,
+            "min": 0.228584,
+            "med": 0.339833,
+            "avg": 0.5635831216898537,
+            "p(90)": 0.803375
+        },
+        "slots_ms_50": {
+            "count": 1501,
+            "min": 0.534,
+            "med": 2.142,
+            "avg": 2.014793471019326,
+            "p(90)": 3.056,
+            "p(95)": 3.175,
+            "p(99)": 3.634,
+            "max": 5.783
+        },
+        "slots_ms_6400": {
+            "med": 0.311,
+            "avg": 0.5643956249999756,
+            "p(90)": 0.685,
+            "p(95)": 0.991,
+            "p(99)": 8.016069999999988,
+            "max": 36.339,
+            "count": 192000,
+            "min": 0.217
+        },
+        "slots_ms_25": {
+            "max": 4.403,
+            "count": 750,
+            "min": 0.661,
+            "med": 2.199,
+            "avg": 2.1091839999999986,
+            "p(90)": 3.1574,
+            "p(95)": 3.2937499999999997,
+            "p(99)": 3.82951
+        },
+        "slots_errors_1600": {
+            "count": 0,
+            "rate": 0
+        },
+        "slots_ms_3200": {
+            "p(90)": 0.302,
+            "p(95)": 0.36,
+            "p(99)": 1.056,
+            "max": 3.914,
+            "count": 96001,
+            "min": 0.209,
+            "med": 0.275,
+            "avg": 0.29951036968364325
+        },
+        "slots_ms_100": {
+            "med": 1.715,
+            "avg": 1.6587204265244924,
+            "p(90)": 2.622,
+            "p(95)": 2.838,
+            "p(99)": 3.185,
+            "max": 4.08,
+            "count": 3001,
+            "min": 0.518
+        },
+        "slots_ms_1600": {
+            "med": 0.441,
+            "avg": 0.4470800191662684,
+            "p(90)": 0.485,
+            "p(95)": 0.496,
+            "p(99)": 0.752,
+            "max": 2.806,
+            "count": 48001,
+            "min": 0.237
+        },
+        "http_req_waiting": {
+            "count": 383557,
+            "min": 0.203,
+            "med": 0.304,
+            "avg": 0.5114925969282685,
+            "p(90)": 0.724,
+            "p(95)": 1.050199999999983,
+            "p(99)": 4.787439999999997,
+            "max": 36.301
+        },
+        "dropped_iterations{scenario:step_3200}": {
+            "rate": 0,
+            "count": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "iterations": {
+            "count": 383557,
+            "rate": 1345.802310080225
+        },
+        "slots_ms_800": {
+            "p(90)": 0.679,
+            "p(95)": 0.717,
+            "p(99)": 0.926,
+            "max": 29.42,
+            "count": 24001,
+            "min": 0.345,
+            "med": 0.566,
+            "avg": 0.5883903170701265
+        },
+        "dropped_iterations": {
+            "count": 0,
+            "rate": 0
+        },
+        "dropped_iterations{scenario:step_200}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "dropped_iterations{scenario:step_6400}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "dropped_iterations{scenario:step_800}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "slots_errors_400": {
+            "count": 0,
+            "rate": 0
+        },
+        "slots_errors_100": {
+            "count": 0,
+            "rate": 0
+        },
+        "dropped_iterations{scenario:step_1600}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "dropped_iterations{scenario:step_100}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "dropped_iterations{scenario:step_25}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "http_req_duration": {
+            "p(90)": 0.746,
+            "p(95)": 1.09,
+            "p(99)": 4.8498799999999935,
+            "max": 36.339,
+            "count": 383557,
+            "min": 0.209,
+            "med": 0.315,
+            "avg": 0.5267085387569667
+        },
+        "http_req_receiving": {
+            "p(95)": 0.031,
+            "p(99)": 0.079,
+            "max": 1.011,
+            "count": 383557,
+            "min": 0.002,
+            "med": 0.007,
+            "avg": 0.010622504608189701,
+            "p(90)": 0.021
+        },
+        "slots_errors_200": {
+            "count": 0,
+            "rate": 0
+        },
+        "slots_errors_50": {
+            "count": 0,
+            "rate": 0
+        },
+        "http_req_sending": {
+            "count": 383557,
+            "min": 0.001,
+            "med": 0.003,
+            "avg": 0.004593437220523085,
+            "p(90)": 0.006,
+            "p(95)": 0.012,
+            "p(99)": 0.034,
+            "max": 1.737
+        },
+        "http_reqs": {
+            "count": 383557,
+            "rate": 1345.802310080225
+        },
+        "slots_errors_800": {
+            "count": 0,
+            "rate": 0
+        },
+        "http_req_connecting": {
+            "p(99)": 0,
+            "max": 0.597,
+            "count": 383557,
+            "min": 0,
+            "med": 0,
+            "avg": 0.00036536160205654224,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "data_sent": {
+            "count": 43341941,
+            "rate": 152075.66103906542
+        },
+        "http_req_duration{expected_response:true}": {
+            "p(95)": 1.09,
+            "p(99)": 4.8498799999999935,
+            "max": 36.339,
+            "count": 383557,
+            "min": 0.209,
+            "med": 0.315,
+            "avg": 0.5267085387569667,
+            "p(90)": 0.746
+        },
+        "vus_max": {
+            "value": 1000,
+            "min": 1000,
+            "max": 1000
+        },
+        "slots_errors_6400": {
+            "count": 0,
+            "rate": 0
+        },
+        "vus": {
+            "value": 2,
+            "min": 0,
+            "max": 34
+        },
+        "http_req_blocked": {
+            "med": 0.001,
+            "avg": 0.0016220431382941906,
+            "p(90)": 0.002,
+            "p(95)": 0.004,
+            "p(99)": 0.012,
+            "max": 1.275,
+            "count": 383557,
+            "min": 0
+        },
+        "http_req_tls_handshaking": {
+            "med": 0,
+            "avg": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0,
+            "count": 383557,
+            "min": 0
+        },
+        "dropped_iterations{scenario:step_50}": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count>=0": false
+            }
+        },
+        "data_received": {
+            "count": 2087953325,
+            "rate": 7326088.190607098
+        },
+        "slots_ms_400": {
+            "p(95)": 1.4910499999999995,
+            "p(99)": 1.8910199999999997,
+            "max": 19.578,
+            "count": 12000,
+            "min": 0.4,
+            "med": 0.859,
+            "avg": 0.9147573333333351,
+            "p(90)": 1.306
+        }
+    },
+    "setup_data": {
+        "t0_ms": 1796133305012
+    }
+}

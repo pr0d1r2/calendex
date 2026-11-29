@@ -2,7 +2,7 @@
 
 ## §G GOAL
 
-measure 3 builds: same machine, scripts, seed (`.:V1`, D20, D32, D33); publish numbers, effort log.
+measure ∀ build: same machine, scripts, seed (`.:V1`, D20, D32, D33); publish numbers, effort log.
 
 ## §N NAV
 
@@ -23,7 +23,7 @@ sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 - C3: 1 build running; ≥ 5 runs/scenario; median (min–max).
 - C4: `results/<date>/`: k6 JSON, machine, versions, server configs.
 - C5: p95 budget 200 ms (D20): peak = top step w/ p95 ≤ 200, errors ≤ 1 %, ≥ 95 % delivered, else fail.
-- C6: slot ladder 25–1600, 3200, 6400 /s (owner 2026-11-22); peak at top step = lower bound; k6, fake, server CPU per step.
+- C6: slot ladder 25–6400 /s ×2 (owner 2026-11-22); peak at top step = lower bound; per step: k6, fake, server & foreign CPU, fake TIME_WAIT.
 - C7: fake 50 ms decides (`.:C17`); 0 ms supplementary, iff fake alone ⊥ limit.
 
 ## §I INTERFACES

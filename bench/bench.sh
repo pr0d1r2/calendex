@@ -37,6 +37,13 @@
 # A step whose all_cpu_pct nears cores x 100 had no core to spare: k6, the
 # fake or PostgreSQL may have set its limit, not the server alone.
 #
+# Contamination (bench:C6): from the fake's start to the last run,
+# bench/contamination.sh samples every process above 1 % CPU and the
+# TIME_WAIT sockets on the fake's port every CONTAM_SAMPLE_S (5) seconds
+# (contamination.log, timewait.log; local), and its report joins them on
+# times.tsv: contamination.tsv, mean bench, foreign, claude and desktop
+# cores and TIME_WAIT per run and slot step. --summary rebuilds it.
+#
 # usage: bench/bench.sh [--smoke] [runs]   (runs default 5, bench:C3)
 #        bench/bench.sh --summary          (rebuild BENCH_OUT's summary.md
 #                                           and times.tsv from its rows)
@@ -258,11 +265,20 @@ stop_sampler() {
   sampler=
 }
 
+contam=
+stop_contam() {
+  [ -n "$contam" ] || return 0
+  kill "$contam" 2>/dev/null || true
+  wait "$contam" 2>/dev/null || true
+  contam=
+}
+
 current=
 # shellcheck disable=SC2329 # run by the EXIT trap
 cleanup() {
   stop_sampler
   stop_cpu_sampler
+  stop_contam
   [ -z "$current" ] || "$sh/stop.sh" "$current" || true
   "$sh/fake-google.sh" stop || true
 }
@@ -319,8 +335,10 @@ scenario() {
   [ "$status" -eq 0 ] || fail "$build $name $n: exit $status (log ${stem#"$root"/}.log)"
 }
 
+# The build's database as bench/run.sh names it: go-fiber's is
+# calendex_bench_go_fiber.
 forget_load_bookings() {
-  psql -X -q -d "$server/calendex_bench_$1" -c "DELETE FROM bookings WHERE email LIKE 'load-%@example.com'" >/dev/null
+  psql -X -q -d "$server/calendex_bench_${1//-/_}" -c "DELETE FROM bookings WHERE email LIKE 'load-%@example.com'" >/dev/null
 }
 
 if [ "$summary_only" = 1 ]; then
@@ -342,6 +360,8 @@ if [ "$summary_only" = 0 ]; then
   say "mode $([ "$smoke" = 1 ] && echo smoke || echo full), $runs run(s) per scenario, builds: $builds, scenarios: $scenarios, into ${out#"$root"/}"
   trap cleanup EXIT
   "$sh/fake-google.sh" start "$latency"
+  "$sh/contamination.sh" sample "$out" &
+  contam=$!
 
   for build in $builds; do
     mkdir -p "$out/$build"
@@ -377,6 +397,7 @@ if [ "$summary_only" = 0 ]; then
     "$sh/stop.sh" "$build"
     current=
   done
+  stop_contam
 
   # --- published files (bench:C4, bench:V3) ---
 
@@ -526,6 +547,11 @@ sort_by([({"rails": 0, "phoenix": 1, "go": 2, "go-fiber": 3}[.build] // 9), .sce
   printf 'build\tscenario\trun\tstep_rate\tstart_epoch_s\tend_epoch_s\n'
   jq -rs "$times_jq" "$out"/*/*.row.json 2>/dev/null || true
 } >"$out/times.tsv"
+
+if [ -f "$out/timewait.log" ]; then
+  "$sh/contamination.sh" report "$out" >"$out/contamination.tsv" ||
+    fail "contamination report failed; logs in ${out#"$root"/}"
+fi
 
 say "summary in ${out#"$root"/}/summary.md"
 exit "$failed"

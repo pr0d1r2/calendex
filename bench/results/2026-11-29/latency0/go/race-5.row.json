@@ -1,0 +1,22 @@
+{
+  "scenario": "race",
+  "p50": 25.3555,
+  "p95": 31.7136,
+  "p99": 32.6364,
+  "throughput": null,
+  "peak": null,
+  "won": 1,
+  "taken": 49,
+  "other": 0,
+  "error_rate": 0,
+  "build": "go",
+  "run": 5,
+  "status": 0,
+  "cores": 10,
+  "start_epoch_s": 1796133282.749162,
+  "end_epoch_s": 1796133288.289457,
+  "error_pct": 0,
+  "mem_before_mib": 41.09375,
+  "mem_max_mib": 41.09375,
+  "mem_mean_mib": 40.564453125
+}

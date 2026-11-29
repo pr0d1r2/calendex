@@ -21,7 +21,8 @@ settings, root C8). The k6 logs and the raw `.mem` and `.cpu` samples stay
 local (`.gitignore`). A rerun of part of a run goes to its own directory
 (`BENCH_OUT`), so the published one stays as it was. `times.tsv` gives
 the start and end epoch seconds of every run and every slot step, to line
-them up with other samples of the machine. Builds run on their own (one
+them up with other samples of the machine. `contamination.tsv` gives each of
+those windows' foreign CPU and TIME_WAIT sockets (below). Builds run on their own (one
 `BENCH_BUILDS` each) can be merged into one directory; `bench.sh
 --summary` then rebuilds its `summary.md` and `times.tsv` from the rows.
 
@@ -56,6 +57,38 @@ step `k6_cpu_pct`, `fake_cpu_pct`, `server_cpu_pct` and `all_cpu_pct`
 `cores` × 100 had no core to spare, so k6, the fake or PostgreSQL may have
 set its limit, not the server alone.
 
+## Contamination and TIME_WAIT (bench:C6)
+
+Other sessions on the machine are measured, not hoped away. From the
+fake's start to the last run, `bench.sh` runs `contamination.sh sample`:
+every `CONTAM_SAMPLE_S` (5) seconds it logs each process above 1 % CPU
+(`ts|loadavg1|pid|ppid|pcpu|rss_kb|command`, `contamination.log`) and
+the TCP sockets in TIME_WAIT with an end on the fake's port
+(`timewait.log`). Both logs stay local: commands name local paths. After
+`times.tsv`, `contamination.sh report` joins them on its windows into
+`contamination.tsv`, one row per run and slot step: ticks, mean load1,
+mean cores of each class, the top foreign command, TIME_WAIT mean and
+max. `--summary` rebuilds it from the logs; merging phases means
+appending their logs.
+
+Classes, first match wins:
+
+- **bench**: the command holds the worktree path (the BEAM release, the
+  Go binaries, the fake, `bench.sh`), or the process is `k6`, `puma`,
+  `postgres`, `solid-queue-*`, `mailpit` or `footprint` (`bench.sh`'s
+  own memory sampler), or its parent in the same tick is bench;
+- **claude**: the agent sessions;
+- **foreign**: builds and tools outside the worktree (`rustc`, `cargo`,
+  `clang`, `cc`, `ld`, build scripts, `nix`, `java`, `git`, `ruby`,
+  `node`, `go` and its `compile`/`link`/`asm`, `beam.smp`, `mix`,
+  `bundle`);
+- **desktop**: the rest (WindowServer, Finder, browsers).
+
+Figures are `pcpu / 100` summed per class, divided by the ticks in the
+window. macOS `ps` gives a decaying average, so they guide; they do not
+audit. Load average is not a contamination measure: the bench's own
+runnable threads make most of it.
+
 ## Fake Google latency (bench:C7, root V13)
 
 The bench runs the fake at 50 ms (`BENCH_FAKE_LATENCY_MS`, default 50):
@@ -88,13 +121,14 @@ row stands for it. Its settings and why prefork is off:
 
 | script | usage | environment |
 |---|---|---|
-| `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `BENCH_COOLDOWN`, and each k6 script's own variables |
+| `bench.sh` | `[--smoke] [runs]` \| `--summary` | `BENCH_BUILDS`, `BENCH_SCENARIOS`, `BENCH_OUT`, `BENCH_FAKE_LATENCY_MS`, `BENCH_SAMPLE_S`, `CONTAM_SAMPLE_S`, `BENCH_COOLDOWN`, and each k6 script's own variables |
 | `run.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_RESULTS`, `BENCH_CORES`, `BENCH_BOOT_TIMEOUT` |
 | `stop.sh` | `rails\|phoenix\|go\|go-fiber` | `BENCH_STOP_TIMEOUT` |
 | `run-race.sh` | `rails\|phoenix\|go\|go-fiber [runs]` | `RACE_OUT` |
 | `run-contract.sh` | `rails\|phoenix\|go\|go-fiber [k6 run args...]` | - |
 | `schema-check.sh` | `[rails\|phoenix\|go...]`, compares schemas (root V12) | - |
 | `connect-calendar.sh` | `rails\|phoenix\|go\|go-fiber` | - |
+| `contamination.sh` | `sample\|report <dir>` | `CONTAM_SAMPLE_S`, `CONTAM_ROOT`, `FAKE_GOOGLE_PORT` |
 | `fake-google.sh` | `start [latency_ms]` \| `stop` | `BENCH_PC_PORT`, `FAKE_GOOGLE_PORT` |
 | `slots.js` | k6 | `SLOTS_RATES`, `SLOTS_STEP_S`, `SLOTS_REF_RATE`, `SLOTS_WARMUP_S`, `SLOTS_MAX_VUS` |
 | `booking.js` | k6 | `BOOKING_RATE`, `BOOKING_DURATION_S` |
