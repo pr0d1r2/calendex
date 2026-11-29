@@ -30,8 +30,7 @@ sib|corpus|feature corpus ∀ build
 ## §I INTERFACES
 
 - file: `contract/*.js` HTTP contract suite (1 VU, ∀ check ! pass).
-- file: k6 `slots.js`, `booking.js`, `race.js`, `liveview_join.js`, `fake_google.js`, `load.js`.
-- file: `seed.sql`, `effort.md`, `results/<date>/`, `*.sh` (`schema-check.sh`: `.:V12`); usage & env `README.md`.
+- file: k6 `*.js`, `seed.sql`, `effort.md`, `results/<date>/`, `*.sh` (`schema-check.sh`: `.:V12`); usage & env `README.md`.
 
 ## §V INVARIANTS
 
@@ -60,5 +59,6 @@ T8|x|ceiling: ladder, 0 ms mode, rerun|C5,C6,C7
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|contract read newest owner mail; notice landed first ∴ Rails red|V1
-B2|2026-11-22|contract took owner link from t − 1 s; at 0 ms connect's spent link ∴ Go red|V1
+B1|2026-11-22|contract took newest owner mail, a notice ∴ Rails red|V1
+B2|2026-11-22|contract took connect's spent owner link (t − 1 s, 0 ms) ∴ Go red|V1
+B3|2026-11-29|bats CPU %: ps stub's clock ≠ sample's ∴ off when busy|C6
