@@ -9,15 +9,6 @@ require_relative '../../support/google'
   let(:url)     { "#{::CalendarSpec::BASE}/token"                                            }
   let(:request) { described_class.form(url, grant_type: 'refresh_token', refresh_token: 'r') }
 
-  # Performs a request and answers the options Net::HTTP.start received.
-  def start_options(request)
-    allow(::Net::HTTP).to(receive(:start).and_call_original)
-    described_class.perform(request)
-    options = nil
-    expect(::Net::HTTP).to(have_received(:start)) { |*, **kwargs| options = kwargs }
-    options
-  end
-
   describe '.perform' do
     it 'answers the status and the parsed fixture body' do
       stub_request(:post, url).to_return(::CalendarSpec.reply('token'))
@@ -25,14 +16,13 @@ require_relative '../../support/google'
         .to(eq(described_class::Reply.new(status: 200, json: ::JSON.parse(::CalendarSpec.fixture('token')))))
     end
 
-    it 'gives up connect, write and read after 2 s (calendar:V3, .:V5)' do
-      stub_request(:post, url).to_return(::CalendarSpec.reply('token'))
-      expect(start_options(request)).to(eq(use_ssl: false, open_timeout: 2, write_timeout: 2, read_timeout: 2))
+    it 'connects within the 2 s deadline (calendar:V3, .:V5)' do
+      client = described_class.client(request.uri)
+      expect([client.use_ssl?, client.open_timeout]).to(eq([false, 2]))
     end
 
     it 'uses TLS for an https base' do
-      stub_request(:post, 'https://oauth2.example.test/token').to_return(::CalendarSpec.reply('token'))
-      expect(start_options(described_class.form('https://oauth2.example.test/token', {}))).to(include(use_ssl: true))
+      expect(described_class.client(::URI.parse('https://oauth2.example.test/token')).use_ssl?).to(be(true))
     end
 
     it 'reads an empty body as {}' do
@@ -56,6 +46,69 @@ require_relative '../../support/google'
       stub_request(:post, url).to_return(status: 502, body: '<html>')
       expect { described_class.perform(request) }
         .to(raise_error(::Calendar::Error, 'Google answered no JSON'))
+    end
+  end
+
+  # A server on a real socket that answers 200 one header line every
+  # 0.4 s for ~3.2 s: no single wait reaches 2 s, the whole call does.
+  describe 'against a server that trickles its answer' do
+    let(:server) { ::TCPServer.new('localhost', 0) }
+    let(:url)    { "http://localhost:#{server.addr[1]}/token" }
+
+    # Reads the request, then sends the status and slow header lines.
+    def trickle(client)
+      client.readpartial(4096)
+      client.write("HTTP/1.1 200 OK\r\n")
+      8.times { slow_line(client) }
+      client.write("Content-Length: 2\r\n\r\n{}")
+    end
+
+    # One header line after 0.4 s.
+    def slow_line(client)
+      sleep(0.4)
+      client.write("X-Slow: 1\r\n")
+    end
+
+    # Answers one connection slowly, then closes it; a client gone is fine.
+    def serve(client)
+      trickle(client)
+    rescue ::IOError, ::SystemCallError
+      nil
+    ensure
+      client.close
+    end
+
+    # The message of the error a call raises, or nil.
+    def failure
+      described_class.perform(request) && nil
+    rescue ::Calendar::Error => e
+      e.message
+    end
+
+    # The failure of a call and the seconds it took.
+    def timed_call
+      started = described_class.clock
+      [failure, described_class.clock - started]
+    end
+
+    around do |example|
+      ::WebMock.allow_net_connect!
+      thread = ::Thread.new { serve(server.accept) }
+      example.run
+    ensure
+      ::WebMock.disable_net_connect!
+      thread.join
+      server.close
+    end
+
+    it 'gives up the whole call after 2 s (calendar:V3, .:V5, B2)' do
+      expect(timed_call).to(match(['Google unreachable', be_between(1.9, 2.5)]))
+    end
+  end
+
+  describe '.left' do
+    it 'is never below 0 once the deadline has passed' do
+      expect(described_class.left(described_class.clock - 1)).to(eq(0))
     end
   end
 

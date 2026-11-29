@@ -110,6 +110,42 @@ defmodule Calendex.Calendar.HttpTest do
       assert div(elapsed, 1_000) < 2 * slow
     end
 
+    # httpc's max_sessions is 2 by default: once 2 connections are open
+    # and all busy, it sends further calls with `connection: close`, so
+    # under load nearly every call dialled anew and the fake Google held
+    # ~15,700 sockets in TIME_WAIT at 800/s (phoenix/lib/calendar B2).
+    # Each dial is a new client port. The first wave is smaller: with
+    # equal waves every call finds an idle connection, and the default
+    # profile passes too (8 + 3 × 24 = 80 dials here).
+    test "reuses its connections under concurrent calls (calendar:V5)", %{
+      bypass: bypass,
+      form: form
+    } do
+      test = self()
+
+      Bypass.stub(bypass, "POST", "/token", fn conn ->
+        send(test, {:port, Plug.Conn.get_peer_data(conn).port})
+        Process.sleep(50)
+        Google.reply(conn, "token")
+      end)
+
+      waves = [8, 32, 32, 32]
+
+      for calls <- waves do
+        1..calls
+        |> Task.async_stream(fn _call -> Http.perform(form, 2_000) end, max_concurrency: calls)
+        |> Enum.each(fn {:ok, reply} -> assert {:ok, %Reply{status: 200}} = reply end)
+      end
+
+      ports =
+        for _call <- 1..Enum.sum(waves) do
+          assert_receive {:port, port}
+          port
+        end
+
+      assert length(Enum.uniq(ports)) <= 32
+    end
+
     test "turns a body that is not JSON into an error", %{bypass: bypass, form: form} do
       Bypass.expect_once(bypass, "POST", "/token", &Plug.Conn.resp(&1, 502, "<html>"))
 
@@ -119,11 +155,11 @@ defmodule Calendex.Calendar.HttpTest do
   end
 
   describe "start_profile/0" do
-    test "is idempotent and leaves no queueing on a busy connection (calendar:V4)" do
+    test "is idempotent, never queues and keeps its connections (calendar:V4, V5)" do
       assert Http.start_profile() == :ok
 
-      assert :httpc.get_options([:max_keep_alive_length], :calendex_calendar) ==
-               {:ok, [max_keep_alive_length: 0]}
+      assert :httpc.get_options([:max_keep_alive_length, :max_sessions], :calendex_calendar) ==
+               {:ok, [max_keep_alive_length: 0, max_sessions: 1_000]}
     end
   end
 

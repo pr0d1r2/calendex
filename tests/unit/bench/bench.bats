@@ -130,6 +130,15 @@ teardown() {
   [ -f "$BENCH_OUT/config-go.md" ]
 }
 
+@test "machine.md samples the power source at the start of the run and at the end" {
+  # pmset: AC on its first call, battery on every later one.
+  stub "$BATS_TEST_TMPDIR/bin/pmset" 'if [ -f "$BENCH_TMP/pmset" ]; then src=Battery; else src=AC; : >"$BENCH_TMP/pmset"; fi
+    echo "Now drawing from '"'"'$src Power'"'"'"; echo " -InternalBattery-0 (id=1)	80%; charged; 0:00 remaining present: true"'
+  BENCH_BUILDS=go run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  grep -q '^| power | start: AC Power; end: Battery Power |$' "$BENCH_OUT/machine.md"
+}
+
 @test "the summary lists builds rails, phoenix, go and gives median (min-max) over runs" {
   BENCH_BUILDS="go rails" run bash "$script" --smoke 3
   [ "$status" -eq 0 ]

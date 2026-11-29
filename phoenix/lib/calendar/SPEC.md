@@ -29,7 +29,8 @@ sib|phoenix/lib/reminder|24 h reminder scheduling & job
 V1: `state` checked per `.:V10`; mismatch → 400, ⊥ token stored.
 V2: expired access token → 1 refresh then retry; 2nd 401 → error, ⊥ loop.
 V3: timeout 2 s ∀ call (`.:V5`).
-V4: call ⊥ queued behind 1 in flight: own httpc profile, `max_keep_alive_length` 0. test: 8 concurrent calls, 150 ms server, < 300 ms.
+V4: ⊥ queue behind call in flight: httpc `max_keep_alive_length` 0 (README). test: 8 × 150 ms calls < 300 ms.
+V5: conns kept: `max_sessions` 1000 (README). test: waves 8, 32, 32, 32 → ≤ 32 dials.
 
 ## §T TASKS
 
@@ -39,9 +40,10 @@ V4: call ⊥ queued behind 1 in flight: own httpc profile, `max_keep_alive_lengt
 
 id|status|task|cites
 T1|x|OAuth connect & disconnect|V1
-T2|x|free/busy & event client|V2,V3,V4
+T2|x|free/busy & event client|V2,V3,V4,V5
 
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|httpc default profile queues ≤ 5 calls per busy keep-alive conn ∴ slot page p95 268 ms at 100/s (bench 2026-11-22); tests 1 call at a time passed|V4
+B1|2026-11-22|httpc default queues ≤ 5 per busy conn ∴ slot p95 268 ms (bench 2026-11-22)|V4
+B2|2026-11-29|`max_sessions` 2 → `connection: close` ∴ dial per call, ~15,700 TIME_WAIT (bench 2026-11-29)|V5

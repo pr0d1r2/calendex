@@ -174,8 +174,8 @@ rails_rows() {
   local workers info
   workers=$( (pgrep -P "$pid" -f 'cluster worker' || true) | wc -l | tr -d ' ')
   info=$(cd "$root/rails" && bundle exec rails runner \
-    'puts [RUBY_DESCRIPTION, Rails.version, RubyVM::YJIT.enabled?, ActiveRecord::Base.connection_pool.size].join("|")' 2>/dev/null)
-  IFS='|' read -r ruby railsv yjit pool <<<"$info"
+    'puts [RUBY_DESCRIPTION, Rails.version, RubyVM::YJIT.enabled?, ActiveRecord::Base.connection_pool.size, Calendar::Http::TIMEOUT].join("|")' 2>/dev/null)
+  IFS='|' read -r ruby railsv yjit pool calendar_timeout <<<"$info"
   echo "| ruby | $ruby |"
   echo "| rails | $railsv |"
   echo "| puma | $(cd "$root/rails" && bundle exec puma --version 2>/dev/null) |"
@@ -188,12 +188,13 @@ rails_rows() {
   echo "| Solid Queue | in Puma (SOLID_QUEUE_IN_PUMA), config/queue.yml: 1 dispatcher, 1 worker process, 3 threads |"
   echo "| assets | precompiled (Propshaft) |"
   echo "| macOS fork | OBJC_DISABLE_INITIALIZE_FORK_SAFETY=$OBJC_DISABLE_INITIALIZE_FORK_SAFETY |"
+  echo "| calendar HTTP client | Net::HTTP, a new connection per call; one $calendar_timeout s deadline per request for connect and every write and read (Calendar::Http::TIMEOUT, rails calendar V3) |"
 }
 
 phoenix_rows() {
   local info
-  info=$("$rel" rpc 'IO.puts(Enum.join([System.version(), System.otp_release(), Application.spec(:phoenix, :vsn), Application.spec(:phoenix_live_view, :vsn), Application.spec(:ecto_sql, :vsn), Application.spec(:oban, :vsn), Application.spec(:bandit, :vsn), System.schedulers_online(), System.schedulers(), Calendex.Repo.config()[:pool_size], inspect(Oban.config().queues)], "|"))' 2>/dev/null)
-  IFS='|' read -r elixir otp phx lv ecto oban bandit online schedulers pool queues <<<"$info"
+  info=$("$rel" rpc 'IO.puts(Enum.join([System.version(), System.otp_release(), Application.spec(:phoenix, :vsn), Application.spec(:phoenix_live_view, :vsn), Application.spec(:ecto_sql, :vsn), Application.spec(:oban, :vsn), Application.spec(:bandit, :vsn), System.schedulers_online(), System.schedulers(), Calendex.Repo.config()[:pool_size], inspect(Oban.config().queues), Calendex.Calendar.Settings.get().timeout, inspect(elem(:httpc.get_options([:max_sessions, :max_keep_alive_length, :keep_alive_timeout], :calendex_calendar), 1))], "|"))' 2>/dev/null)
+  IFS='|' read -r elixir otp phx lv ecto oban bandit online schedulers pool queues calendar_timeout httpc <<<"$info"
   echo "| elixir | $elixir |"
   echo "| OTP | $otp |"
   echo "| phoenix | $phx |"
@@ -205,6 +206,7 @@ phoenix_rows() {
   echo "| schedulers online | $online of $schedulers (default) |"
   echo "| DB pool (Repo pool_size) | $pool |"
   echo "| Oban queues | \`$queues\` |"
+  echo "| calendar HTTP client | :httpc profile :calendex_calendar, \`$httpc\`; timeout and connect_timeout $calendar_timeout ms per request |"
 }
 
 # go_rows [module...]: the binary's Go and the versions of the modules
@@ -220,6 +222,8 @@ go_rows() {
   echo "| build | \`go build -trimpath\` (release, no race detector) |"
   echo "| GOMAXPROCS | $GOMAXPROCS |"
   echo "| DB pool (pgxpool pool_max_conns) | $cores |"
+  # Read from the source: the binary has no endpoint that reports them.
+  echo "| calendar HTTP client | net/http, one Client per process: $(grep -oE '^const Timeout = .*' "$root/go/internal/calendar/calendar.go" | sed 's/^const //') (whole request); $(grep -oE 'transport\.MaxIdleConns(PerHost)? = .*' "$root/go/internal/calendar/calendar.go" | paste -sd ';' - | sed 's/;/; /g') |"
   echo "| River queues | one per job kind, MaxWorkers from go/internal/app/app.go: $(grep -oE '[A-Za-z]+Jobs += [0-9]+' "$root/go/internal/app/app.go" | tr -s ' ' | paste -sd ',' - | sed 's/,/, /g') |"
 }
 

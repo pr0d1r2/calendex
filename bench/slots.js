@@ -7,7 +7,8 @@
 // The steps up to 1600/s are the published run's; 3200 and 6400 find the
 // ceiling (bench:C6). A peak at the top step is only a lower bound, and the
 // row says so (`peak_lower_bound`). Each step's row carries `pass` and
-// `dropped` (iterations k6 could not start); `t0_ms`, `warmup_s` and
+// `dropped` (iterations k6 could not start) and `degraded` (200s carrying
+// Google's notice, counted as errors too: bench B4); `t0_ms`, `warmup_s` and
 // `step_s` let bench/bench.sh time each step's CPU.
 //
 //   k6 run -e TARGET=http://localhost:3101 bench/slots.js
@@ -26,7 +27,18 @@ import http from "k6/http";
 import exec from "k6/execution";
 import { Counter, Trend } from "k6/metrics";
 import { addDays, contractWeek, TARGET } from "./contract/lib.js";
-import { BUDGET_MS, count, emit, numbers, peakWithinBudget, stepPasses, TREND_STATS, trend } from "./load.js";
+import {
+  BUDGET_MS,
+  count,
+  degraded,
+  emit,
+  numbers,
+  peakWithinBudget,
+  slotPageOk,
+  stepPasses,
+  TREND_STATS,
+  trend,
+} from "./load.js";
 
 const RATES = numbers(__ENV.SLOTS_RATES, [25, 50, 100, 200, 400, 800, 1600, 3200, 6400]);
 const MAX_VUS = numbers(__ENV.SLOTS_MAX_VUS, [2000])[0];
@@ -45,9 +57,11 @@ for (const week of WEEKS) {
 
 const durations = {};
 const errors = {};
+const degradedPages = {};
 for (const rate of RATES) {
   durations[rate] = new Trend(`slots_ms_${rate}`, true);
   errors[rate] = new Counter(`slots_errors_${rate}`);
+  degradedPages[rate] = new Counter(`slots_degraded_${rate}`);
 }
 
 const WARMUP_S = Number(__ENV.SLOTS_WARMUP_S === undefined ? 15 : __ENV.SLOTS_WARMUP_S);
@@ -99,7 +113,10 @@ export default function () {
   const res = http.get(`${TARGET}${path}`, { redirects: 0, timeout: "10s", tags: { name: "slot page" } });
   if (!rate) return; // warm-up
   durations[rate].add(res.timings.duration);
-  errors[rate].add(res.status === 200 ? 0 : 1);
+  // A 200 with Google's notice is an error too (bench B4): its slots may
+  // include busy times. `degraded` counts those pages apart.
+  errors[rate].add(slotPageOk(res) ? 0 : 1);
+  degradedPages[rate].add(degraded(res) ? 1 : 0);
 }
 
 export function handleSummary(data) {
@@ -115,6 +132,7 @@ export function handleSummary(data) {
       p95: t.p95,
       p99: t.p99,
       error_rate: t.count ? failed / t.count : 1,
+      degraded: count(data, `slots_degraded_${rate}`),
     };
     return { ...step, pass: stepPasses(step) };
   });

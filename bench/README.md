@@ -15,9 +15,10 @@ bookings. The contract week and the weeks `booking.js` books stay empty.
 
 `results/<date>/` holds, per build, each run's k6 JSON summary
 (`<scenario>-<n>.json`) and row (`<scenario>-<n>.row.json`), plus
-`summary.md`, `machine.md` (model, CPU, cores, RAM, OS, power, what else
-ran), `versions.md` and `config-<build>.md` (each build's effective server
-settings, root C8). The k6 logs and the raw `.mem` and `.cpu` samples stay
+`summary.md`, `machine.md` (model, CPU, cores, RAM, OS, power source at
+the start and the end of the run, what else ran), `versions.md` and
+`config-<build>.md` (each build's effective server settings, root C8,
+including its calendar HTTP client: timeout and connection reuse). The k6 logs and the raw `.mem` and `.cpu` samples stay
 local (`.gitignore`). A rerun of part of a run goes to its own directory
 (`BENCH_OUT`), so the published one stays as it was. `times.tsv` gives
 the start and end epoch seconds of every run and every slot step, to line
@@ -41,6 +42,12 @@ out. A step passes when p95 ≤ 200 ms, errors ≤ 1 % and k6 delivered
 top passing step. A peak at the top step is a lower bound, and the row
 says so (`peak_lower_bound`). For a build still passing 6400/s, a bounded
 extra run with higher `SLOTS_RATES` goes to its own `BENCH_OUT`.
+
+An error is any answer but a 200, and also a 200 that carries
+`id="google-notice"`: every build serves that page when its free/busy
+call fails, with slots that may include busy times (root V5). Until
+2026-11-29 only the status was checked, so such a page passed (bench
+B4). Each step's row counts those pages as `degraded`.
 
 `SLOTS_MAX_VUS` (2000) caps the VUs a step may hold: within the budget
 2000 VUs carry 10000/s, so the cap only turns a step whose responses pile

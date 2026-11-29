@@ -12,11 +12,18 @@ defmodule Calendex.Calendar.Http do
   under load a call waited behind up to 5 others, 50 ms each at the
   fake Google, so a fixed number per second took 250-300 ms
   (phoenix/lib/calendar B1).
+
+  It also keeps every connection it opens (calendar:V5). Once
+  `max_sessions` connections are open and all busy, httpc sends further
+  calls with `connection: close`; at the default 2 nearly every call under
+  load dialled anew, and the fake Google held ~15,700 sockets in TIME_WAIT
+  at 800/s (phoenix/lib/calendar B2). The cap is far above any call count
+  in flight: 6400/s at 50 ms each is 320.
   """
   alias Calendex.Calendar.Error
 
   @profile :calendex_calendar
-  @profile_options [max_keep_alive_length: 0]
+  @profile_options [max_keep_alive_length: 0, max_sessions: 1_000]
 
   defmodule Request do
     @moduledoc "A request to send: verb, URL, headers, and an optional typed body."

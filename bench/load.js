@@ -36,6 +36,21 @@ export function count(data, name) {
   return metric && metric.values ? metric.values.count || 0 : 0;
 }
 
+// A slot page counts as served only as a 200 without this id. When the
+// free/busy call fails, every build still answers 200, with slots that may
+// include busy times and `<p id="google-notice">` (root V5; one id in every
+// build, root V1). A status-only check counted those pages as passes
+// (bench B4).
+export const DEGRADED_MARK = 'id="google-notice"';
+
+export function degraded(res) {
+  return String(res.body || "").includes(DEGRADED_MARK);
+}
+
+export function slotPageOk(res) {
+  return res.status === 200 && !degraded(res);
+}
+
 // A step passes when it kept p95 within the budget, errors within
 // MAX_ERROR_RATE and delivery at MIN_DELIVERED (bench:C5): a step k6 could
 // not deliver fails, whatever its latency.

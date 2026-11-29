@@ -47,8 +47,13 @@ talk to the fake Google, and show the owner the calendar page, alike.
   `/o/oauth2/v2/auth`, `/token`, `/revoke`. Defaults: both
   `http://localhost:3110`; `GOOGLE_CLIENT_ID` `calendex-local`,
   `GOOGLE_CLIENT_SECRET` `calendex-local-secret`.
-- Timeout 2 s per HTTP request, for connect, write and read alike. A
-  refresh and its retry are separate requests, each with its own 2 s.
+- Timeout 2 s per HTTP request, whole: one deadline 2 s after the
+  request starts, and connect, every write and every read wait only what
+  is left of it (`Calendar::Http::Deadline` on the socket, no `Timeout`
+  module). Separate 2 s open, write and read timeouts let a server that
+  sends a header line every 0.4 s hold a call 3.26 s and answer; now it
+  fails at 2.01 s (B2). A refresh and its retry are separate requests,
+  each with its own 2 s.
 - The refresh is reactive: any `401` gets one refresh grant, then one
   retry; a second `401` is an error. `expires_at` is stored, not consulted.
 - Errors: unreachable, timeout, non-JSON body, any non-2xx status, or a
