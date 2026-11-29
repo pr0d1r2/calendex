@@ -157,10 +157,31 @@ pub fn app(config: Config) -> Router {
         .route("/revoke", post(oauth::revoke))
         .layer(middleware::from_fn(
             move |req: Request, next: Next| async move {
+                let req = match whole(req).await {
+                    Ok(req) => req,
+                    Err(res) => return res,
+                };
                 delay(latency).await;
                 next.run(req).await
             },
         ))
+}
+
+/// The largest request body read, as axum's own default.
+const BODY_LIMIT: usize = 2 * 1024 * 1024;
+
+/// Reads the whole request body before any handler answers (V5): a reply
+/// sent over unread bytes closes into a TCP reset, and a `Connection:
+/// close` client may lose the response to it (B2).
+async fn whole(req: Request) -> Result<Request, Response> {
+    let (parts, body) = req.into_parts();
+    match axum::body::to_bytes(body, BODY_LIMIT).await {
+        Ok(bytes) => Ok(Request::from_parts(parts, Body::from(bytes))),
+        Err(_) => Err(Response::builder()
+            .status(StatusCode::PAYLOAD_TOO_LARGE)
+            .body(Body::empty())
+            .expect("413")),
+    }
 }
 
 /// The fixed delay before every response, errors and 404 included (V3).

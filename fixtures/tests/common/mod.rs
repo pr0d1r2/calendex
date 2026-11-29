@@ -69,6 +69,35 @@ pub async fn send(
     parse(&raw)
 }
 
+/// Sends the head, holds the body back `gap`, then sends it. Returns
+/// `Err` with what arrived if the server answered before the whole request
+/// was in: it then closes over unread bytes and the kernel resets the
+/// connection, which a `Connection: close` client sees as a lost response
+/// (fixtures:V5, B2).
+pub async fn send_split(
+    addr: SocketAddr,
+    target: &str,
+    content_type: &str,
+    body: &[u8],
+    gap: Duration,
+) -> Result<Response, Vec<u8>> {
+    let mut stream = TcpStream::connect(addr).await.expect("connect");
+    let head = format!(
+        "POST {target} HTTP/1.1\r\nHost: {addr}\r\nConnection: close\r\nContent-Type: {content_type}\r\nContent-Length: {}\r\n\r\n",
+        body.len()
+    );
+    stream.write_all(head.as_bytes()).await.expect("write head");
+    let mut early = vec![0; 1024];
+    if let Ok(n) = tokio::time::timeout(gap, stream.read(&mut early)).await {
+        early.truncate(n.unwrap_or(0));
+        return Err(early);
+    }
+    stream.write_all(body).await.expect("write body");
+    let mut raw = Vec::new();
+    stream.read_to_end(&mut raw).await.expect("read");
+    Ok(parse(&raw))
+}
+
 pub async fn get(addr: SocketAddr, target: &str) -> Response {
     send(addr, "GET", target, &[], b"").await
 }

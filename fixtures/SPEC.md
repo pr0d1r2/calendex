@@ -38,6 +38,7 @@ V1: same request → same bytes (ids, timestamps from request).
 V2: ∀ §I path tested w/ fixture bytes, incl. 401 & 500.
 V3: latency = `FAKE_GOOGLE_LATENCY_MS` ± 5 ms.
 V4: busy ⊥ depends on window.
+V5: whole request body read before ∀ response, 404 incl. ∴ close ⊥ RST.
 
 ## §T TASKS
 
@@ -49,9 +50,10 @@ id|status|task|cites
 T1|x|forged JSON fixtures|V1
 T2|x|axum server & tests|V1,V2,V3
 T3|x|weekly busy, 401s, expired code|C2,C3,V4
-T4|.|flaky: `revoke_is_200` connection reset once in `hk check --all`|V2
+T4|x|flaky: `revoke_is_200` connection reset once in `hk check --all`|V2,V5
 
 ## §B BUGS
 
 id|date|cause|fix
 B1|2026-11-22|busy from `timeMin` ∴ window-dependent|V4
+B2|2026-11-29|`/revoke` & 404 answer w/o reading body; `Connection: close` → close over unread bytes → RST, client loses 200|V5
