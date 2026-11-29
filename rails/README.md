@@ -11,6 +11,13 @@ and check, SimpleCov at 100% lines, branches and methods, mirror specs both
 ways, query budget and N+1 (`strict_loading` by default), production
 eager-load.
 
+Beyond them, `rspec-integration` (T4): `packs/*/integration` specs run
+against a fake Google that `spec/integration_helper.rb` builds from
+`fixtures/` and starts on a free port, over real HTTP. They run with
+`BUNDLE_WITHOUT=test`, so WebMock is never loaded and cannot load
+`net/http` for the app (calendar B1). Run them alone with
+`BUNDLE_WITHOUT=test bundle exec rspec -O .rspec-integration packs/*/integration`.
+
 ## View coverage (V2, T3, B4)
 
 `cover_views` in `spec/spec_helper.rb` turns on Ruby's eval coverage.
