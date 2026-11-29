@@ -1,6 +1,7 @@
 //! Calendar v3: freeBusy and events (fixtures §I, C2, C3).
 
 use std::collections::HashMap;
+use std::sync::OnceLock;
 
 use axum::body::{Body, Bytes};
 use axum::extract::{Path, Query};
@@ -63,8 +64,15 @@ pub async fn free_busy(headers: HeaderMap, body: Bytes) -> Response {
 
 const WEEK: i64 = 7 * 86_400;
 
-/// The fixture's Monday and its busy intervals as offsets from it.
-fn pattern() -> (i64, Vec<(i64, i64)>) {
+/// The fixture's Monday and its busy intervals as offsets from it,
+/// parsed once per process: every freeBusy call read and parsed the
+/// embedded JSON again (fixtures B3).
+fn pattern() -> &'static (i64, Vec<(i64, i64)>) {
+    static PATTERN: OnceLock<(i64, Vec<(i64, i64)>)> = OnceLock::new();
+    PATTERN.get_or_init(parse_pattern)
+}
+
+fn parse_pattern() -> (i64, Vec<(i64, i64)>) {
     let fx = fixture::freebusy();
     let monday = fx["timeMin"]
         .as_str()
@@ -85,10 +93,11 @@ fn pattern() -> (i64, Vec<(i64, i64)>) {
 /// The pattern on every week meeting [min, max), clipped to it, in order.
 fn weekly_busy(min: i64, max: i64) -> Vec<(i64, i64)> {
     let (monday, offsets) = pattern();
+    let monday = *monday;
     let mut week = monday + (min - monday).div_euclid(WEEK) * WEEK;
     let mut out = Vec::new();
     while week < max {
-        for (s, e) in &offsets {
+        for (s, e) in offsets {
             let (s, e) = ((week + s).max(min), (week + e).min(max));
             if s < e {
                 out.push((s, e));
@@ -290,12 +299,18 @@ mod tests {
     use super::*;
 
     #[test]
+    fn the_pattern_is_parsed_once() {
+        assert!(std::ptr::eq(pattern(), pattern()));
+        assert_eq!(*pattern(), parse_pattern());
+    }
+
+    #[test]
     fn the_pattern_is_one_week_from_a_utc_monday() {
         let (monday, offsets) = pattern();
         // 1970-01-01 was a Thursday, so Mondays sit 4 days past a multiple of 7.
         assert_eq!(monday.rem_euclid(WEEK), 4 * 86_400);
         let mut last = 0;
-        for (s, e) in offsets {
+        for &(s, e) in offsets {
             assert!(
                 last <= s && s < e && e <= WEEK,
                 "{s}..{e} out of order or week"
