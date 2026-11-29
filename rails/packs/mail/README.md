@@ -7,6 +7,10 @@ send the same mail.
 - One message per recipient: the booker and the owner each get their own.
 - Plain text only, no HTML part. From is the owner's address.
 - Delivery is synchronous; callers send from their own job or request.
+  A caller may name the recipients (Rails `Mailing.deliver(kind, mail,
+  to: [:owner])`), so a retried job sends only the copies not sent yet
+  (root V6). `Mailing::FAILURES` lists what an SMTP or network failure
+  raises, for the caller's retry.
 - Times show in the booker's `tz` in both copies, as
   `Monday 7 December 2026, 10:00-10:30 (Europe/Warsaw)`.
 - Only the booker's copy carries the `/b/:token` link, and only when the

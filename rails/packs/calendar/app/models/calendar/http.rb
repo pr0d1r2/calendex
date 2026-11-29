@@ -5,13 +5,16 @@
 require 'net/http'
 
 module Calendar
-  # One HTTP exchange with Google, API or OAuth (root C5: real HTTP to the
-  # fake server). The whole call gives up 2 s after it starts (calendar:V3,
-  # .:V5): connect, and every write and read after it, waits only what is
-  # left of that one deadline. Separate 2 s timeouts let a server that
-  # trickles its answer hold a call far longer (calendar B2). No Timeout
-  # module: nothing is interrupted from another thread. Every transport
-  # failure becomes Calendar::Error.
+  # One HTTP request to Google, API or OAuth (root C5: real HTTP to the
+  # fake server), sent once (max_retries 0, calendar B3). It gives up 2 s
+  # after it starts, connect included (calendar:V3, .:V5): one deadline is
+  # set before connect, connect waits at most open_timeout (Net::HTTP wraps
+  # the TCP open in Timeout.timeout, its own choice), and every write and
+  # read after it waits only what is left (Deadline). Separate 2 s timeouts
+  # let a server that trickles its answer hold a call far longer (calendar
+  # B2). read_timeout and write_timeout of 2 s back the deadline up where a
+  # wait is not re-armed by rbuf_fill or writing. Every transport failure
+  # becomes Calendar::Error.
   module Http
     TIMEOUT = 2
     public_constant :TIMEOUT
@@ -95,12 +98,14 @@ module Calendar
       raise(::Calendar::Error, 'Google unreachable')
     end
 
-    # The Net::HTTP for one call to uri: connect waits at most TIMEOUT, and
-    # the whole call ends TIMEOUT from now.
+    # The Net::HTTP for one request to uri: connect waits at most TIMEOUT,
+    # no wait after it longer, the whole request ends TIMEOUT from now, and
+    # nothing is resent.
     def client(uri)
       http = ::Net::HTTP.new(uri.hostname, uri.port)
       http.use_ssl = uri.scheme == 'https'
-      http.open_timeout = ::Calendar::Http::TIMEOUT
+      http.open_timeout = http.read_timeout = http.write_timeout = ::Calendar::Http::TIMEOUT
+      http.max_retries = 0
       http.extend(::Calendar::Http::Connect).expire_at(::Calendar::Http.clock + ::Calendar::Http::TIMEOUT)
     end
 
@@ -118,9 +123,10 @@ module Calendar
     # A form POST, as OAuth token and revoke take it.
     def form(url, fields) = ::Net::HTTP::Post.new(::URI.parse(url)).tap { |request| request.set_form_data(fields) }
 
-    # The parsed body; a body that is not JSON is a Calendar::Error.
+    # The parsed body; a body that is not a JSON object is a Calendar::Error.
     def parse(body)
-      body.blank? ? {} : ::JSON.parse(body)
+      json = body.blank? ? {} : ::JSON.parse(body)
+      json.is_a?(::Hash) ? json : raise(::Calendar::Error, 'Google answered no JSON object')
     rescue ::JSON::ParserError
       raise(::Calendar::Error, 'Google answered no JSON')
     end

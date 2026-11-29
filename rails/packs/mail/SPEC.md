@@ -20,13 +20,14 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 ## §I INTERFACES
 
-- fn: deliver(kind, booking | login) → SMTP to `SMTP_URL`.
+- fn: deliver(kind, booking | login, to) → SMTP to `SMTP_URL`.
 - fn: ics(booking, method, sequence) → RFC 5545 text.
 
 ## §V INVARIANTS
 
 V1: `.ics` per `.:V7`: UID = booking id, SEQUENCE, METHOD REQUEST | CANCEL; parses w/ stack's iCalendar reader in test.
 V2: ∀ mail kind has test asserting recipient, subject & body tokens.
+V3: 1 message per named recipient ∴ retry ⊥ resends a sent copy (`.:V6`).
 
 ## §T TASKS
 
@@ -41,3 +42,4 @@ T2|x|`.ics` builder|V1
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-29|SMTP error after insert: job failed, ⊥ mail; retry would resend booker copy|V3

@@ -22,6 +22,17 @@ module Booking
     validates :zone, presence: { message: :invalid }
     validate :required_answers
 
+    # The name, trimmed before it is validated.
+    def name=(value)
+      super(value.to_s.strip)
+    end
+
+    # The email, trimmed before it is validated: a pasted address often
+    # carries spaces or a newline.
+    def email=(value)
+      super(value.to_s.strip)
+    end
+
     # The UTC start, or nil when start_at is not ISO 8601.
     def start_time
       ::Time.iso8601(start_at.to_s).utc
@@ -33,7 +44,7 @@ module Booking
     def zone = ::Booking::Zone.name(tz)
 
     # The columns it fills: answers only for the offering's question keys.
-    def to_attributes = { name: name.strip, email: email.strip, tz: zone, answers: known_answers }
+    def to_attributes = { name:, email:, tz: zone, answers: known_answers }
 
     private
 

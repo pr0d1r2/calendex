@@ -4,14 +4,15 @@
 module Booking
   module Admin
     # GET /admin (root §I): the owner's bookings from today on, by start,
-    # cancelled ones marked (booking:T4). Owner only (.:V11).
+    # cancelled ones marked (booking:T4). Today is the owner's date in
+    # CALENDEX_TIME_ZONE (.:V4). Owner only (.:V11).
     class BookingsController < ::Auth::AdminController
       LIMIT = 500
       public_constant :LIMIT
 
       # The bookings list.
       def index
-        since = ::Time.current.beginning_of_day
+        since = ::Time.current.in_time_zone(::Availability.time_zone).beginning_of_day
         bookings = ::Booking::Booking.where(end_at: since..).order(:start_at).limit(::Booking::Admin::BookingsController::LIMIT)
         render(locals: { bookings:, titles: titles(bookings) })
       end

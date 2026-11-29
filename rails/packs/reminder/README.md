@@ -16,24 +16,33 @@ send the same reminders.
 
 ## How
 
-- Reminder follows booking's committed events (`Booking::EVENTS`):
-  `booked.booking` and `rescheduled.booking` queue a reminder;
-  `cancelled.booking` needs nothing. Rails `ActiveSupport::Notifications`
-  subscribed once after boot; Phoenix and Go use booking's equivalent.
-- Nothing is ever dequeued. The job's arguments are `(booking id,
-  sequence)`, the booking's SEQUENCE when it was queued. When it runs it
-  sends only if the booking still exists, is active, and its SEQUENCE is
-  unchanged. Every reschedule raises SEQUENCE (booking README), so the old
-  reminder sends nothing, even after a move away and back to the same start
-  (a start-only check would mail twice then).
+- Reminder follows booking's events (`Booking::EVENTS`), announced inside
+  each write's transaction: `booked.booking` and `rescheduled.booking`
+  queue a reminder in that transaction (root V8, B1), so the write and its
+  reminder commit together or not at all; `cancelled.booking` needs
+  nothing. Rails `ActiveSupport::Notifications` subscribed once after
+  boot, `enqueue_after_transaction_commit` off for the job; Phoenix and Go
+  use booking's equivalent.
+- One reminder per booking and SEQUENCE: the job's arguments are
+  `(booking id, sequence, start_at)`, taken from the event's payload, never
+  re-read from the row. Each write has its own SEQUENCE (booking V7 takes
+  it from the locked row), so two racing reschedules queue one reminder
+  each, and only the one whose SEQUENCE is still current sends (B2).
+- Nothing is ever dequeued. When it runs, the job sends only if the
+  booking still exists, is active, its SEQUENCE is unchanged, and its
+  start has not passed (a queue that ran late sends nothing, root V8).
+  Every reschedule raises SEQUENCE (booking README), so the old reminder
+  sends nothing, even after a move away and back to the same start (a
+  start-only check would mail twice then).
 - One job class, queue `reminder`, Solid Queue `set(wait_until:)` (Oban
   `scheduled_at`, River `ScheduledAt`). No retry policy beyond the stack's
   default; no table of its own.
 
 ## Public API (Rails)
 
-- `Reminder.schedule(id)`: queues the reminder for that booking, or
-  nothing (no booking, cancelled, `start - 24 h` past).
+- `Reminder.schedule(id:, sequence:, start_at:)`: queues the reminder for
+  that booking at that SEQUENCE and start, or nothing (`start - 24 h`
+  past).
 - `Reminder.follow`: subscribes `schedule` to `Reminder::FOLLOWED` (booked,
   rescheduled); called once from the pack initializer.
 - `Reminder::LEAD` = 24 hours.

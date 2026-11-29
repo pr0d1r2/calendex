@@ -59,6 +59,13 @@ require_relative '../../support/google'
       expect(api.busy(week)).to(eq([]))
     end
 
+    it 'raises Calendar::Error for a malformed busy list (.:V5)' do
+      body = '{"calendars":{"primary":{"busy":[{"start":"x"}]}}}'
+      as('ya29.good', :post, '/freeBusy').to_return(status: 200, body:)
+      expect { api.busy(week) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
+
     it 'raises Calendar::Error on a 500' do
       free_busy('ya29.good', 'error-500', status: 500)
       expect { api.busy(week) }
@@ -97,6 +104,12 @@ require_relative '../../support/google'
       expect(refresh).to(have_been_requested.once)
     end
 
+    it 'raises Calendar::Error when the refresh answers a malformed token (.:V6)' do
+      stub_request(:post, "#{::CalendarSpec::BASE}/token").to_return(status: 200, body: '{"access_token":"a"}')
+      expect { api.busy(week) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
+
     it 'raises Calendar::Error when the refresh is refused' do
       stub_request(:post, "#{::CalendarSpec::BASE}/token").to_return(status: 400, body: '{"error":"invalid_grant"}')
       expect { api.busy(week) }
@@ -114,6 +127,12 @@ require_relative '../../support/google'
     it 'answers the event id and Meet link' do
       stub_request(:post, insert_url).to_return(::CalendarSpec.reply('event'))
       expect(api.insert_event(invite)).to(eq(::CalendarSpec.event))
+    end
+
+    it 'raises Calendar::Error when the reply has no event id (.:V6)' do
+      stub_request(:post, insert_url).to_return(status: 200, body: '{"hangoutLink":5}')
+      expect { api.insert_event(invite) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
     end
 
     it 'raises Calendar::Error when Google fails the insert (.:V6)' do
@@ -146,6 +165,17 @@ require_relative '../../support/google'
     it 'answers nil' do
       stub_request(:delete, api_url('/calendars/primary/events/e')).to_return(status: 204)
       expect(api.delete_event('e')).to(be_nil)
+    end
+
+    it 'takes a 404 or 410 as done: the event is gone already (.:V6)' do
+      stub_request(:delete, api_url('/calendars/primary/events/e')).to_return({ status: 404 }, { status: 410 })
+      expect([api.delete_event('e'), api.delete_event('e')]).to(eq([nil, nil]))
+    end
+
+    it 'raises Calendar::Error on any other failure' do
+      as('ya29.good', :delete, '/calendars/primary/events/e').to_return(::CalendarSpec.reply('error-500', status: 500))
+      expect { api.delete_event('e') }
+        .to(raise_error(::Calendar::Error, 'Google answered 500'))
     end
   end
 end

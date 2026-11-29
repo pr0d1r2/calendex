@@ -41,7 +41,7 @@ module Booking
     def move(start_at)
       return taken unless ::Booking::Openings.new(offering, booking.tz, except: booking.id).free?(start_at)
 
-      ::Booking.announce(:rescheduled, booking) if booking.move_to(start_at, params[:token])
+      booking.move_to(start_at, params[:token])
       back
     end
   end

@@ -32,8 +32,9 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 V1: `state` checked per `.:V10`; mismatch → 400, ⊥ token stored.
 V2: expired access token → 1 refresh then retry; 2nd 401 → error, ⊥ loop.
-V3: timeout 2 s ∀ call, whole (`.:V5`, README).
+V3: 2 s per HTTP request, connect incl.; ⊥ resend (`.:V5`, README).
 V4: client ⊥ needs test gems (`rspec-integration`).
+V5: malformed reply → error; delete 404 \| 410 = done (`.:V6`).
 
 ## §T TASKS
 
@@ -43,10 +44,12 @@ V4: client ⊥ needs test gems (`rspec-integration`).
 
 id|status|task|cites
 T1|x|OAuth connect & disconnect|V1
-T2|x|free/busy & event client|V2,V3
+T2|x|free/busy & event client|V2,V3,V5
 
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|`net/http` unrequired; WebMock loads it in specs ∴ real call → NameError|V4
+B1|2026-11-22|`net/http` unrequired, WebMock hid it ∴ NameError|V4
 B2|2026-11-29|open, write, read 2 s each ∴ trickled call 3.26 s|V3
+B3|2026-11-29|Net::HTTP resent timed-out DELETE|V3
+B4|2026-11-29|bad reply → TypeError ∴ 500, ⊥ retry|V5

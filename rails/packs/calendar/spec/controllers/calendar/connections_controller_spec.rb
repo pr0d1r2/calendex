@@ -7,7 +7,7 @@ require_relative '../../support/google'
 # /admin/calendar connect & disconnect, /oauth/callback (root §I,
 # calendar:T1, calendar:V1, .:V10, .:V11).
 ::RSpec.describe(::Calendar::ConnectionsController) do
-  let(:owner)     { { ::Auth::SESSION_KEY => true }                    }
+  let(:owner)     { ::Auth.signed_in                                   }
   let(:issued)    { owner.merge(described_class::STATE_KEY => 'st-1')  }
   let(:token_url) { "#{::CalendarSpec::BASE}/token"                    }
 

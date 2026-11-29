@@ -54,6 +54,22 @@ require_relative '../../../support/booking'
       expect(response.body).not_to(include("booking-#{past.id}"))
     end
 
+    # "Today" is the owner's date in CALENDEX_TIME_ZONE (Europe/Warsaw,
+    # UTC+1 here), not the UTC one (.:V4).
+    it 'leaves out a booking that ended before the owner\'s today, though on the UTC one' do
+      travel_to(::Time.utc(2026, 11, 30, 23, 30))
+      past = ::BookingSpec.book(offering, ::Time.utc(2026, 11, 30, 22))
+      get '/admin'
+      expect(response.body).not_to(include("booking-#{past.id}"))
+    end
+
+    it 'lists a booking that ends on the owner\'s today, though before the UTC one' do
+      travel_to(::Time.utc(2026, 11, 30, 0, 30))
+      early = ::BookingSpec.book(offering, ::Time.utc(2026, 11, 29, 23))
+      get '/admin'
+      expect(response.body).to(include("booking-#{early.id}"))
+    end
+
     it 'names a booking whose event type is gone by the fallback' do
       ::BookingSpec.book(::BookingSpec.offering(id: 0), ::BookingSpec::FIRST)
       get '/admin'

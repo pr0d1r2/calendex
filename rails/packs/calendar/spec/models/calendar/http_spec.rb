@@ -16,13 +16,27 @@ require_relative '../../support/google'
         .to(eq(described_class::Reply.new(status: 200, json: ::JSON.parse(::CalendarSpec.fixture('token')))))
     end
 
-    it 'connects within the 2 s deadline (calendar:V3, .:V5)' do
+    it 'opens plain HTTP for an http base' do
+      expect(described_class.client(request.uri).use_ssl?).to(be(false))
+    end
+
+    it 'caps connect, and backstops every read and write, at 2 s (calendar:V3, .:V5)' do
       client = described_class.client(request.uri)
-      expect([client.use_ssl?, client.open_timeout]).to(eq([false, 2]))
+      expect([client.open_timeout, client.read_timeout, client.write_timeout]).to(eq([2, 2, 2]))
+    end
+
+    it 'never resends a request by itself (calendar B3)' do
+      expect(described_class.client(request.uri).max_retries).to(eq(0))
     end
 
     it 'uses TLS for an https base' do
       expect(described_class.client(::URI.parse('https://oauth2.example.test/token')).use_ssl?).to(be(true))
+    end
+
+    it 'turns a JSON body that is no object into Calendar::Error (.:V6)' do
+      stub_request(:post, url).to_return(status: 200, body: '[]')
+      expect { described_class.perform(request) }
+        .to(raise_error(::Calendar::Error, 'Google answered no JSON object'))
     end
 
     it 'reads an empty body as {}' do
@@ -103,6 +117,56 @@ require_relative '../../support/google'
 
     it 'gives up the whole call after 2 s (calendar:V3, .:V5, B2)' do
       expect(timed_call).to(match(['Google unreachable', be_between(1.9, 2.5)]))
+    end
+  end
+
+  # The deadline overrides private net-protocol and net-http methods; an
+  # upgrade that renames one would silently drop the 2 s cap.
+  describe 'the overridden library hooks' do
+    it 'still exist in net-protocol (Net::BufferedIO#rbuf_fill, #writing)' do
+      expect(%i[rbuf_fill writing].map { ::Net::BufferedIO.private_method_defined?(it) }).to(eq([true, true]))
+    end
+
+    it 'still exist in net-http (Net::HTTP#on_connect)' do
+      expect(::Net::HTTP.private_method_defined?(:on_connect)).to(be(true))
+    end
+  end
+
+  # A server that reads a DELETE and never answers: Net::HTTP's own retry
+  # of an idempotent request would open a second connection (calendar B3).
+  describe 'against a server that never answers' do
+    let(:server)  { ::TCPServer.new('localhost', 0)                                                        }
+    let(:request) { described_class.json(:delete, "http://localhost:#{server.addr[1]}/calendar/v3/e", nil) }
+    let(:seen)    { ::Queue.new                                                                            }
+
+    # Counts each connection, reads its request and holds it open, until
+    # the server closes.
+    def hold(server)
+      loop { seen << server.accept.tap { it.readpartial(4096) } }
+    rescue ::IOError, ::SystemCallError
+      nil
+    end
+
+    around do |example|
+      ::WebMock.allow_net_connect!
+      thread = ::Thread.new { hold(server) }
+      example.run
+    ensure
+      ::WebMock.disable_net_connect!
+      server.close
+      thread.join
+      seen.size.times { seen.pop.close }
+    end
+
+    # The message of the error the call raises, then the connections seen.
+    def outcome
+      described_class.perform(request)
+    rescue ::Calendar::Error => e
+      [e.message, seen.size]
+    end
+
+    it 'sends the request once, then fails at the deadline' do
+      expect(outcome).to(eq(['Google unreachable', 1]))
     end
   end
 

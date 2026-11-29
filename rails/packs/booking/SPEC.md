@@ -32,7 +32,7 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 V1: 23P01 ∨ 40P01 × 3 → 409, ⊥ 500 (`.:V2`).
 V2: POST re-reads busy, recomputes slot; ∉ → 409.
-V3: write & NoticeJob 1 txn; insert, confirm, retries per `.:V6`.
+V3: write & NoticeJob 1 txn; rest per `.:V6`.
 V4: token after start → 410; cancelled ⊥ moved, even mid-request → 303 (`.:V9`).
 
 ## §T TASKS
@@ -56,3 +56,7 @@ B3|2026-11-22|root B8|day locks
 B4|2026-11-29|spec flake: void-type lookup mid-locks|skip SCHEMA
 B5|2026-11-29|move by id moved cancelled|`cancelled_at IS NULL` (V4)
 B6|2026-11-29|job after commit|in txn (V3)
+B7|2026-11-29|notice jobs raced; retry re-inserted|V3
+B8|2026-11-29|events after commit (reminder B1)|in txn
+B9|2026-11-29|email checked before trim|trim first
+B10|2026-11-29|admin today in UTC|owner zone (`.:V4`)

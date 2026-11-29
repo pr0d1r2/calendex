@@ -43,6 +43,12 @@ require_relative '../../support/booking'
       expect(::Booking::NoticeJob).to(have_been_enqueued.with(::Booking::Booking.sole.id, 'confirmation', sealed))
     end
 
+    it 'writes no token to the log: request line and redirect filtered (.:V9)' do
+      raw = nil
+      log = ::BookingSpec.logged { book && get("/b/#{raw = token}") }
+      expect(log).to(include('[FILTERED]').and(not_include(raw)))
+    end
+
     it 'announces the booking' do
       ids = []
       ::ActiveSupport::Notifications.subscribed(->(*, payload) { ids << payload[:id] }, 'booked.booking') { book }

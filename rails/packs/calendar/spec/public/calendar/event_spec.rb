@@ -13,5 +13,10 @@ require_relative '../../support/google'
     it 'has no Meet link when Google made none' do
       expect(described_class.from(::JSON.parse('{"id":"e"}')).meet_url).to(be_nil)
     end
+
+    it 'raises Calendar::Error for an event without a string id (.:V6)' do
+      expect { described_class.from(::JSON.parse('{"id":5}')) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
   end
 end

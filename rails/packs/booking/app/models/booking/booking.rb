@@ -7,8 +7,10 @@ module Booking
   # range overlaps another's (.:V2); callers rescue
   # ActiveRecord::ExclusionViolation as "slot taken" (booking:V1), and
   # ActiveRecord::Deadlocked once a write deadlocked on every try (B2).
-  # Each write queues its NoticeJob in its own transaction (.:V6, B6):
-  # Solid Queue shares this connection, so both commit or neither does.
+  # Each write queues its NoticeJob in its own transaction (.:V6, B6) and
+  # announces itself there (Booking.announce), so reminder queues its job
+  # in it too (.:V8, B8): Solid Queue shares this connection, so all
+  # commit or none does.
   class Booking < ::ApplicationRecord
     # Tries of a write PostgreSQL aborts with 40P01 before it is taken (B2).
     TRIES = 3
@@ -20,6 +22,10 @@ module Booking
     # shared date instead of waiting on each other in the exclusion check.
     LOCK_SQL = "SELECT pg_advisory_xact_lock(hashtext('calendex:booking:' || $1::text))"
     public_constant :LOCK_SQL
+
+    # The Booking::EVENTS key each NoticeJob kind's write announces (.:V8).
+    ANNOUNCED = { confirmation: :booked, reschedule: :rescheduled, cancel: :cancelled }.freeze
+    public_constant :ANNOUNCED
 
     validates :event_type_id, :start_at, :end_at, :buffer_before, :buffer_after, presence: true
     validates :name, :email, :tz, presence: true, length: { maximum: 255 }
@@ -44,7 +50,8 @@ module Booking
     end
 
     # Inside the booking's transaction: inserts the row, keeping only the
-    # token's digest (.:V9), and queues its confirmation (.:V6).
+    # token's digest (.:V9), queues its confirmation (.:V6) and announces
+    # it (.:V8).
     def self.place(fields, token)
       create!(**fields, token_sha256: ::Booking::Token.digest(token)).queue_notice('confirmation', token)
     end
@@ -128,10 +135,26 @@ module Booking
       reload && moved
     end
 
-    # Queues the NoticeJob of that kind, the raw token sealed (.:V9), in
-    # the caller's transaction: self.
+    # Keeps the event the NoticeJob inserted, under the row lock, while
+    # the booking is active (.:V6): whether it did. A booking cancelled
+    # meanwhile keeps none; its event is the job's to delete.
+    def hold_event(event)
+      with_lock do
+        next false if cancelled?
+
+        update!(google_event_id: event.id, meet_url: event.meet_url)
+      end
+    end
+
+    # Forgets the deleted event's id (.:V6): a cancelled booking holds none.
+    def drop_event = update!(google_event_id: nil)
+
+    # Queues the NoticeJob of that kind, the raw token sealed (.:V9), and
+    # announces the change (ANNOUNCED), both in the caller's transaction:
+    # self.
     def queue_notice(kind, token)
       ::Booking::NoticeJob.perform_later(id, kind, ::Booking::Token.seal(token))
+      ::Booking.announce(::Booking::Booking::ANNOUNCED[kind.to_sym], self)
       self
     end
 

@@ -3,14 +3,15 @@
 # SPDX-License-Identifier: MIT
 module Auth
   # Owner sign-in by magic link (root §I `/login`, auth:V1, .:V9). The
-  # session is Rails' encrypted cookie; it holds only the owner flag.
+  # session is Rails' encrypted cookie; it holds only the sign-in time,
+  # which expires the session 14 days on (Auth.owner?, .:V11).
   class SessionsController < ::ApplicationController
     # GET /login/:token: a fresh session for the owner, once per link.
     def show
       return refuse unless ::Auth::LoginToken.redeem(params[:token])
 
       reset_session
-      session[::Auth::SESSION_KEY] = true
+      session.merge!(::Auth.signed_in)
       redirect_to('/admin', status: :see_other)
     end
 

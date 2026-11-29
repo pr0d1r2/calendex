@@ -35,6 +35,23 @@ require_relative '../../support/booking'
     e.class
   end
 
+  # The payloads of that booking event the block announced, each with
+  # whether it came inside a transaction the block opened (.:V8).
+  def announced(event, &)
+    base = described_class.connection.open_transactions
+    seen = []
+    listener = ->(*, payload) { seen << [described_class.connection.open_transactions > base, payload] }
+    ::ActiveSupport::Notifications.subscribed(listener, ::Booking::EVENTS[event], &)
+    seen
+  end
+
+  # Runs the block with a listener of that event that raises, as a
+  # reminder that cannot be queued.
+  def failing_listener(event, &)
+    listener = ->(*) { raise(::ActiveJob::EnqueueError) }
+    ::ActiveSupport::Notifications.subscribed(listener, ::Booking::EVENTS[event]) { raised(&) }
+  end
+
   # Runs the block in a savepoint, then rolls it back.
   def rolled_back
     described_class.transaction(requires_new: true) do
@@ -110,6 +127,15 @@ require_relative '../../support/booking'
     it 'stores no booking when its confirmation cannot be queued (.:V6)' do
       failing_enqueue
       expect([raised { placed }, described_class.count]).to(eq([::ActiveJob::EnqueueError, 0]))
+    end
+
+    it 'announces booked inside the booking transaction, with SEQUENCE and start (.:V8)' do
+      seen = announced(:booked) { placed }
+      expect(seen).to(eq([[true, { id: placed.first.id, sequence: 0, start_at: start }]]))
+    end
+
+    it 'stores no booking when a listener of booked raises: its reminder is queued with it (.:V8)' do
+      expect([failing_listener(:booked) { placed }, described_class.count]).to(eq([::ActiveJob::EnqueueError, 0]))
     end
 
     it 'rolls the confirmation back with the booking (.:V6)' do
@@ -209,6 +235,11 @@ require_relative '../../support/booking'
       2.times { booking.cancel('token') }
       expect(notices('cancel')).to(eq(1))
     end
+
+    it 'announces cancelled inside the cancel transaction, once (.:V8)' do
+      seen = announced(:cancelled) { 2.times { booking.cancel('token') } }
+      expect(seen).to(eq([[true, { id: booking.id, sequence: 0, start_at: start }]]))
+    end
   end
 
   describe '#move_to' do
@@ -217,6 +248,22 @@ require_relative '../../support/booking'
     it 'keeps the length and adds one to the sequence (.:V7)' do
       booking.move_to(start + 2.hours, 'token')
       expect(booking.reload.slice(:start_at, :end_at, :sequence).values).to(eq([start + 2.hours, start + 2.5.hours, 1]))
+    end
+
+    it 'adds one to the SEQUENCE of the locked row, not of a stale copy (.:V7)' do
+      described_class.find(booking.id).move_to(start + 1.hour, 'token')
+      booking.move_to(start + 2.hours, 'token')
+      expect(booking.sequence).to(eq(2))
+    end
+
+    it 'announces rescheduled inside the move transaction, with the new SEQUENCE and start (.:V8)' do
+      seen = announced(:rescheduled) { booking.move_to(start + 2.hours, 'token') }
+      expect(seen).to(eq([[true, { id: booking.id, sequence: 1, start_at: start + 2.hours }]]))
+    end
+
+    it 'moves nothing when a listener of rescheduled raises (.:V8)' do
+      failing_listener(:rescheduled) { booking.move_to(start + 2.hours, 'token') }
+      expect(booking.reload.slice(:start_at, :sequence).values).to(eq([start, 0]))
     end
 
     it 'answers true and shows the new times' do

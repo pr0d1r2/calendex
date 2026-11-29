@@ -28,6 +28,16 @@ require_relative '../../support/google'
     it 'reads no busy when Google lists none for the calendar' do
       expect(described_class.busy(::JSON.parse('{"calendars":{}}'))).to(eq([]))
     end
+
+    it 'raises Calendar::Error for calendars that are no object (.:V5)' do
+      expect { described_class.busy(::JSON.parse('{"calendars":[]}')) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
+
+    it 'raises Calendar::Error for a busy time that is not ISO 8601' do
+      expect { described_class.busy(::JSON.parse('{"calendars":{"primary":{"busy":[{"start":"x","end":"y"}]}}}')) }
+        .to(raise_error(::Calendar::Error, 'Google answered malformed data'))
+    end
   end
 
   describe '.event' do
