@@ -19,8 +19,11 @@ require 'rails_helper'
     deliveries.clear
   end
 
-  # Announces a booking event as booking does after its commit.
-  def announce(event) = ::ActiveSupport::Notifications.instrument(::Booking::EVENTS[event], id: booking.id)
+  # Announces a booking event as booking does inside its write's
+  # transaction, with the booking's SEQUENCE and start.
+  def announce(event, sequence: booking.sequence, start_at: booking.start_at)
+    ::ActiveSupport::Notifications.instrument(::Booking::EVENTS[event], id: booking.id, sequence:, start_at:)
+  end
 
   # Moves the booking as booking's reschedule does (SEQUENCE + 1).
   def move(start_at) = booking.update!(start_at:, end_at: start_at + 30.minutes, sequence: booking.sequence + 1)
@@ -29,31 +32,20 @@ require 'rails_helper'
   def cancel = booking.update!(cancelled_at: ::Time.current)
 
   describe '.schedule' do
-    it 'queues the reminder at start - 24 h (.:V8)' do
-      expect { described_class.schedule(booking.id) }
-        .to(have_enqueued_job(::Reminder::ReminderJob).with(booking.id, 0).at(start - 24.hours))
+    it 'queues the reminder at start - 24 h with the SEQUENCE and start (.:V8)' do
+      expect { described_class.schedule(id: booking.id, sequence: 0, start_at: start) }
+        .to(have_enqueued_job(::Reminder::ReminderJob).with(booking.id, 0, start).at(start - 24.hours))
     end
 
     it 'queues it for a booking made exactly 24 h before its start' do
       travel_to(start - 24.hours)
-      expect { described_class.schedule(booking.id) }
+      expect { described_class.schedule(id: booking.id, sequence: 0, start_at: start) }
         .to(have_enqueued_job(::Reminder::ReminderJob))
     end
 
     it 'queues nothing for a booking made less than 24 h before its start (reminder:V1)' do
       travel_to(start - 23.hours)
-      expect { described_class.schedule(booking.id) }
-        .not_to(have_enqueued_job)
-    end
-
-    it 'queues nothing for a cancelled booking (reminder:V1)' do
-      cancel
-      expect { described_class.schedule(booking.id) }
-        .not_to(have_enqueued_job)
-    end
-
-    it 'queues nothing for no booking' do
-      expect { described_class.schedule(0) }
+      expect { described_class.schedule(id: booking.id, sequence: 0, start_at: start) }
         .not_to(have_enqueued_job)
     end
   end
@@ -64,10 +56,9 @@ require 'rails_helper'
         .to(have_enqueued_job(::Reminder::ReminderJob).at(start - 24.hours))
     end
 
-    it 'schedules at the new start on rescheduled (reminder:V2)' do
-      move(start + 1.day)
-      expect { announce(:rescheduled) }
-        .to(have_enqueued_job(::Reminder::ReminderJob).with(booking.id, 1).at(start))
+    it 'schedules at the event\'s SEQUENCE and start, not a re-read of the row (.:V8)' do
+      expect { announce(:rescheduled, sequence: 1, start_at: start + 1.day) }
+        .to(have_enqueued_job(::Reminder::ReminderJob).with(booking.id, 1, start + 1.day).at(start))
     end
 
     it 'schedules nothing on cancelled' do
@@ -78,10 +69,18 @@ require 'rails_helper'
   end
 
   describe 'end to end' do
-    # Runs every queued reminder once both the old and new times are past.
+    # Runs every queued reminder (the test adapter ignores their time) an
+    # hour before the first start, which has not passed.
     def run_due
-      travel_to(start + 2.days)
+      travel_to(start - 1.hour)
       perform_enqueued_jobs
+    end
+
+    it 'mails nothing once the start has passed (.:V8)' do
+      announce(:booked)
+      travel_to(start + 1.minute)
+      perform_enqueued_jobs
+      expect(deliveries).to(be_empty)
     end
 
     it 'mails booker and owner once (.:V8)' do

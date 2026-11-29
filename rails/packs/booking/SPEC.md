@@ -57,3 +57,4 @@ B4|2026-11-29|spec flake: void-type lookup mid-locks|skip SCHEMA
 B5|2026-11-29|move by id moved cancelled|`cancelled_at IS NULL` (V4)
 B6|2026-11-29|job after commit|in txn (V3)
 B7|2026-11-29|notice jobs raced; retry re-inserted|V3
+B8|2026-11-29|events after commit (reminder B1)|in txn

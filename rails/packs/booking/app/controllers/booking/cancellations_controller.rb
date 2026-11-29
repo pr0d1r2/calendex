@@ -6,9 +6,9 @@ module Booking
   # event is deleted and METHOD:CANCEL mailed by NoticeJob, queued with the
   # cancel (.:V6, .:V7). A second cancel changes nothing and mails nothing.
   class CancellationsController < ::Booking::TokenController
-    # Cancels the booking and announces it.
+    # Cancels the booking; the cancel announces itself (.:V8).
     def create
-      ::Booking.announce(:cancelled, booking) if booking.cancel(params[:token])
+      booking.cancel(params[:token])
       back
     end
   end

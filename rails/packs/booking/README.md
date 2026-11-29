@@ -148,10 +148,15 @@ serve the same booker pages and hold the same rows.
 - `Booking.upcoming(range)` → active `Booking::Summary` starting in the
   time range, by start.
 - `Booking::EVENTS`: `booked.booking`, `rescheduled.booking`,
-  `cancelled.booking`, each instrumented after the commit with payload
-  `{ id: }` (Rails `ActiveSupport::Notifications`; Phoenix
+  `cancelled.booking`, each instrumented inside the write's transaction,
+  right after its NoticeJob is queued, with payload `{ id:, sequence:,
+  start_at: }` as written (Rails `ActiveSupport::Notifications`; Phoenix
   `Phoenix.PubSub` or `:telemetry`, Go a callback list), so reminder can
-  follow bookings without booking depending on it.
+  follow bookings without booking depending on it and queue its job in
+  the same transaction (root V8). A listener that raises rolls the write
+  back; until 2026-11-29 the controllers announced after the commit, so
+  a raising listener answered 500 for a committed booking whose reminder
+  was lost (B8).
 
 ## Seed
 

@@ -23,16 +23,12 @@ module Booking
     def booking_params = params.permit(:start_at, :tz, :name, :email, answers: {}).to_h.symbolize_keys
 
     # Books it when the slot is still free; the constraint settles a race.
+    # The booking's page follows; the token only in the Location and,
+    # sealed, the job (.:V9). The write announced itself (.:V8).
     def place(offering, form)
       return taken unless ::Booking::Openings.new(offering, form.zone).free?(form.start_time)
 
-      confirm(*::Booking::Booking.book!(offering, form))
-    end
-
-    # Announces the committed booking; the token only in the Location and,
-    # sealed, the job (.:V9).
-    def confirm(booking, token)
-      ::Booking.announce(:booked, booking)
+      token = ::Booking::Booking.book!(offering, form).last
       redirect_to(booking_path(token), status: :see_other)
     end
 

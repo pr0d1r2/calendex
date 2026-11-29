@@ -46,8 +46,11 @@
 # shortened first; each new ceiling sits just above what was measured.
 # - rails/packs/calendar/SPEC.md 640 -> 720 (706): V3 per request, V5
 #   malformed reply & gone delete, B3 resent DELETE, B4 malformed reply.
-# - rails/packs/booking/SPEC.md 720 -> 740 (739): B7, racing notice jobs
-#   and the retry that inserted again; its §V and §T rows hold no slack.
+# - rails/packs/booking/SPEC.md 720 -> 770 (761): B7, racing notice jobs
+#   and the retry that inserted again; B8, events announced after commit;
+#   its §V and §T rows hold no slack.
+# - rails/packs/reminder/SPEC.md 490 -> 530 (522): V3, SEQUENCE and start
+#   from the write's event, none once started; B1, B2.
 
 # Files
 SPEC.md                                  4300
@@ -78,10 +81,10 @@ rails/SPEC.md                            1010
 rails/packs/SPEC.md                      540
 rails/packs/auth/SPEC.md                 630
 rails/packs/availability/SPEC.md         640
-rails/packs/booking/SPEC.md              740
+rails/packs/booking/SPEC.md              770
 rails/packs/calendar/SPEC.md             720
 rails/packs/mail/SPEC.md                 560
-rails/packs/reminder/SPEC.md             490
+rails/packs/reminder/SPEC.md             530
 rails/packs/slots/SPEC.md                550
 scripts/SPEC.md                          740
 

@@ -39,11 +39,11 @@ require_relative '../support/booking'
   end
 
   describe '.announce' do
-    it 'instruments the event with the booking id' do
+    it 'instruments the event with the booking id, SEQUENCE and start (.:V8)' do
       payloads = []
       callback = ->(*, payload) { payloads << payload }
       ::ActiveSupport::Notifications.subscribed(callback, 'booked.booking') { described_class.announce(:booked, booking) }
-      expect(payloads).to(eq([{ id: booking.id }]))
+      expect(payloads).to(eq([{ id: booking.id, sequence: booking.sequence, start_at: booking.start_at }]))
     end
   end
 end
