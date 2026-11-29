@@ -16,17 +16,23 @@ what the Phoenix build had to choose where Rails did not already fix it.
   booking POST or an Oban job matches on them directly.
 - HTTP client: OTP's `:httpc` (`:inets` in `extra_applications`), no new
   dependency. Options `timeout` and `connect_timeout` are both 2000 ms,
-  so a request gives up within 2 s whole (Rails sets open, write and
-  read to 2 s each). A refresh and its retry are separate requests,
+  so a request gives up within 2 s whole (as Rails' one deadline per
+  request does since rails calendar B2). A refresh and its retry are separate requests,
   each with its own 2 s. Plain HTTP only: the bases are localhost
   (root C3); an `https` base would need `:ssl` too.
   Every call goes through the node's own httpc profile
   `:calendex_calendar`, started by `Calendex.Calendar.start_client/0` at
   boot, with `max_keep_alive_length: 0`: an idle keep-alive connection is
-  reused, a busy one never takes a second call; past `max_sessions` (2)
-  open connections, a call gets a one-shot connection (calendar:V4).
-  httpc's default profile queues up to 5 calls behind one in flight,
-  which put a 250-300 ms tail under the slot page (B1).
+  reused, a busy one never takes a second call (calendar:V4). httpc's
+  default profile queues up to 5 calls behind one in flight, which put
+  a 250-300 ms tail under the slot page (B1). The profile also sets
+  `max_sessions: 1_000` (calendar:V5): once that many connections are
+  open and busy, httpc sends a call with `connection: close`. At the
+  default 2 nearly every call under load dialled anew, and the fake
+  Google held ~15,700 sockets in TIME_WAIT at 800/s (B2); now it holds
+  almost none. 1000 is far above the calls in flight at any bench step
+  (6400/s × 50 ms = 320). Like Go's transport (go calendar V4), idle
+  connections stay open until httpc's `keep_alive_timeout` (120 s).
 - Settings: `config :calendex, Calendex.Calendar` from config/runtime.exs
   (`GOOGLE_*`, redirect `http://localhost:$PORT/oauth/callback`, PORT
   default 3102), read through `Calendex.Calendar.Settings.get/0`.
