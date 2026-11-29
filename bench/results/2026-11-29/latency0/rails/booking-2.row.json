@@ -1,0 +1,30 @@
+{
+  "scenario": "booking",
+  "budget_ms": 200,
+  "rate": 5,
+  "p50": 12.892,
+  "p95": 38.53249999999998,
+  "p99": 163.26549999999997,
+  "flow_p95": 64.83899999999994,
+  "page_p95": 32.4625,
+  "throughput": 5.033333333333333,
+  "peak": null,
+  "booked": 151,
+  "error_rate": 0,
+  "cpu": {
+    "k6_cpu_pct": 1.1,
+    "fake_cpu_pct": 0.3,
+    "server_cpu_pct": 20.6,
+    "all_cpu_pct": 102.2
+  },
+  "build": "rails",
+  "run": 2,
+  "status": 0,
+  "cores": 10,
+  "start_epoch_s": 1796129301.348766,
+  "end_epoch_s": 1796129331.636861,
+  "error_pct": 0,
+  "mem_before_mib": 1957.259765625,
+  "mem_max_mib": 1976.541015625,
+  "mem_mean_mib": 1971.130859375
+}
