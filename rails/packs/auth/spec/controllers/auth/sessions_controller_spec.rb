@@ -137,12 +137,12 @@ require 'rails_helper'
     it 'refuses POST /logout without a token, keeping the session' do
       sign_in
       post '/logout'
-      expect([response.status, session[::Auth::SESSION_KEY]]).to(eq([422, true]))
+      expect([response.status, session[::Auth::SESSION_KEY]]).to(eq([403, true]))
     end
 
-    it 'refuses POST /login without a token' do
+    it 'refuses POST /login without a token with 403, as every build (.:V11)' do
       post '/login', params: { email: 'owner@example.com' }
-      expect(response).to(have_http_status(:unprocessable_content))
+      expect(response).to(have_http_status(:forbidden))
     end
 
     it 'enqueues no mail for POST /login without a token' do

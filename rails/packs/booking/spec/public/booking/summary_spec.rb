@@ -18,7 +18,7 @@ require_relative '../../support/booking'
   end
 
   it 'is not active once cancelled' do
-    booking.cancel
+    booking.cancel('token')
     expect(described_class.from(booking)).not_to(be_active)
   end
 end

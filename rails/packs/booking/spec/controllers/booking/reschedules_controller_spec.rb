@@ -37,7 +37,7 @@ require_relative '../../support/booking'
     end
 
     it 'sends a cancelled booking back to /b/:token' do
-      booking.cancel
+      booking.cancel(token)
       get "/b/#{token}/reschedule"
       expect([response.status, response.location]).to(eq([303, "http://www.example.com/b/#{token}"]))
     end
@@ -81,8 +81,7 @@ require_relative '../../support/booking'
     end
 
     it 'is 409, not 500, when every try of the move deadlocks (40P01, booking B2)' do
-      allow(::Booking::Booking).to(receive(:with_token).and_return(booking))
-      allow(booking).to(receive(:update!).and_raise(::ActiveRecord::Deadlocked, 'deadlock detected'))
+      allow(::Booking::Booking).to(receive(:movable).and_raise(::ActiveRecord::Deadlocked, 'deadlock detected'))
       move(first + 2.hours)
       expect([response.status, booking.reload.start_at]).to(eq([409, first]))
     end
@@ -93,9 +92,29 @@ require_relative '../../support/booking'
     end
 
     it 'sends a cancelled booking back without moving it' do
-      booking.cancel
+      booking.cancel(token)
       move(first + 2.hours)
       expect([response.status, booking.reload.start_at]).to(eq([303, first]))
+    end
+
+    # The request read the booking active; a cancel committed before its
+    # move (.:V9, booking B5). Go answers the same (`move`, false).
+    context 'when a cancel commits while the move runs' do
+      before do
+        allow(::Booking::Booking).to(receive(:with_token).and_return(booking))
+        ::Booking::Booking.find(booking.id).update!(cancelled_at: ::BookingSpec::NOW)
+      end
+
+      it 'sends it back to /b/:token without moving it (.:V9)' do
+        move(first + 2.hours)
+        expect([response.status, ::Booking::Booking.find(booking.id).start_at]).to(eq([303, first]))
+      end
+
+      it 'queues and announces nothing' do
+        ids = []
+        ::ActiveSupport::Notifications.subscribed(->(*, payload) { ids << payload[:id] }, 'rescheduled.booking') { move(first + 2.hours) }
+        expect([ids, enqueued_jobs]).to(eq([[], []]))
+      end
     end
 
     context 'when the fake Google fails (.:V5)' do

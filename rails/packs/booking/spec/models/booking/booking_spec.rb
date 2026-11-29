@@ -11,6 +11,38 @@ require_relative '../../support/booking'
   let(:offering) { ::BookingSpec.offering    }
   let(:start)    { ::BookingSpec::FIRST      }
 
+  # Makes NoticeJob queue through Solid Queue, as production does (rails C4).
+  def on_solid_queue
+    adapter = ::ActiveJob::QueueAdapters::SolidQueueAdapter.new
+    allow(::Booking::NoticeJob).to(receive(:queue_adapter).and_return(adapter))
+  end
+
+  # The Solid Queue NoticeJob rows of that kind this connection sees.
+  def notices(kind)
+    ::SolidQueue::Job.where(class_name: 'Booking::NoticeJob').to_a.count { |job| job.arguments['arguments'][1] == kind }
+  end
+
+  # Makes queueing a NoticeJob fail, as a crash between write and enqueue.
+  def failing_enqueue
+    allow(::Booking::NoticeJob).to(receive(:perform_later).and_raise(::ActiveJob::EnqueueError))
+  end
+
+  # The class of the enqueue error the block raised, or nil.
+  def raised
+    yield
+    nil
+  rescue ::ActiveJob::EnqueueError => e
+    e.class
+  end
+
+  # Runs the block in a savepoint, then rolls it back.
+  def rolled_back
+    described_class.transaction(requires_new: true) do
+      yield
+      raise(::ActiveRecord::Rollback)
+    end
+  end
+
   describe 'validations' do
     subject(:booking) { build(:booking) }
 
@@ -55,6 +87,36 @@ require_relative '../../support/booking'
       booking, token = placed
       expect(described_class.with_token(token)).to(eq(booking))
     end
+
+    # No `connects_to` for Solid Queue: its rows go through the app's own
+    # connection, so a job joins the transaction it is queued in (.:V6).
+    it 'shares the connection pool with Solid Queue (.:V6)' do
+      expect(::SolidQueue::Job.connection_pool).to(equal(::ApplicationRecord.connection_pool))
+    end
+
+    it 'queues the confirmation inside the booking transaction (.:V6)' do
+      on_solid_queue
+      queued = described_class.transaction { placed && notices('confirmation') }
+      expect(queued).to(eq(1))
+    end
+
+    it 'queues the confirmation with the raw token sealed (.:V9)' do
+      on_solid_queue
+      booking, token = placed
+      id, _kind, sealed = ::SolidQueue::Job.where(class_name: 'Booking::NoticeJob').sole.arguments['arguments']
+      expect([id, ::BookingSpec.sealed?(sealed, token)]).to(eq([booking.id, true]))
+    end
+
+    it 'stores no booking when its confirmation cannot be queued (.:V6)' do
+      failing_enqueue
+      expect([raised { placed }, described_class.count]).to(eq([::ActiveJob::EnqueueError, 0]))
+    end
+
+    it 'rolls the confirmation back with the booking (.:V6)' do
+      on_solid_queue
+      rolled_back { placed }
+      expect([described_class.count, notices('confirmation')]).to(eq([0, 0]))
+    end
   end
 
   describe 'the exclusion constraint (.:V2)' do
@@ -76,7 +138,7 @@ require_relative '../../support/booking'
     end
 
     it 'ignores cancelled bookings' do
-      described_class.sole.cancel
+      described_class.sole.cancel('token')
       expect { ::BookingSpec.book(offering, start) }
         .to(change(described_class, :count).by(1))
     end
@@ -116,19 +178,36 @@ require_relative '../../support/booking'
     before { travel_to(::BookingSpec::NOW) }
 
     it 'cancels once, true' do
-      expect([booking.cancel, booking.cancelled_at]).to(eq([true, ::BookingSpec::NOW]))
+      expect([booking.cancel('token'), booking.cancelled_at]).to(eq([true, ::BookingSpec::NOW]))
     end
 
     it 'answers false the second time' do
-      booking.cancel
-      expect(booking.cancel).to(be(false))
+      booking.cancel('token')
+      expect(booking.cancel('token')).to(be(false))
     end
 
     it 'keeps the first cancel time' do
-      booking.cancel
+      booking.cancel('token')
       travel(1.hour)
-      booking.cancel
+      booking.cancel('token')
       expect(booking.reload.cancelled_at).to(eq(::BookingSpec::NOW))
+    end
+
+    it 'queues the cancel notice inside the cancel transaction (.:V6)' do
+      on_solid_queue
+      queued = described_class.transaction { booking.cancel('token') && notices('cancel') }
+      expect(queued).to(eq(1))
+    end
+
+    it 'cancels nothing when its notice cannot be queued (.:V6)' do
+      failing_enqueue
+      expect([raised { booking.cancel('token') }, booking.reload.cancelled_at]).to(eq([::ActiveJob::EnqueueError, nil]))
+    end
+
+    it 'queues no notice the second time' do
+      on_solid_queue
+      2.times { booking.cancel('token') }
+      expect(notices('cancel')).to(eq(1))
     end
   end
 
@@ -136,14 +215,55 @@ require_relative '../../support/booking'
     let(:booking) { ::BookingSpec.book(offering, start) }
 
     it 'keeps the length and adds one to the sequence (.:V7)' do
-      booking.move_to(start + 2.hours)
+      booking.move_to(start + 2.hours, 'token')
       expect(booking.reload.slice(:start_at, :end_at, :sequence).values).to(eq([start + 2.hours, start + 2.5.hours, 1]))
+    end
+
+    it 'answers true and shows the new times' do
+      moved = booking.move_to(start + 2.hours, 'token')
+      expect([moved, booking.start_at, booking.sequence]).to(eq([true, start + 2.hours, 1]))
     end
 
     it 'refuses a taken slot' do
       ::BookingSpec.book(offering, start + 2.hours)
-      expect { booking.move_to(start + 2.hours) }
+      expect { booking.move_to(start + 2.hours, 'token') }
         .to(raise_error(::ActiveRecord::ExclusionViolation))
+    end
+
+    it 'queues the reschedule notice inside the move transaction (.:V6)' do
+      on_solid_queue
+      queued = described_class.transaction { booking.move_to(start + 2.hours, 'token') && notices('reschedule') }
+      expect(queued).to(eq(1))
+    end
+
+    it 'moves nothing when its notice cannot be queued (.:V6)' do
+      failing_enqueue
+      error = raised { booking.move_to(start + 2.hours, 'token') }
+      expect([error, booking.reload.start_at]).to(eq([::ActiveJob::EnqueueError, start]))
+    end
+
+    it 'rolls the reschedule notice back with the move (.:V6)' do
+      on_solid_queue
+      booking
+      rolled_back { booking.move_to(start + 2.hours, 'token') }
+      expect([booking.reload.start_at, notices('reschedule')]).to(eq([start, 0]))
+    end
+
+    # A reschedule request read the booking before a cancel committed
+    # (.:V9, B5): the move must not shift a cancelled booking.
+    context 'when a cancel committed after the booking was read' do
+      before { described_class.find(booking.id).update!(cancelled_at: ::BookingSpec::NOW) }
+
+      it 'answers false and moves nothing (.:V9)' do
+        moved = booking.move_to(start + 2.hours, 'token')
+        expect([moved, described_class.find(booking.id).slice(:start_at, :sequence).values]).to(eq([false, [start, 0]]))
+      end
+
+      it 'queues no notice' do
+        on_solid_queue
+        booking.move_to(start + 2.hours, 'token')
+        expect(notices('reschedule')).to(eq(0))
+      end
     end
   end
 
@@ -211,7 +331,7 @@ require_relative '../../support/booking'
 
     it 'locks the old and the new dates of a move once each, ascending, then updates' do
       booking = ::BookingSpec.book(offering, start + 2.days)
-      sent = statements { booking.move_to(start) }
+      sent = statements { booking.move_to(start, 'token') }
       expect([locked_days(sent), sent.map(&:first)])
         .to(match([%w[2026-12-07 2026-12-09], include(start_with('UPDATE "bookings"'))]))
     end
@@ -249,15 +369,15 @@ require_relative '../../support/booking'
 
     it 'moves on the third try of the update, length and sequence kept' do
       booking = ::BookingSpec.book(offering, start)
-      deadlock(booking, :update!, 2)
-      booking.move_to(start + 2.hours)
+      deadlock(described_class, :movable, 2)
+      booking.move_to(start + 2.hours, 'token')
       expect(booking.reload.slice(:start_at, :end_at, :sequence).values).to(eq([start + 2.hours, start + 2.5.hours, 1]))
     end
 
     it 'raises Deadlocked after the third try of the move' do
       booking = ::BookingSpec.book(offering, start)
-      deadlock(booking, :update!, 3)
-      expect { booking.move_to(start + 2.hours) }
+      deadlock(described_class, :movable, 3)
+      expect { booking.move_to(start + 2.hours, 'token') }
         .to(raise_error(::ActiveRecord::Deadlocked))
     end
   end

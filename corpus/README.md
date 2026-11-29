@@ -39,10 +39,10 @@ link their bug row; open ones are candidates for a later wave.
 | finding | builds | status |
 |---|---|---|
 | mail failure after the event insert: the job retry inserted a second event | phoenix | fixed, phoenix booking B4 |
-| reschedule of a booking cancelled mid-request still moves it (only Go has `AND cancelled_at IS NULL`) | rails, phoenix | open |
-| confirmation job enqueued after commit, so a crash between them loses it (Phoenix and Go enqueue in the transaction) | rails | open |
+| reschedule of a booking cancelled mid-request still moves it (only Go has `AND cancelled_at IS NULL`) | rails, phoenix | rails fixed, rails booking B5; phoenix open |
+| confirmation job enqueued after commit, so a crash between them loses it (Phoenix and Go enqueue in the transaction) | rails | fixed, rails booking B6 |
 | without `CALENDEX_SECRET_KEY`, Go boots with a random key per process; Rails and Phoenix refuse in production | go | open |
-| CSRF refusal answers 422 in Rails, 403 elsewhere; the contract suite does not compare it | rails | open |
+| CSRF refusal answers 422 in Rails, 403 elsewhere; the contract suite does not compare it | rails | fixed, rails auth B1 |
 | `token_sha256` length and uniqueness validated in Rails only | phoenix | open |
 | "2 s timeout" is total in Go and Phoenix, per phase (open, write, read) in Rails | rails | open |
 | htmx vendored and loaded, but no template uses an `hx-` attribute | go | open |

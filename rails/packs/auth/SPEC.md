@@ -31,6 +31,7 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 
 V1: token per `.:V9`: 128-bit, SHA-256 stored, single use, 15 min; other email → same page, ⊥ mail.
 V2: ∀ `/admin/*` w/o session → 303 `/login` (`.:V11`).
+V3: bad CSRF token → 403; prod w/o `CALENDEX_SECRET_KEY` → boot refused (`.:V11`).
 
 ## §T TASKS
 
@@ -45,3 +46,4 @@ T2|x|admin guard & CSRF|V2
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-29|CSRF refusal = Rails default 422, other builds 403|`rescue_responses` → 403 (V3)

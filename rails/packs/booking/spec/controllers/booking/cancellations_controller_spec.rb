@@ -65,9 +65,9 @@ require_relative '../../support/booking'
       ::ActionController::Base.allow_forgery_protection = false
     end
 
-    it 'refuses a POST without a token and cancels nothing' do
+    it 'refuses a POST without a token with 403 and cancels nothing' do
       cancel
-      expect([response.status, booking.reload.cancelled_at]).to(eq([422, nil]))
+      expect([response.status, booking.reload.cancelled_at]).to(eq([403, nil]))
     end
   end
 end
