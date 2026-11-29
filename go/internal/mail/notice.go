@@ -1,9 +1,9 @@
 package mail
 
 import (
+	"calendex/internal/web"
 	"fmt"
 	"strings"
-	"time"
 )
 
 // The mail text, word for word the rails mail locale (rails mail README).
@@ -54,7 +54,7 @@ func wordingFor(kind Kind) (wording, bool) {
 // moment is the event and its time in the booker's zone (.:V4), as
 // `Intro call, Monday 7 December 2026, 10:00-10:30 (Europe/Warsaw)`.
 func moment(booking Booking) (string, error) {
-	zone, err := time.LoadLocation(booking.TimeZone)
+	zone, err := web.LoadLocation(booking.TimeZone)
 	if err != nil {
 		return "", fmt.Errorf("mail: booker zone: %w", err)
 	}

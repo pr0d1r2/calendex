@@ -95,7 +95,7 @@ func zoneNamed(name string) (*time.Location, bool) {
 		return nil, false
 	}
 
-	zone, err := time.LoadLocation(name)
+	zone, err := web.LoadLocation(name)
 
 	return zone, err == nil
 }
