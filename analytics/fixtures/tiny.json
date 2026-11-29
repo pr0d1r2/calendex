@@ -1,0 +1,23 @@
+{
+  "comment": "Tiny bookings set every engine must answer exactly as expected.json (analytics V1). Times are UTC; created_at = start_at - lead_s; cancelled_at = created_at + cancel_after_s. Rows 1-4, 11, 12 sit on the Europe/Warsaw DST changes of 2026; rows 5, 6 and 10 cross a month (and year) boundary only in local time.",
+  "event_types": [
+    {"id": 1, "duration_min": 30, "buffer_before_min": 0, "buffer_after_min": 0},
+    {"id": 2, "duration_min": 60, "buffer_before_min": 10, "buffer_after_min": 5},
+    {"id": 3, "duration_min": 15, "buffer_before_min": 0, "buffer_after_min": 15}
+  ],
+  "bookings": [
+    {"id": 1, "event_type_id": 1, "start_at": "2026-03-29T00:30:00", "lead_s": 60, "cancel_after_s": null, "sequence": 0, "tz": "Europe/Warsaw"},
+    {"id": 2, "event_type_id": 1, "start_at": "2026-03-29T01:30:00", "lead_s": 3600, "cancel_after_s": null, "sequence": 1, "tz": "Europe/London"},
+    {"id": 3, "event_type_id": 1, "start_at": "2026-10-25T00:30:00", "lead_s": 7200, "cancel_after_s": 60, "sequence": 0, "tz": "Europe/Warsaw"},
+    {"id": 4, "event_type_id": 1, "start_at": "2026-10-25T01:30:00", "lead_s": 86400, "cancel_after_s": null, "sequence": 2, "tz": "America/New_York"},
+    {"id": 5, "event_type_id": 1, "start_at": "2026-01-31T23:30:00", "lead_s": 172800, "cancel_after_s": null, "sequence": 0, "tz": "Asia/Tokyo"},
+    {"id": 6, "event_type_id": 2, "start_at": "2026-06-30T22:15:00", "lead_s": 300, "cancel_after_s": 60, "sequence": 0, "tz": "Europe/Warsaw"},
+    {"id": 7, "event_type_id": 2, "start_at": "2026-07-01T08:00:00", "lead_s": 100, "cancel_after_s": null, "sequence": 0, "tz": "UTC"},
+    {"id": 8, "event_type_id": 2, "start_at": "2026-11-30T09:00:00", "lead_s": 400, "cancel_after_s": null, "sequence": 3, "tz": "Europe/Warsaw"},
+    {"id": 9, "event_type_id": 2, "start_at": "2026-11-30T09:30:00", "lead_s": 200, "cancel_after_s": 60, "sequence": 0, "tz": "Europe/Berlin"},
+    {"id": 10, "event_type_id": 3, "start_at": "2026-12-31T23:00:00", "lead_s": 30, "cancel_after_s": null, "sequence": 0, "tz": "Europe/Warsaw"},
+    {"id": 11, "event_type_id": 3, "start_at": "2026-10-25T00:59:59", "lead_s": 10, "cancel_after_s": null, "sequence": 1, "tz": "Europe/Warsaw"},
+    {"id": 12, "event_type_id": 3, "start_at": "2026-03-29T01:00:00", "lead_s": 20, "cancel_after_s": null, "sequence": 0, "tz": "Europe/Warsaw"},
+    {"id": 13, "event_type_id": 1, "start_at": "2026-10-10T10:00:00", "lead_s": 600, "cancel_after_s": 120, "sequence": 0, "tz": "Europe/Warsaw"}
+  ]
+}

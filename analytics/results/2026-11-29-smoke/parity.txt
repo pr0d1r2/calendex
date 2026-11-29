@@ -1,0 +1,4 @@
+1m sql reference
+1m go equal
+1m pyspark equal
+1m connect equal

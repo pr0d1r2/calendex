@@ -21,6 +21,7 @@ sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|rails|rails build: Rails 8, Hotwire, Solid Queue
 sib|go|go build: chi, templ + htmx, pgx + sqlc, River
 sib|corpus|feature corpus ∀ build
+sib|analytics|side research: booking analytics in SQL, Go, PySpark, Spark Connect
 
 ## §C CONSTRAINTS
 

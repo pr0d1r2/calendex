@@ -1,0 +1,13 @@
+size	engine	run	wall_s	cpu_s	peak_rss_mib
+1m	sql	1	1.251	1.18	-
+1m	sql	2	1.118	1.05	-
+1m	sql	3	1.226	1.12	-
+1m	go	1	0.749	0.79	122
+1m	go	2	0.247	0.76	129
+1m	go	3	0.249	0.76	142
+1m	pyspark	1	7.060	19.65	1796
+1m	pyspark	2	6.625	19.00	1358
+1m	pyspark	3	6.161	18.53	1291
+1m	connect	1	4.298	16.82	1385
+1m	connect	2	1.665	9.39	1437
+1m	connect	3	1.468	7.79	1560

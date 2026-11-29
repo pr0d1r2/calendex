@@ -28,12 +28,19 @@
 # - bench/SPEC.md 940 -> 1000 (994): B4 status-only slot check, B5 power
 #   sampled at the end only, C5 names the degraded page.
 
+# RAISED 2026-11-29 for the analytics node (root §F, T18, M8): SPEC.md by
+# 60 (its §F row, M8, T18 and the C14 note, 4096 measured); bench, go and
+# nix by 20 each (bench 1000 -> 1020 on top of wave 24's raise), as for corpus: one more sibling line in each §N pushed
+# them over. analytics/SPEC.md: 1380 measured (itok --bpe), chain 4541
+# (sherd budget), each 25% over.
+
 # Files
-SPEC.md                                  4040
-bench/SPEC.md                            1000
+SPEC.md                                  4100
+analytics/SPEC.md                        1730
+bench/SPEC.md                            1020
 corpus/SPEC.md                           680
 fixtures/SPEC.md                         950
-go/SPEC.md                               960
+go/SPEC.md                               980
 go/internal/SPEC.md                      550
 go/internal/auth/SPEC.md                 550
 go/internal/availability/SPEC.md         640
@@ -42,7 +49,7 @@ go/internal/calendar/SPEC.md             610
 go/internal/mail/SPEC.md                 560
 go/internal/reminder/SPEC.md             490
 go/internal/slots/SPEC.md                550
-nix/SPEC.md                              810
+nix/SPEC.md                              830
 phoenix/SPEC.md                          970
 phoenix/lib/SPEC.md                      540
 phoenix/lib/auth/SPEC.md                 560
@@ -65,6 +72,7 @@ scripts/SPEC.md                          740
 
 # Chains
 .                                        3560
+analytics                                5680
 bench                                    4250
 corpus                                   4250
 fixtures                                 4250

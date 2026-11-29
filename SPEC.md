@@ -15,6 +15,7 @@ rails|rails build: Rails 8, Hotwire, Solid Queue|product law (root), other build
 phoenix|phoenix build: Phoenix LiveView, Ecto, Oban|product law (root), other builds|-
 go|go build: chi, templ + htmx, pgx + sqlc, River|product law (root), other builds|-
 corpus|feature corpus ∀ build|code, product law (root)|-
+analytics|side research: booking analytics in SQL, Go, PySpark, Spark Connect|product code & law, app DBs|-
 
 ## §N NAV
 
@@ -37,7 +38,7 @@ self|.|-
 - C11: waves (D25, D27, D34): Rails first; root spec frozen after Rails reconcile; then Phoenix & Go parallel, 1 worker per node per build, own worktree; same model & wave prompts ∀ build. per wave & build record: agent turns, gate refusals, defects after green, wall time → `bench/effort.md`.
 - C12: tooling parity (D23, D24, D26): Phoenix & Go gates copy paradigm `docs/RUBY.md` row by row; no equivalent → recorded gap. parity ∀ direction: technique in 1 build → ported | gap w/ candidate tool (V17). upstream asks filed on hit, repro from this repo, ⊥ employer | offer | private repo name (D28).
 - C13: MIT, 1 `LICENSE` (D15). paradigm `d771b5a`, deviations: C5, C6.
-- C14: non-goals: teams, round-robin, routing forms, payments, workflows, analytics, multi-tenant, mobile app, branding, production deploy.
+- C14: non-goals: teams, round-robin, routing forms, payments, workflows, analytics in product (`analytics` node = side research, ⊥ product; owner, 2026-11-22), multi-tenant, mobile app, branding, production deploy.
 - C15: `D<n>` = `SPEC-PROMPT.md` decision.
 - C16: `rails/packs/<node>/README.md` readings (ids, codes, formats, edge cases) bind Phoenix & Go as law once frozen (T7); a build that cannot follow one → §B row + root reconcile.
 - C17: verdict (owner, 2026-11-22, before any number): replace Rails ⇔ challenger ≥ 2× better on p95 | peak throughput in ≥ 2 of 3 scenarios, error rate ⊥ worse (at peak step ⊥ whole ladder; owner, 2026-11-29), open tooling gaps ≤ Rails'. else keep Rails; mixed → no clear answer. effort & defects reported, ⊥ decide.
@@ -92,6 +93,7 @@ V17: `bench/parity.md` row ∀ check & test technique ∈ any build: per build p
 | M5 | benchmark, parity, verdict | T10, T11, T12, T13, T14, T15 | `bench/results/<date>/` published w/ verdict |
 | M6 | 2nd Go web stack | T16 | contract suite green on go-fiber |
 | M7 | cross-build drift fixed | T17 | ∀ corpus finding fixed or recorded |
+| M8 | analytics side research (owner, 2026-11-22) | T18 | 4 engines equal on tiny & 1m; `analytics/results/<date>/` timed |
 
 id|status|task|cites
 T1|x|nix dev shell: Ruby + Rails, Elixir + OTP, Go, Rust, PostgreSQL, Mailpit, k6, sherd, microlith, itok, hk|C1,C2,C3
@@ -111,6 +113,7 @@ T14|x|test-suite comparison table ∀ build → `bench/results/<date>/tests.md`|
 T15|x|cross-language learnings → `bench/parity.md` after each build's waves; port back; file tool ideas|V17,C12
 T16|x|2nd Go web stack: Fiber, shared core, contract green on go-fiber (owner, 2026-11-22)|C1,V1
 T17|x|corpus findings (`corpus/README.md`): V6 txn, V9 cancel & digest, V11 403 & key, stale docs|V6,V9,V11
+T18|~|`analytics`: same booking analytics by SQL, Go, PySpark, Go + Spark Connect; owner learns Spark & Go (owner, 2026-11-22)|V12,C14
 
 ## §B BUGS
 

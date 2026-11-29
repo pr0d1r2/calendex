@@ -1,0 +1,58 @@
+# golangci-lint for the analytics Go module: the go C4 strict set, copied
+# from go/.golangci.yml (analytics C4): every linter on, as rubocop runs
+# every cop (rails C5); each one off below says why.
+version: "2"
+
+linters:
+  default: all
+  disable:
+    # The boundary is go-arch-lint's (go C2, own gate row), not an import
+    # deny-list repeated here.
+    - depguard
+    # Forces every struct field in every literal, http.Server and
+    # river.Config included; zero values are Go's documented defaults.
+    - exhaustruct
+    - exhaustruct_v5
+    # Short names in short scopes (t, tb, r, w) are Go style.
+    - varnamelen
+    # Tests in the same package reach unexported helpers by design: the
+    # mirror rule wants x_test.go beside x.go (go V3).
+    - testpackage
+    # wsl's blank-line rules fight gofmt-formatted code; wsl_v5 holds
+    # the same whitespace intent in its current form.
+    - wsl
+    # Deprecated in v2.12 for gomodguard_v2, which stays on.
+    - gomodguard
+    # Error-path tests set package seams; they run serially by choice.
+    - paralleltest
+  settings:
+    # Thresholds as the Rails gate's (rails lib/tasks/gate.rake): flog 20
+    # maps to cognitive complexity, flay mass 16 to dupl tokens.
+    gocognit:
+      min-complexity: 20
+    cyclop:
+      max-complexity: 10
+    dupl:
+      threshold: 100
+    funlen:
+      lines: 40
+      statements: 30
+    lll:
+      line-length: 120
+    godoclint:
+      # templ writes its version comment above `package` in every
+      # generated file, which this rule reads as a second package godoc.
+      disable: [single-pkg-doc]
+  exclusions:
+    rules:
+      # Test bodies hold table cases and setup; their length is the case.
+      - path: _test\.go
+        linters: [funlen]
+
+formatters:
+  enable:
+    - gofmt
+    - gofumpt
+    - goimports
+  # No gci: module `calendex` (go C1) has no dot in its path, so gofumpt
+  # groups its packages with the standard library; gci would split them.
