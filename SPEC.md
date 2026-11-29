@@ -39,7 +39,7 @@ self|.|-
 - C14: non-goals: teams, round-robin, routing forms, payments, workflows, analytics, multi-tenant, mobile app, branding, production deploy.
 - C15: `D<n>` = `SPEC-PROMPT.md` decision.
 - C16: `rails/packs/<node>/README.md` readings (ids, codes, formats, edge cases) bind Phoenix & Go as law once frozen (T7); a build that cannot follow one → §B row + root reconcile.
-- C17: verdict (owner, 2026-11-22, before any number): replace Rails ⇔ challenger ≥ 2× better on p95 | peak throughput in ≥ 2 of 3 scenarios, error rate ⊥ worse, open tooling gaps ≤ Rails'. else keep Rails; mixed → no clear answer. effort & defects reported, ⊥ decide.
+- C17: verdict (owner, 2026-11-22, before any number): replace Rails ⇔ challenger ≥ 2× better on p95 | peak throughput in ≥ 2 of 3 scenarios, error rate ⊥ worse (at peak step ⊥ whole ladder; owner, 2026-11-29), open tooling gaps ≤ Rails'. else keep Rails; mixed → no clear answer. effort & defects reported, ⊥ decide.
 
 ## §I INTERFACES
 

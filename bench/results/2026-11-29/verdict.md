@@ -40,7 +40,7 @@ All peaks are true peaks: the next step fails in 5 of 5 runs, and for
 go and go-fiber that is 12800/s in the extra ladder. Every challenger
 wins 2 of 3 scenarios: the slot page by peak, and the race.
 
-### Error rate, two readings (the owner has not chosen)
+### Error rate, two readings (owner chose measured rate, 2026-11-29)
 
 Booking and race: 0 % for every build in every run. The slot page has
 two candidate numbers:
@@ -62,8 +62,14 @@ above. Go and go-fiber shed nothing, even at 6400/s.
 | go-fiber | 2 of 3 | **replace Rails** | 0 ≤ 1.7 → **replace Rails** |
 
 Go and go-fiber replace Rails under either reading. Phoenix's result
-depends on the reading. On 2026-11-22 the measured-rate reading was
-the one used when the rule was applied.
+depends on the reading. On 2026-11-29 the owner chose the measured-rate
+reading (root C17): errors are compared at the step that sets the peak,
+the same load the peak and p95 ratios come from. The whole-ladder
+figure stays here as a separate finding about how each build fails
+above its peak: Rails slows down, Phoenix sheds requests.
+
+**Result (50 ms, deciding): Phoenix, go and go-fiber each replace
+Rails.**
 
 ### How firm the wins are
 
@@ -91,9 +97,9 @@ the one used when the rule was applied.
 
 Wins: 3 of 3 for every challenger. Phoenix's peak ratio is exactly 2.0
 (median 800; 1600/s passed in 1 of 5 runs). Whole-ladder slot errors:
-Rails 4.6, Phoenix 45.2, go 0, go-fiber 0. Measured-rate reading: all
-three **replace Rails**. Whole-ladder reading: go and go-fiber
-**replace Rails**, Phoenix **no clear answer**.
+Rails 4.6, Phoenix 45.2, go 0, go-fiber 0. Measured-rate reading (the
+one C17 uses): all three **replace Rails**. Whole-ladder reading: go
+and go-fiber **replace Rails**, Phoenix **no clear answer**.
 
 ## go vs go-fiber, head to head
 
