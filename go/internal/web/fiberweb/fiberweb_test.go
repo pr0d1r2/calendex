@@ -1,10 +1,13 @@
 package fiberweb
 
 import (
+	"bufio"
 	"calendex/internal/testdb"
 	"calendex/internal/web"
 	"context"
 	"errors"
+	"fmt"
+	"io"
 	"net"
 	"net/http"
 	"net/http/httptest"
@@ -41,6 +44,46 @@ func TestNewServesUpAgainstTheDatabase(t *testing.T) {
 
 	if resp, _ := get(t, New(Deps{DB: down}), http.MethodGet, "/up"); resp.StatusCode != http.StatusServiceUnavailable {
 		t.Fatalf("GET /up with no database = %d; want 503", resp.StatusCode)
+	}
+}
+
+// go V5: Fiber bounds a request as chi's server does.
+func TestConfigBoundsARequestAsChiDoes(t *testing.T) {
+	t.Parallel()
+
+	cfg := Config()
+	if cfg.ReadTimeout != web.ReadTimeout || cfg.WriteTimeout != web.WriteTimeout ||
+		cfg.IdleTimeout != web.IdleTimeout || cfg.BodyLimit != web.BodyLimit {
+		t.Fatalf("Config() = %v %v %v %d; want web's bounds", cfg.ReadTimeout, cfg.WriteTimeout,
+			cfg.IdleTimeout, cfg.BodyLimit)
+	}
+}
+
+// A body over web.BodyLimit is 413 with chi's text (go V5). Fiber
+// answers from the Content-Length alone and closes the socket, so the
+// test sends only the header: a client writing the body meets a reset.
+func TestABodyOverTheLimitIs413AsOnChi(t *testing.T) {
+	t.Parallel()
+
+	conn, err := (&net.Dialer{}).DialContext(t.Context(), "tcp", strings.TrimPrefix(serving(t, New(Deps{})), "http://"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	defer func() { _ = conn.Close() }()
+
+	_, _ = fmt.Fprintf(conn, "POST /up HTTP/1.1\r\nHost: x\r\nContent-Length: %d\r\n\r\n", web.BodyLimit+1)
+
+	resp, err := http.ReadResponse(bufio.NewReader(conn), nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	body, _ := io.ReadAll(resp.Body)
+	_ = resp.Body.Close()
+
+	if resp.StatusCode != http.StatusRequestEntityTooLarge || string(body) != "Request Entity Too Large\n" {
+		t.Fatalf("POST of a body over the limit = %d %q; want 413 as chi answers", resp.StatusCode, body)
 	}
 }
 

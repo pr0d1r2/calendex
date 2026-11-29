@@ -66,6 +66,23 @@ func TestRouterServesTheVendoredHtmx(t *testing.T) {
 	}
 }
 
+// go V5: /static/ answers as on Fiber: no directory listing, GET only.
+func TestRouterServesStaticFilesOnlyByGet(t *testing.T) {
+	t.Parallel()
+
+	if rec := get(t, nil, "/static/"); rec.Code != http.StatusNotFound || rec.Body.String() != "404 page not found\n" {
+		t.Fatalf("GET /static/ = %d %.40q; want 404, no listing", rec.Code, rec.Body.String())
+	}
+
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequestWithContext(t.Context(), http.MethodPost, "/static/htmx.min.js", nil)
+	web.NewRouter(web.Deps{}).ServeHTTP(rec, req)
+
+	if rec.Code != http.StatusMethodNotAllowed {
+		t.Fatalf("POST /static/htmx.min.js = %d; want 405", rec.Code)
+	}
+}
+
 // Root §I: GET /up is 200 when the database answers, in one query.
 func TestUpIs200WhenTheDatabaseAnswers(t *testing.T) {
 	t.Parallel()

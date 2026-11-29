@@ -453,6 +453,8 @@ func script(t *testing.T) []step {
 		{method: http.MethodGet, path: "/admin/calendar"},
 		{method: http.MethodGet, path: "/static/htmx.min.js"},
 		{method: http.MethodGet, path: "/static/README.md"},
+		{method: http.MethodGet, path: "/static/"},
+		{method: http.MethodPost, path: "/static/htmx.min.js"},
 		{method: http.MethodDelete, path: "/"},
 		{method: http.MethodPost, path: "/up"},
 		{method: http.MethodPost, path: logoutPath, header: http.Header{"Sec-Fetch-Site": {"cross-site"}}},

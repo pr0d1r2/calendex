@@ -45,6 +45,7 @@ V2: statement coverage 100%; ratchet ⊥ falls.
 V3: mirror test ∀ source file & ⊥ orphan test.
 V4: ∀ node dep ∈ hub §C graph, else go-arch-lint refuses.
 V5: ∀ route: chi & Fiber same status, Location, Content-Type & body; test replays 1 script on both.
+V6: request bounds equal ∀ stack (`web` limits): read 5 s, write 30 s, idle 60 s, body 4 MiB → 413 before the gate.
 
 ## §T TASKS
 
@@ -64,3 +65,5 @@ T4|.|htmx loaded, unused|C3
 
 id|date|cause|fix
 B1|2026-11-29|no key → random key, even prod|`CALENDEX_ENV=production` refuses
+B2|2026-11-29|`CALENDEX_ENV` typo → dev; short key ok (review)|unknown env & key < 32 B refused
+B3|2026-11-29|chi ⊥ timeouts & body cap, `/static/` listed (review)|V5,V6

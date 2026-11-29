@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"calendex/internal/app"
 	"calendex/internal/testdb"
+	"calendex/internal/web"
 	"context"
 	"html"
 	"io"
@@ -41,6 +42,19 @@ func freePort(t *testing.T) string {
 	_, port, _ := net.SplitHostPort(listener.Addr().String())
 
 	return port
+}
+
+// The chi server bounds a request as Fiber's does (go V5): header, read,
+// write and keep-alive idle.
+func TestTheServerBoundsEveryRequestInTime(t *testing.T) {
+	t.Parallel()
+
+	srv, _ := stack(nil, app.Nodes{}).(*http.Server)
+	if srv.ReadHeaderTimeout != web.ReadTimeout || srv.ReadTimeout != web.ReadTimeout ||
+		srv.WriteTimeout != web.WriteTimeout || srv.IdleTimeout != web.IdleTimeout {
+		t.Fatalf("server timeouts %v %v %v %v; want web's", srv.ReadHeaderTimeout, srv.ReadTimeout,
+			srv.WriteTimeout, srv.IdleTimeout)
+	}
 }
 
 func TestMainExitsWithRunsStatus(t *testing.T) {
