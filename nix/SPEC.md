@@ -42,9 +42,9 @@ V2: 1 PostgreSQL major ∀ build (`.:C2`).
 id|status|task|cites
 T1|x|flake dev shell w/ C1 tools|V1,C1
 T2|x|process-compose services|C3,V2
-T3|.|`ruby_3_4` ≥ 3.4.13 when pin has it (CVE-2026-132825); drop brakeman ignore|C1
-T4|.|`go` ≥ 1.26.11 when pin has it (GO-2026-6859); drop `go/govulncheck.ignore` line|C1
-T5|.|keep tool caches in `.data/`: mix_audit advisory clone goes to system temp|C2
+T3|.|`ruby_3_4` ≥ 3.4.13 when pin has it (CVE-2026-132825); drop brakeman ignore. 12-01: lock head 3.4.12|C1
+T4|.|`go` ≥ 1.26.11 when pin has it (GO-2026-6859); drop `go/govulncheck.ignore` line. 12-01: lock head 1.26.10|C1
+T5|x|keep tool caches in `.data/`: mix_audit clone → `HOME=.data/mix-audit`|C2
 
 ## §B BUGS
 

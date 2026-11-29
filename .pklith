@@ -98,7 +98,9 @@ credo|lint|-|phoenix/**/*.ex, phoenix/**/*.exs|cd phoenix && mix credo --strict|
 sobelow|lint|-|phoenix/**/*.ex, phoenix/**/*.exs, phoenix/mix.lock, phoenix/.sobelow-conf|cd phoenix && mix sobelow --config|-|-|security finding; an accepted one goes in .sobelow-conf with its reason (phoenix C5)
 dialyzer|lint|-|phoenix/**/*.ex, phoenix/mix.exs, phoenix/mix.lock|cd phoenix && mix dialyzer --quiet|-|-|Dialyzer finding: a call, a return or a @spec disagrees with the code (phoenix C5)
 excellent-migrations|lint|-|phoenix/priv/repo/migrations/*.exs|cd phoenix && mix excellent_migrations.check_safety|-|-|a migration step is unsafe on a live table (phoenix C5)
-mix-deps-audit|supply|-|phoenix/mix.lock|cd phoenix && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE mix deps.audit|-|-|a dependency has a known vulnerability (phoenix C5)
+# mix_audit clones its advisory database under $HOME/.local/share and has no
+# path option; HOME in .data/ keeps that clone in the checkout (nix C2, T5).
+mix-deps-audit|supply|-|phoenix/mix.lock|cd phoenix && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE HOME="$PWD/../.data/mix-audit" mix deps.audit|-|-|a dependency has a known vulnerability (phoenix C5)
 hex-audit|supply|-|phoenix/mix.lock|cd phoenix && mix hex.audit|-|-|a dependency is retired by its maintainers (phoenix C5)
 mix-licenses|supply|-|phoenix/mix.lock, phoenix/lib/mix/tasks/gate.licenses.ex|cd phoenix && mix gate.licenses|-|-|a dependency's licence is not on the allow-list in lib/mix/tasks/gate.licenses.ex (phoenix C5)
 phoenix-schema|test|-|phoenix/priv/repo/**/*.exs, phoenix/priv/repo/structure.sql|cd phoenix && export CALENDEX_DATABASE="calendex_phoenix_schema_check${CALENDEX_WORKER:-}" && rm -f tmp/structure-from-empty.sql && mix ecto.drop --quiet && mix ecto.create --quiet && mix ecto.migrate --quiet && mix ecto.dump --quiet -d tmp/structure-from-empty.sql && diff -u priv/repo/structure.sql tmp/structure-from-empty.sql|-|-|migrating an empty database does not reproduce priv/repo/structure.sql; regenerate it with `mix ecto.dump` (phoenix C5, root V12)

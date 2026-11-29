@@ -251,7 +251,7 @@ steps: Mapping<String, Config.Step> = new {
   }
   ["mix-deps-audit"] {
     glob = List("phoenix/mix.lock")
-    check = "command -v env >/dev/null 2>&1 || { echo 'mix-deps-audit: env is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE mix deps.audit || { echo 'mix-deps-audit: a dependency has a known vulnerability (phoenix C5)' >&2; exit 1; }"
+    check = #"command -v env >/dev/null 2>&1 || { echo 'mix-deps-audit: env is not on PATH; re-enter the dev shell. A MISSING TOOL, not a finding.' >&2; exit 1; }; cd phoenix && env -u GIT_DIR -u GIT_INDEX_FILE -u GIT_WORK_TREE HOME="$PWD/../.data/mix-audit" mix deps.audit || { echo 'mix-deps-audit: a dependency has a known vulnerability (phoenix C5)' >&2; exit 1; }"#
   }
   ["hex-audit"] {
     glob = List("phoenix/mix.lock")
