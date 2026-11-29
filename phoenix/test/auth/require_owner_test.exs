@@ -4,6 +4,7 @@ defmodule Calendex.Auth.RequireOwnerTest do
   import Phoenix.ConnTest
   import Plug.Conn
 
+  alias Calendex.Auth
   alias Calendex.Auth.RequireOwner
   alias Phoenix.LiveView.Socket
 
@@ -15,6 +16,13 @@ defmodule Calendex.Auth.RequireOwnerTest do
 
     @impl Phoenix.LiveView
     def render(assigns), do: ~H"<p>admin page</p>"
+  end
+
+  # The owner's session, signed in 14 days ago (.:V11).
+  defp stale_session do
+    DateTime.utc_now()
+    |> DateTime.add(-14, :day)
+    |> Auth.session()
   end
 
   defp guarded(session) do
@@ -43,8 +51,13 @@ defmodule Calendex.Auth.RequireOwnerTest do
     end
 
     test "passes the owner session on untouched" do
-      conn = guarded(%{"owner" => true})
+      conn = guarded(Auth.session())
       assert {conn.status, conn.halted} == {nil, false}
+    end
+
+    test "refuses an owner session signed in 14 days ago (.:V11)" do
+      stale = stale_session()
+      assert redirected_to(guarded(stale), 303) == "/login"
     end
   end
 
@@ -56,7 +69,12 @@ defmodule Calendex.Auth.RequireOwnerTest do
 
     test "continues the owner's mount" do
       socket = %Socket{}
-      assert RequireOwner.on_mount(:default, %{}, %{"owner" => true}, socket) == {:cont, socket}
+      assert RequireOwner.on_mount(:default, %{}, Auth.session(), socket) == {:cont, socket}
+    end
+
+    test "halts a mount whose owner session is 14 days old (.:V11)" do
+      stale = stale_session()
+      assert {:halt, %Socket{}} = RequireOwner.on_mount(:default, %{}, stale, %Socket{})
     end
 
     test "answers a LiveView's HTTP render without a session with 303 /login" do
@@ -64,7 +82,7 @@ defmodule Calendex.Auth.RequireOwnerTest do
     end
 
     test "renders the LiveView for the owner" do
-      assert html_response(live_page(%{"owner" => true}), 200) =~ "admin page"
+      assert html_response(live_page(Auth.session()), 200) =~ "admin page"
     end
   end
 end

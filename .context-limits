@@ -52,6 +52,16 @@
 #   rows hold no slack.
 # - rails/packs/reminder/SPEC.md 490 -> 530 (522): V3, SEQUENCE and start
 #   from the write's event, none once started; B1, B2.
+# RAISED 2026-11-29 (wave 28, Phoenix review fixes, root T19); the new
+# rows were shortened first and old ones trimmed, so the ceilings sit just
+# above what was measured:
+# - phoenix/lib/booking/SPEC.md 720 -> 950 (939): V8 notice jobs one at a
+#   time, V9 SEQUENCE from the locked row, V10 change announced in its
+#   txn, V11 one free/busy per page view, B7-B11, the follow/2 interface.
+# - phoenix/lib/booking/SPEC.md 950 -> 970 at the merge: B12, follow/2's
+#   racy write that dropped followers in async tests.
+# - phoenix/lib/calendar/SPEC.md 670 -> 760 (757): V6 gone delete and
+#   malformed reply, V7 one credential row, B3-B5; B1, B2, V3-V5 trimmed.
 
 # Files
 SPEC.md                                  4300
@@ -73,8 +83,8 @@ phoenix/SPEC.md                          970
 phoenix/lib/SPEC.md                      540
 phoenix/lib/auth/SPEC.md                 560
 phoenix/lib/availability/SPEC.md         640
-phoenix/lib/booking/SPEC.md              720
-phoenix/lib/calendar/SPEC.md             670
+phoenix/lib/booking/SPEC.md              970
+phoenix/lib/calendar/SPEC.md             760
 phoenix/lib/mail/SPEC.md                 560
 phoenix/lib/reminder/SPEC.md             490
 phoenix/lib/slots/SPEC.md                550

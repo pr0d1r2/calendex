@@ -13,6 +13,12 @@ defmodule Calendex.Reminder.ReminderJobTest do
     %{booking: book(seed(), first())}
   end
 
+  defp queue(mail, send_at) do
+    mail
+    |> ReminderJob.job(send_at)
+    |> Oban.insert()
+  end
+
   defp run(id, sequence), do: perform_job(ReminderJob, %{"id" => id, "sequence" => sequence})
 
   # Recipient and subject of every mail sent so far, in order.
@@ -61,6 +67,29 @@ defmodule Calendex.Reminder.ReminderJobTest do
 
     assert run(booking.id, 0) == :ok
     assert sent() == []
+  end
+
+  # .:V8: a reminder whose start passed (a job run late, after an outage)
+  # is no reminder.
+  test "mails nothing once the start has passed (.:V8)", %{booking: booking} do
+    past = ~U[2020-01-06 09:00:00Z]
+
+    booking
+    |> change(start_at: past, end_at: DateTime.add(past, 30, :minute))
+    |> Repo.update!()
+
+    assert run(booking.id, 0) == :ok
+    assert sent() == []
+  end
+
+  # .:V8, booking B7: two racing moves queued two reminders of one SEQUENCE.
+  test "queues one job per booking and SEQUENCE (.:V8)", %{booking: booking} do
+    mail = Calendex.Booking.mail(booking.id)
+    send_at = DateTime.add(booking.start_at, -24, :hour)
+    assert {:ok, %{conflict?: false}} = queue(mail, send_at)
+    assert {:ok, %{conflict?: true}} = queue(mail, send_at)
+    assert {:ok, %{conflict?: false}} = queue(%{mail | sequence: 1}, send_at)
+    assert length(all_enqueued(worker: ReminderJob)) == 2
   end
 
   test "mails nothing for no booking" do

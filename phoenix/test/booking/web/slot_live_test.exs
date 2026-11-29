@@ -5,6 +5,7 @@ defmodule Calendex.Booking.Web.SlotLiveTest do
   import Phoenix.LiveViewTest
 
   alias Calendex.Booking.Web.SlotLive
+  alias Calendex.Booking.Week
 
   setup do
     %{offering: seed()}
@@ -63,6 +64,55 @@ defmodule Calendex.Booking.Web.SlotLiveTest do
     assert html =~ ~s(name="answers[topic]")
     assert html =~ ~s(id="answers_topic")
     assert html =~ "(required)"
+  end
+
+  # The page view's dead render computed the week; its socket mount shows
+  # that one rather than asking Google again (2 free/busy per view before).
+  test "shows the week its page view packed, computing none again", %{conn: conn} do
+    only = DateTime.add(first(), 90, :minute)
+    offering = Calendex.Availability.event_type("intro-30")
+
+    week = %Week{
+      offering: offering,
+      tz: "Europe/Warsaw",
+      first: week(),
+      starts: [only],
+      google_down: false
+    }
+
+    session = %{
+      "slug" => "intro-30",
+      "tz" => "Europe/Warsaw",
+      "slots" => Week.pack(week, DateTime.utc_now())
+    }
+
+    {:ok, _view, html} = live_isolated(conn, SlotLive, session: session)
+    assert html =~ ~s(id="slot-#{DateTime.to_unix(only)}")
+    refute html =~ ~s(id="slot-#{DateTime.to_unix(first())}")
+  end
+
+  test "computes the week anew when the packed one is stale (root C4)", %{conn: conn} do
+    offering = Calendex.Availability.event_type("intro-30")
+
+    week = %Week{
+      offering: offering,
+      tz: "Europe/Warsaw",
+      first: week(),
+      starts: [],
+      google_down: false
+    }
+
+    stale = Week.pack(week, DateTime.add(DateTime.utc_now(), -60, :second))
+
+    session = %{
+      "slug" => "intro-30",
+      "week" => Date.to_iso8601(week()),
+      "tz" => "Europe/Warsaw",
+      "slots" => stale
+    }
+
+    {:ok, _view, html} = live_isolated(conn, SlotLive, session: session)
+    assert html =~ ~s(id="slot-#{DateTime.to_unix(first())}")
   end
 
   test "reloads the page when the event type went away meanwhile", %{conn: conn} do

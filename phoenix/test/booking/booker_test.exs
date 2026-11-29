@@ -6,6 +6,7 @@ defmodule Calendex.Booking.BookerTest do
 
   alias Calendex.Booking.Booker
   alias Calendex.Booking.Bookings
+  alias Calendex.Booking.Events
   alias Calendex.Booking.NoticeJob
   alias Calendex.Booking.Record
   alias Calendex.Booking.Request
@@ -33,8 +34,24 @@ defmodule Calendex.Booking.BookerTest do
     |> DateTime.to_iso8601()
   end
 
-  defp attach(event) do
-    :telemetry_test.attach_event_handlers(self(), [[:calendex, :booking, event]])
+  # Follows booking changes for this test's process: it is told each
+  # one, and the follower answers `answer` (others always get :ok).
+  defp follow(answer \\ :ok) do
+    test = self()
+    name = {__MODULE__, make_ref()}
+
+    Events.follow(name, fn kind, id ->
+      case self() do
+        ^test ->
+          send(test, {:announced, kind, id})
+          answer
+
+        _other ->
+          :ok
+      end
+    end)
+
+    on_exit(fn -> Events.unfollow(name) end)
   end
 
   describe "place/3" do
@@ -42,7 +59,7 @@ defmodule Calendex.Booking.BookerTest do
       offering: offering,
       now: now
     } do
-      ref = attach(:booked)
+      follow()
       assert {:ok, token} = Booker.place(offering, request(), now)
       booking = Repo.one!(Record)
       assert booking.token_sha256 == Token.digest(token)
@@ -50,7 +67,16 @@ defmodule Calendex.Booking.BookerTest do
       [job] = all_enqueued(worker: NoticeJob)
       assert Token.unseal(job.args["sealed"]) == token
       id = booking.id
-      assert_received {[:calendex, :booking, :booked], ^ref, %{}, %{id: ^id}}
+      assert_received {:announced, :booked, ^id}
+    end
+
+    # .:V8: what a follower queues (reminder's job) commits with the
+    # booking or not at all; its error rolls the booking back.
+    test "announces inside the booking's transaction (.:V8)", %{offering: offering, now: now} do
+      follow({:error, :refused})
+      assert_raise RuntimeError, fn -> Booker.place(offering, request(), now) end
+      refute Repo.exists?(Record)
+      refute_enqueued(worker: NoticeJob)
     end
 
     test "is invalid with the reasons, booking nothing", %{offering: offering, now: now} do
@@ -92,12 +118,36 @@ defmodule Calendex.Booking.BookerTest do
       booking: booking,
       now: now
     } do
-      ref = attach(:rescheduled)
+      follow()
       later = DateTime.add(first(), 1, :hour)
       assert Booker.reschedule(booking, offering, DateTime.to_iso8601(later), "t", now) == :ok
       assert %{start_at: ^later, sequence: 1} = Repo.get!(Record, booking.id)
       assert_enqueued(worker: NoticeJob, args: %{"id" => booking.id, "kind" => "reschedule"})
-      assert_received {[:calendex, :booking, :rescheduled], ^ref, %{}, _meta}
+      id = booking.id
+      assert_received {:announced, :rescheduled, ^id}
+    end
+
+    test "announces the move inside its transaction (.:V8)", %{
+      offering: offering,
+      booking: booking,
+      now: now
+    } do
+      follow({:error, :refused})
+      later = iso(first(), 60)
+      assert_raise RuntimeError, fn -> Booker.reschedule(booking, offering, later, "t", now) end
+      assert %{sequence: 0} = Repo.get!(Record, booking.id)
+    end
+
+    # Two moves of one booking read before either committed (a double
+    # submit): each takes SEQUENCE + 1 from the locked row (.:V7, booking B7).
+    test "two moves from one stale read never share a SEQUENCE (.:V7)", %{
+      offering: offering,
+      booking: booking,
+      now: now
+    } do
+      assert Booker.reschedule(booking, offering, iso(first(), 60), "t", now) == :ok
+      assert Booker.reschedule(booking, offering, iso(first(), 120), "t", now) == :ok
+      assert %{sequence: 2} = Repo.get!(Record, booking.id)
     end
 
     test "counts its own slot free", %{offering: offering, booking: booking, now: now} do
@@ -116,7 +166,7 @@ defmodule Calendex.Booking.BookerTest do
       booking: booking,
       now: now
     } do
-      ref = attach(:rescheduled)
+      follow()
       assert Bookings.cancel(booking, now)
       later = DateTime.add(first(), 1, :hour)
 
@@ -126,7 +176,7 @@ defmodule Calendex.Booking.BookerTest do
       assert %{start_at: start, sequence: 0} = Repo.get!(Record, booking.id)
       assert start == booking.start_at
       refute_enqueued(worker: NoticeJob, args: %{"kind" => "reschedule"})
-      refute_received {[:calendex, :booking, :rescheduled], ^ref, %{}, _meta}
+      refute_received {:announced, :rescheduled, _id}
     end
   end
 
@@ -227,12 +277,19 @@ defmodule Calendex.Booking.BookerTest do
       now: now
     } do
       booking = book(offering, first())
-      ref = attach(:cancelled)
+      follow()
       assert Booker.cancel(booking, "t", now)
       refute Booker.cancel(booking, "t", now)
       assert [%{args: %{"kind" => "cancel"}}] = all_enqueued(worker: NoticeJob)
-      assert_received {[:calendex, :booking, :cancelled], ^ref, %{}, _meta}
-      refute_received {[:calendex, :booking, :cancelled], ^ref, %{}, _meta}
+      assert_received {:announced, :cancelled, _id}
+      refute_received {:announced, :cancelled, _id}
+    end
+
+    test "announces the cancel inside its transaction (.:V8)", %{offering: offering, now: now} do
+      booking = book(offering, first())
+      follow({:error, :refused})
+      assert_raise RuntimeError, fn -> Booker.cancel(booking, "t", now) end
+      assert %{cancelled_at: nil} = Repo.get!(Record, booking.id)
     end
   end
 end

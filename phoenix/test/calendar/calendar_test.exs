@@ -78,12 +78,9 @@ defmodule Calendex.CalendarTest do
     test "is an error when Google times out (.:V5)", %{bypass: bypass} do
       Google.impatient(bypass)
 
-      Bypass.stub(bypass, "POST", "/calendar/v3/freeBusy", fn conn ->
-        Process.sleep(Google.timeout() * 3)
-        Google.reply(conn, "freebusy")
-      end)
-
+      Bypass.stub(bypass, "POST", "/calendar/v3/freeBusy", Google.hold(self(), "freebusy"))
       assert {:error, %Error{message: "Google unreachable"}} = Calendar.busy(@from, @to)
+      Google.release()
       Bypass.pass(bypass)
     end
   end

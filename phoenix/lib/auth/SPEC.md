@@ -27,6 +27,7 @@ sib|phoenix/lib/reminder|24 h reminder scheduling & job
 
 V1: token per `.:V9`: 128-bit, SHA-256 stored, single use, 15 min; other email → same page, ⊥ mail.
 V2: ∀ `/admin/*` w/o session → 303 `/login` (`.:V11`).
+V3: session holds sign-in time; ≥ 14 d → ⊥ owner (`.:V11`).
 
 ## §T TASKS
 
@@ -36,9 +37,10 @@ V2: ∀ `/admin/*` w/o session → 303 `/login` (`.:V11`).
 
 id|status|task|cites
 T1|x|magic link issue & redeem|V1
-T2|x|admin guard & CSRF|V2
+T2|x|admin guard & CSRF|V2,V3
 
 ## §B BUGS
 
 id|date|cause|fix
 B1|2026-11-22|Boundary refused `CalendexWeb.Router` naming node controllers ∴ router = own top-level boundary, `deps` explicit, only inbound refs unchecked (endpoint & verified routes would close a cycle); route dispatch itself is runtime, unseen by Boundary|-
+B2|2026-11-29|owner flag w/o age|V3

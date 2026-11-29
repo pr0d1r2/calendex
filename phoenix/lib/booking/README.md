@@ -7,17 +7,22 @@ what the Phoenix build had to choose where Rails did not already fix it.
 - Public API (the facade `Calendex.Booking`): `find/1` → a summary or
   nil, `mail/1` → `%Calendex.Mail.Booking{}` without the token link, or
   nil, `upcoming(from, to)` → active summaries starting in `[from, to)`
-  (Rails takes one Range), `active?/1`, and `events/0`. A summary is the
+  (Rails takes one Range), `active?/1`, and `follow/2`. A summary is the
   struct `Calendex.Booking.Summary` (Rails' `Booking::Summary` members);
   the Boundary exports only `{Web, :all}`, since Credo's
   ModuleDependencies counts every module the facade's manifest names and
   an eleventh would not fit, so callers read its fields and the facade's
   `summary()` type rather than name the module.
-- Events: `:telemetry` events `[:calendex, :booking, :booked |
-  :rescheduled | :cancelled]`, measurements `%{}`, metadata `%{id: id}`,
-  executed in the request process after the commit (Rails'
-  `ActiveSupport::Notifications` is synchronous too). No PubSub: a
-  subscriber process would see a change later than the commit.
+- Events: `Calendex.Booking.follow(name, fun)` registers a follower
+  (`:persistent_term`, set at boot); each change, `:booked`,
+  `:rescheduled` or `:cancelled`, calls `fun.(kind, id)` inside the
+  write's transaction, before the commit (`Events.announce/2`, root V8,
+  V10), so reminder's job commits with the booking or move. A follower's
+  `{:error, reason}` raises there and rolls the write back. Until wave 28
+  these were `:telemetry` events after the commit; `:telemetry` detaches
+  a handler that raises, so reminder logged its errors and the reminder
+  was lost (B9). No PubSub: a subscriber process would see a change
+  later than the commit.
 - Table: `start_at`, `end_at`, `cancelled_at`, `created_at`, `updated_at`
   are `timestamp(6)` columns (Ecto `:utc_datetime_usec, precision: 6`);
   the schema reads `start_at`, `end_at` as `:utc_datetime` (whole
@@ -54,7 +59,10 @@ what the Phoenix build had to choose where Rails did not already fix it.
   cancelled_at IS NULL FOR UPDATE`; Ecto's update `filters` cannot say
   `IS NULL`), so a booking cancelled
   after the page's checks moves nothing and answers 303 `/b/:token`, as
-  Go's guarded `MoveBooking` (B5, V6; Rails would move it).
+  Go's guarded `MoveBooking` (B5, V6; Rails would move it). The lock
+  answers the row as locked, and the move takes SEQUENCE + 1 from it, not
+  from the struct the request read: two moves of one stale read (a double
+  submit) wrote the same SEQUENCE (B7, V9, root V7).
 - Digest: `token_sha256` is checked 64 lowercase hex and its unique
   index declared (`unique_constraint`), as Rails validates (B6). `taken/1`
   answers only the exclusion error with `:taken`; a duplicate digest is a
@@ -63,8 +71,30 @@ what the Phoenix build had to choose where Rails did not already fix it.
   3, as Rails' 3 job threads), args `%{"id", "kind", "sealed"}` (Rails'
   positional `(id, kind, sealed)`), `max_attempts: 5`, `backoff/1` 2, 4,
   8, 16 s. On the fifth attempt a calendar error no longer returns
-  `{:error, _}`: the mail goes without a Meet link. An unknown kind
-  raises. The calendar half lives in `Calendex.Booking.CalendarSync`.
+  `{:error, _}`: the mail goes without a Meet link; a reply without an
+  event id is such an error (calendar V6). An unknown kind raises. The
+  calendar half lives in `Calendex.Booking.CalendarSync`.
+- One notice job of a booking at a time (root V6, V8): Oban OSS has no
+  per-key concurrency, so a job first asks `Calendex.Booking.Turn.ahead?/1`
+  whether an older notice job of its booking is unfinished (available,
+  scheduled, executing, retryable, suspended) and snoozes 1 s while one
+  is; only the oldest runs, so jobs run in the order queued. A cancel's
+  job ran beside the confirmation's insert still in flight: the event
+  was kept on a cancelled booking and REQUEST mailed after CANCEL (B8).
+  Chosen over `pg_advisory_xact_lock` in a job transaction, which would
+  hold a pool connection across the 2 s calendar call (6 s with a 401
+  refresh); the snooze holds nothing. Oban's Lifeline (5 min) frees a job
+  a crash left executing, which would otherwise hold its booking's later
+  jobs back; Pruner drops finished jobs after a day (config.exs).
+- Steps across retries: the inserted event's id and Meet link go onto
+  the job's stored `meta` first (`Turn.done/3`, one `meta || ...`
+  update, which Oban's own acks leave alone), then onto the booking only
+  while it is active (`Bookings.keep_event/3`, one `UPDATE .. WHERE
+  cancelled_at IS NULL`); cancelled meanwhile, the event is deleted and
+  nothing mailed. Once the calendar step is done, `meta.synced` says so
+  and a retry (a failed mail) only mails. A reschedule of a booking
+  cancelled by the time it runs updates and mails nothing; the cancel's
+  job follows. A delete answered 404 or 410 is done (calendar V6).
 - Sealed token: `Plug.Crypto.encrypt/3` (the endpoint's
   `secret_key_base`, from `CALENDEX_SECRET_KEY` in production, salt
   `booking/token`), opened with `max_age: :infinity`; Rails'
@@ -73,7 +103,13 @@ what the Phoenix build had to choose where Rails did not already fix it.
 - Slot page: `GET /:slug` is `EventTypeController.show`, which answers
   an unknown slug with the 404 problem page and otherwise
   `live_render`s `Calendex.Booking.Web.SlotLive` with a session of
-  `slug`, `week`, `tz`. The LiveView is not mounted at the router, so a
+  `slug`, `week`, `tz` and `slots`: the week computed once, packed as
+  plain terms (`Week.packed/3`: Unix starts, first date, zone, time).
+  The HTTP mount and the socket mount of that page view both show it, so
+  one view asks Google once (B10, V11); a mount whose packed week is over
+  10 s old, or in another zone (a later reconnect), computes it again,
+  so nothing is cached past its page view (root C4). The 422 render
+  carries no `slots` and computes the week in each mount. The LiveView is not mounted at the router, so a
   LiveView can still answer 404 with `#problem` (a LiveView mount has no
   status of its own) and the week links are plain hrefs. A slot button
   submits `#booking-form` to the LiveView (`phx-submit`), which keeps the
@@ -115,6 +151,9 @@ what the Phoenix build had to choose where Rails did not already fix it.
   transaction holding an overlapping row, so two async sandboxed tests
   booking the same time block or deadlock each other. The factory
   (`test/support/booking_factory.ex`) hands each test process its own
-  working day 2 to 6 weeks ahead. The 50-way race
+  working day 2 to 6 weeks ahead, in turn from one `:atomics` counter
+  (started in test_helper.exs): `System.unique_integer/1` counts every
+  unique integer the VM hands out, so two tests side by side could draw
+  the same day modulo 25 (B11). The 50-way race
   (`Calendex.Booking.BookerRaceTest`, not async) runs outside the sandbox
   with real commits and truncates what it wrote.

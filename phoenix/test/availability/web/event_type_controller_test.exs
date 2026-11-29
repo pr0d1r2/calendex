@@ -13,7 +13,7 @@ defmodule Calendex.Availability.Web.EventTypeControllerTest do
     "questions_text" => "Topic *\nCompany"
   }
 
-  defp owner(conn), do: init_test_session(conn, %{"owner" => true})
+  defp owner(conn), do: init_test_session(conn, Calendex.Auth.session())
 
   defp count, do: Repo.aggregate(EventType, :count)
 

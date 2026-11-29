@@ -14,6 +14,44 @@ defmodule Calendex.Booking.WeekTest do
     %{openings: %Openings{offering: offering, zone: "Europe/Warsaw", now: DateTime.utc_now()}}
   end
 
+  describe "pack/2 and unpack/4" do
+    test "carry a page view's week to its socket mount, Google not asked again", %{
+      openings: openings
+    } do
+      week = Week.build(openings, week())
+      packed = Week.pack(week, @now)
+      assert Week.unpack(packed, openings.offering, "Europe/Warsaw", @now) == {:ok, week}
+      later = DateTime.add(@now, 10, :second)
+      assert Week.unpack(packed, openings.offering, "Europe/Warsaw", later) == {:ok, week}
+    end
+
+    test "packed/3 and reused/4: a page view's week, then its socket mount's", %{
+      openings: openings
+    } do
+      param = Date.to_iso8601(week())
+      packed = Week.packed(openings.offering, "Europe/Warsaw", param)
+      week = Week.reused(packed, openings.offering, "Europe/Warsaw", nil)
+      assert {week.first, length(week.starts)} == {week(), 5 * 16}
+      assert Week.reused(nil, openings.offering, "Europe/Warsaw", param) == week
+    end
+
+    # root C4: free/busy is never cached; a reconnect later, or another
+    # zone, computes the week anew.
+    test "are stale after 10 s, in another zone, or without a packed week", %{
+      openings: openings
+    } do
+      packed =
+        openings
+        |> Week.build(week())
+        |> Week.pack(@now)
+
+      later = DateTime.add(@now, 11, :second)
+      assert Week.unpack(packed, openings.offering, "Europe/Warsaw", later) == :stale
+      assert Week.unpack(packed, openings.offering, "UTC", @now) == :stale
+      assert Week.unpack(nil, openings.offering, "Europe/Warsaw", @now) == :stale
+    end
+  end
+
   test "builds 7 days of starts, Google asked", %{openings: openings} do
     week = Week.build(openings, week())
     assert {week.tz, week.first, week.google_down} == {"Europe/Warsaw", week(), false}

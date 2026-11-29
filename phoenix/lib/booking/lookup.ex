@@ -17,8 +17,8 @@ defmodule Calendex.Booking.Lookup do
   @typedoc "A booking as mail sends it."
   @type mail :: Booking.t()
 
-  @typedoc "The event name of each change."
-  @type names :: Events.names()
+  @typedoc "A follower of booking changes."
+  @type follower :: Events.follower()
 
   @typedoc "A UTC moment."
   @type time :: DateTime.t()
@@ -52,9 +52,9 @@ defmodule Calendex.Booking.Lookup do
   @spec active?(summary()) :: boolean()
   defdelegate active?(summary), to: Summary
 
-  @doc "See `Calendex.Booking.events/0`."
-  @spec events() :: Events.names()
-  defdelegate events, to: Events, as: :names
+  @doc "See `Calendex.Booking.follow/2`."
+  @spec follow(term(), follower()) :: :ok
+  defdelegate follow(name, fun), to: Events
 
   defp summary(nil), do: nil
   defp summary(booking), do: Summary.from(booking)

@@ -10,7 +10,7 @@ defmodule Calendex.Reminder.Schedule do
 
   @lead 24 * 60 * 60
 
-  @typedoc "The queued job, `:none`, or what Oban refused."
+  @typedoc "The queued job (an earlier one of that SEQUENCE kept), `:none`, or what Oban refused."
   @type result :: {:ok, Oban.Job.t()} | :none | {:error, term()}
 
   @doc "See `Calendex.Reminder.lead/0`."

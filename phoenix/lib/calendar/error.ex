@@ -4,7 +4,8 @@ defmodule Calendex.Calendar.Error do
   (calendar:V3, .:V5), a body that is not JSON, a non-2xx answer, or a 401
   after the one refresh (calendar:V2). Callers decide: the slot page shows
   slots without external busy, a booking POST answers 503, the insert job
-  retries. `reason` keeps the transport's cause, when there is one.
+  retries. `reason` keeps the transport's cause, or `{:status, status}`
+  for a non-2xx answer, so a caller may tell a gone event (404, 410).
   """
   defexception [:message, :reason]
 

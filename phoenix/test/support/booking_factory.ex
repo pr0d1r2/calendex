@@ -39,8 +39,22 @@ defmodule Calendex.Booking.Factory do
   @spec week() :: Date.t()
   def week, do: day()
 
+  @doc """
+  Starts the day counter, once, before any test (test_helper.exs). Days
+  go out in turn from one `:atomics` counter: `System.unique_integer/1`
+  also counts every other unique integer the VM hands out, so two tests
+  running side by side could draw the same day modulo 25 and block, or
+  deadlock, each other (booking B1).
+  """
+  @spec start() :: :ok
+  def start, do: :persistent_term.put(__MODULE__, :atomics.new(1, signed: false))
+
   defp take_day do
-    number = rem(System.unique_integer([:positive, :monotonic]), @days)
+    number =
+      __MODULE__
+      |> :persistent_term.get()
+      |> :atomics.add_get(1, 1)
+      |> rem(@days)
 
     today =
       @zone

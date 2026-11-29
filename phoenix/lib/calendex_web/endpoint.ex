@@ -6,11 +6,15 @@ defmodule CalendexWeb.Endpoint do
   """
   use Phoenix.Endpoint, otp_app: :calendex
 
+  # The cookie ends when the owner session does, 14 days after sign-in
+  # (.:V11, `Calendex.Auth.max_age/0`, which checks the sign-in time too;
+  # the shell names no node, phoenix C2).
   @session_options [
     store: :cookie,
     key: "_calendex_key",
     signing_salt: "Wq7Ff2cZ",
-    same_site: "Lax"
+    same_site: "Lax",
+    max_age: 14 * 24 * 60 * 60
   ]
 
   # Local only (root C3): the socket accepts pages served from this machine.

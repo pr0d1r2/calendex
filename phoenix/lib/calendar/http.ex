@@ -2,7 +2,11 @@ defmodule Calendex.Calendar.Http do
   @moduledoc """
   One HTTP exchange with Google, API or OAuth, over OTP's `:httpc` (root
   C5: real HTTP to the fake server). Each request gives up after the
-  settings' timeout, 2 s, connect included (calendar:V3, .:V5); every
+  settings' timeout, 2 s, all of it included (calendar:V3, .:V5): the
+  exchange runs in a task and is shut down at that one deadline. httpc's
+  own `timeout` starts only once its profile's manager took the request,
+  and the caller asks the manager with no timeout at all, so a busy
+  manager held a call past any deadline (phoenix/lib/calendar B3). Every
   transport failure becomes a `Calendex.Calendar.Error`.
 
   Every call goes through the node's own httpc profile, which reuses only
@@ -48,12 +52,12 @@ defmodule Calendex.Calendar.Http do
 
     @type t :: %__MODULE__{status: pos_integer(), json: term()}
 
-    @doc "The body of a 2xx reply; an error for any other status."
+    @doc "The body of a 2xx reply; an error for any other status, its reason `{:status, status}`."
     @spec body(t()) :: {:ok, term()} | {:error, Error.t()}
     def body(%__MODULE__{status: status, json: json}) when status in 200..299, do: {:ok, json}
 
     def body(%__MODULE__{status: status}),
-      do: {:error, %Error{message: "Google answered #{status}"}}
+      do: {:error, %Error{message: "Google answered #{status}", reason: {:status, status}}}
   end
 
   @doc "Starts the node's httpc profile under `:inets`; once at boot, idempotent."
@@ -67,15 +71,28 @@ defmodule Calendex.Calendar.Http do
     :ok = :httpc.set_options(@profile_options, @profile)
   end
 
-  @doc "Sends the request, giving up after `timeout` ms; its Reply."
+  @doc "Sends the request, giving up after `timeout` ms in all; its Reply."
   @spec perform(Request.t(), pos_integer()) :: {:ok, Reply.t()} | {:error, Error.t()}
   def perform(%Request{} = request, timeout) do
-    options = [timeout: timeout, connect_timeout: timeout]
-    sent = httpc_request(request)
+    task = Task.async(fn -> exchange(request, timeout) end)
 
-    request.method
-    |> :httpc.request(sent, options, [body_format: :binary], @profile)
-    |> reply()
+    case Task.yield(task, timeout) || Task.shutdown(task, :brutal_kill) do
+      {:ok, answer} -> reply(answer)
+      _late -> reply({:error, :timeout})
+    end
+  end
+
+  # httpc's own timeouts stay, so its handler gives the connection up too.
+  defp exchange(request, timeout) do
+    options = [timeout: timeout, connect_timeout: timeout]
+
+    :httpc.request(
+      request.method,
+      httpc_request(request),
+      options,
+      [body_format: :binary],
+      @profile
+    )
   end
 
   @doc "A JSON request, verb `:post | :patch | :delete`; a nil body sends none."

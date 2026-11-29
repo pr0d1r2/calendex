@@ -37,11 +37,6 @@ defmodule Calendex.Calendar.CallTest do
 
   defp ask(credential), do: Call.request(credential, :post, "/freeBusy", %{})
 
-  defp slow(conn) do
-    Process.sleep(Google.timeout() * 3)
-    Google.reply(conn, "freebusy")
-  end
-
   test "answers the 2xx JSON, sent with the access token", %{
     bypass: bypass,
     credential: credential
@@ -52,7 +47,9 @@ defmodule Calendex.Calendar.CallTest do
 
   test "is an error on a 500", %{bypass: bypass, credential: credential} do
     free_busy(bypass, %{"ya29.good" => {"error-500", 500}})
-    assert ask(credential) == {:error, %Error{message: "Google answered 500"}}
+
+    assert ask(credential) ==
+             {:error, %Error{message: "Google answered 500", reason: {:status, 500}}}
   end
 
   test "is an error when Google times out (calendar:V3)", %{
@@ -60,8 +57,9 @@ defmodule Calendex.Calendar.CallTest do
     credential: credential
   } do
     Google.impatient(bypass)
-    Bypass.stub(bypass, "POST", @path, &slow/1)
+    Bypass.stub(bypass, "POST", @path, Google.hold(self(), "freebusy"))
     assert {:error, %Error{reason: :timeout}} = ask(credential)
+    Google.release()
     Bypass.pass(bypass)
   end
 
@@ -100,7 +98,10 @@ defmodule Calendex.Calendar.CallTest do
       })
 
       refresh(bypass)
-      assert ask(credential) == {:error, %Error{message: "Google answered 401"}}
+
+      assert ask(credential) ==
+               {:error, %Error{message: "Google answered 401", reason: {:status, 401}}}
+
       assert_received :refreshed
       refute_received :refreshed
     end
@@ -108,7 +109,9 @@ defmodule Calendex.Calendar.CallTest do
     test "is an error when the refresh is refused", %{bypass: bypass, credential: credential} do
       free_busy(bypass, %{"ya29.good" => {"error-401", 401}})
       refresh(bypass, &Plug.Conn.resp(&1, 400, ~s({"error":"invalid_grant"})))
-      assert ask(credential) == {:error, %Error{message: "Google answered 400"}}
+
+      assert ask(credential) ==
+               {:error, %Error{message: "Google answered 400", reason: {:status, 400}}}
     end
 
     test "is an error when the refresh carries no access token", %{
@@ -120,18 +123,31 @@ defmodule Calendex.Calendar.CallTest do
       assert ask(credential) == {:error, %Error{message: "Google answered no access token"}}
     end
 
+    test "is an error when the calendar was disconnected meanwhile", %{
+      bypass: bypass,
+      credential: credential
+    } do
+      free_busy(bypass, %{"ya29.good" => {"error-401", 401}})
+      refresh(bypass)
+      Credential.delete_all()
+      assert ask(credential) == {:error, %Error{message: "Google calendar disconnected"}}
+    end
+
     test "gives the retry its own timeout", %{bypass: bypass, credential: credential} do
       Google.impatient(bypass)
+      held = Google.hold(self(), "freebusy")
 
       Bypass.expect(bypass, "POST", @path, fn conn ->
         case Google.bearer(conn) do
           "ya29.good" -> Google.reply(conn, "error-401", 401)
-          _refreshed -> slow(conn)
+          _refreshed -> held.(conn)
         end
       end)
 
       refresh(bypass)
-      assert {:error, %Error{message: "Google unreachable"}} = ask(credential)
+      assert {:error, %Error{message: "Google unreachable", reason: :timeout}} = ask(credential)
+      assert_received :refreshed
+      Google.release()
       Bypass.pass(bypass)
     end
   end

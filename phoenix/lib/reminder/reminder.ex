@@ -2,11 +2,12 @@ defmodule Calendex.Reminder do
   @moduledoc """
   The reminder node: one reminder per booking at start − 24 h (.:V8),
   mailed to booker and owner by `Calendex.Reminder.ReminderJob`. It
-  follows booking's committed changes (`Calendex.Booking.events/0`):
-  booked and rescheduled queue a reminder, cancelled needs nothing.
+  follows booking's changes inside the write's transaction
+  (`Calendex.Booking.follow/2`, .:V8): booked and rescheduled queue a
+  reminder, one per booking and SEQUENCE, cancelled needs nothing.
   Nothing is ever dequeued: each job carries the booking's SEQUENCE when
-  it was queued and sends nothing once the booking is cancelled or moved
-  (reminder:V1, reminder:V2). `rails/packs/reminder/README.md` holds the
+  it was queued and sends nothing once the booking is cancelled, moved
+  or started (reminder:V1, reminder:V2). `rails/packs/reminder/README.md` holds the
   readings every build copies; `README.md` here the Phoenix choices.
 
   Its boundary deps are the hub graph's (phoenix/lib C1) plus the core and
@@ -30,8 +31,8 @@ defmodule Calendex.Reminder do
   @spec schedule(term(), DateTime.t()) :: Schedule.result()
   defdelegate schedule(id, now), to: Schedule
 
-  @doc "The booking events reminder follows: booked and rescheduled (Rails `FOLLOWED`)."
-  @spec followed() :: [Follower.event(), ...]
+  @doc "The booking changes reminder follows: booked and rescheduled (Rails `FOLLOWED`)."
+  @spec followed() :: [Follower.kind(), ...]
   defdelegate followed, to: Follower
 
   @doc """

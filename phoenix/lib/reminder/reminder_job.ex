@@ -1,14 +1,18 @@
 defmodule Calendex.Reminder.ReminderJob do
   @moduledoc """
   Mails the reminder to booker and owner at start − 24 h (.:V8), when the
-  booking is still the one it was queued for: active (reminder:V1) and at
-  the SEQUENCE it had then, which every reschedule raises, so a moved
-  booking's old reminder sends nothing, even after a move away and back
-  to the same start (reminder:V2). Args `%{"id", "sequence"}` (Rails'
-  positional `(id, sequence)`); queue `reminder` (phoenix C4); Oban's
-  default retries, as Rails keeps its stack's default.
+  booking is still the one it was queued for: active (reminder:V1), not
+  yet started (a job run late sends nothing, .:V8) and at the SEQUENCE it
+  had then, which every reschedule raises, so a moved booking's old
+  reminder sends nothing, even after a move away and back to the same
+  start (reminder:V2). One job per booking and SEQUENCE: Oban `unique` on
+  both args, in any state, forever (.:V8). Args `%{"id", "sequence"}`
+  (Rails' positional `(id, sequence)`); queue `reminder` (phoenix C4);
+  Oban's default retries, as Rails keeps its stack's default.
   """
-  use Oban.Worker, queue: :reminder
+  use Oban.Worker,
+    queue: :reminder,
+    unique: [keys: [:id, :sequence], period: :infinity, states: :all]
 
   alias Calendex.Booking
   alias Calendex.Mail
@@ -29,10 +33,12 @@ defmodule Calendex.Reminder.ReminderJob do
     end
   end
 
-  # The booking as mail sends it, if still active at the queued SEQUENCE.
+  # The booking as mail sends it, if still active, not started and at
+  # the queued SEQUENCE.
   defp current(id, sequence) do
     with %{} = booking <- Booking.find(id),
          true <- Booking.active?(booking),
+         true <- DateTime.after?(booking.start_at, DateTime.utc_now()),
          %Mail.Booking{sequence: ^sequence} = mail <- Booking.mail(id) do
       mail
     else

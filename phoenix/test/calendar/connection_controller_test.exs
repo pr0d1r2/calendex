@@ -8,8 +8,9 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
   alias Calendex.Calendar.Credential
   alias Calendex.Calendar.Google
 
-  @owner %{"owner" => true}
-  @issued Map.put(@owner, "calendar_oauth_state", "st-1")
+  # The owner's session, signed in now (.:V11).
+  defp owner, do: Calendex.Auth.session()
+  defp issued, do: Map.put(owner(), "calendar_oauth_state", "st-1")
 
   setup %{conn: conn} do
     %{conn: conn, bypass: Google.open()}
@@ -27,7 +28,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
   end
 
   defp callback(conn, state),
-    do: get(as(conn, @issued), "/oauth/callback", %{code: "fake-code", state: state})
+    do: get(as(conn, issued()), "/oauth/callback", %{code: "fake-code", state: state})
 
   defp flash(conn, kind), do: Phoenix.Flash.get(conn.assigns.flash, kind)
 
@@ -62,7 +63,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
 
   describe "GET /admin/calendar" do
     test "shows the connect link while disconnected", %{conn: conn} do
-      html = html_response(get(as(conn, @owner), "/admin/calendar"), 200)
+      html = html_response(get(as(conn, owner()), "/admin/calendar"), 200)
       assert html =~ ~s(id="calendar-connect")
       assert html =~ ~s(data-connected="false")
       assert html =~ ~s(id="logout-form")
@@ -71,7 +72,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
 
     test "shows the disconnect form while connected", %{conn: conn} do
       insert(:calendar_credential)
-      html = html_response(get(as(conn, @owner), "/admin/calendar"), 200)
+      html = html_response(get(as(conn, owner()), "/admin/calendar"), 200)
       assert html =~ ~s(id="calendar-disconnect-form")
       assert html =~ ~s(data-connected="true")
     end
@@ -79,7 +80,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
 
   describe "GET /admin/calendar/connect" do
     setup %{conn: conn} do
-      %{answer: get(as(conn, @owner), "/admin/calendar/connect")}
+      %{answer: get(as(conn, owner()), "/admin/calendar/connect")}
     end
 
     test "redirects 302 to the fake authorize endpoint", %{answer: answer} do
@@ -93,7 +94,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
     end
 
     test "asks a new state each time", %{conn: conn, answer: answer} do
-      again = get(as(conn, @owner), "/admin/calendar/connect")
+      again = get(as(conn, owner()), "/admin/calendar/connect")
 
       refute get_session(again, "calendar_oauth_state") ==
                get_session(answer, "calendar_oauth_state")
@@ -105,7 +106,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
     end
 
     test "passes a login hint on, so the fake Google issues an expired token", %{conn: conn} do
-      answer = get(as(conn, @owner), "/admin/calendar/connect", %{login_hint: "expired"})
+      answer = get(as(conn, owner()), "/admin/calendar/connect", %{login_hint: "expired"})
       assert redirect_query(answer)["login_hint"] == "expired"
     end
   end
@@ -137,12 +138,12 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
     end
 
     test "refuses a state this session never issued", %{conn: conn} do
-      answer = get(as(conn, @owner), "/oauth/callback", %{code: "fake-code", state: ""})
+      answer = get(as(conn, owner()), "/oauth/callback", %{code: "fake-code", state: ""})
       assert {answer.status, Calendar.connected?()} == {400, false}
     end
 
     test "refuses a callback without a state", %{conn: conn} do
-      assert get(as(conn, @issued), "/oauth/callback", %{code: "fake-code"}).status == 400
+      assert get(as(conn, issued()), "/oauth/callback", %{code: "fake-code"}).status == 400
     end
 
     test "stores nothing and says so, when the exchange fails", %{conn: conn, bypass: bypass} do
@@ -178,7 +179,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
         Plug.Conn.resp(conn, 400, ~s({"error":"invalid_grant"}))
       end)
 
-      assert get(as(conn, @issued), "/oauth/callback", %{state: "st-1"}).status == 303
+      assert get(as(conn, issued()), "/oauth/callback", %{state: "st-1"}).status == 303
     end
 
     test "shows the flash it left on the calendar page", %{conn: conn, bypass: bypass} do
@@ -205,7 +206,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
         Plug.Conn.resp(conn, 200, "")
       end)
 
-      answer = post(as(conn, @owner), "/admin/calendar/disconnect")
+      answer = post(as(conn, owner()), "/admin/calendar/disconnect")
 
       assert {redirected_to(answer, 303), flash(answer, :notice), Calendar.connected?()} ==
                {"/admin/calendar", "Google Calendar disconnected.", false}
@@ -213,14 +214,14 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
 
     test "forgets the tokens even when Google cannot revoke", %{conn: conn, bypass: bypass} do
       Bypass.down(bypass)
-      answer = post(as(conn, @owner), "/admin/calendar/disconnect")
+      answer = post(as(conn, owner()), "/admin/calendar/disconnect")
       assert {answer.status, Calendar.connected?()} == {303, false}
     end
 
     test "is refused without a CSRF token (.:V11)", %{conn: conn} do
       conn =
         conn
-        |> as(@owner)
+        |> as(owner())
         |> put_private(:plug_skip_csrf_protection, false)
 
       assert_error_sent 403, fn -> post(conn, "/admin/calendar/disconnect") end
@@ -229,7 +230,7 @@ defmodule Calendex.Calendar.ConnectionControllerTest do
   end
 
   test "a disconnect while disconnected asks Google nothing and answers 303", %{conn: conn} do
-    assert redirected_to(post(as(conn, @owner), "/admin/calendar/disconnect"), 303) ==
+    assert redirected_to(post(as(conn, owner()), "/admin/calendar/disconnect"), 303) ==
              "/admin/calendar"
   end
 end

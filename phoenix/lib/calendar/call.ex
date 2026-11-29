@@ -41,8 +41,14 @@ defmodule Calendex.Calendar.Call do
 
   defp renew(credential, token) do
     case Credential.renew(credential, token) do
-      {:ok, renewed} -> {:ok, renewed}
-      {:error, _changeset} -> {:error, %Error{message: "Google answered no access token"}}
+      {:ok, renewed} ->
+        {:ok, renewed}
+
+      {:error, %{errors: [id: _gone]}} ->
+        {:error, %Error{message: "Google calendar disconnected"}}
+
+      {:error, _changeset} ->
+        {:error, %Error{message: "Google answered no access token"}}
     end
   end
 

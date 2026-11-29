@@ -3,6 +3,12 @@ defmodule Calendex.Booking.Week do
   One slot page (root §I `/:slug?week&tz`): 7 local dates from `first` in
   `tz` and the free starts on them. When the fake Google fails the slots
   leave its busy out and `google_down` is set, for the page notice (.:V5).
+
+  `pack/2` carries the week a page view computed, in its LiveView
+  session, to that page's socket mount, so one view asks Google once,
+  not twice (booking README). `unpack/4` takes it only for
+  10 s and in the same zone: a reconnect later computes anew, so
+  nothing outlives its page view (.:V5, root C4).
   """
 
   alias Calendex.Availability.Values.Offering
@@ -10,6 +16,9 @@ defmodule Calendex.Booking.Week do
   alias Calendex.Booking.Zone
 
   @date ~r/\A\d{4}-\d{2}-\d{2}\z/
+
+  # Seconds a packed week serves the socket mount of its page view.
+  @reuse 10
 
   @enforce_keys [:offering, :tz, :first, :starts, :google_down]
   defstruct @enforce_keys
@@ -55,6 +64,69 @@ defmodule Calendex.Booking.Week do
     openings = %Openings{offering: offering, zone: zone, now: now, except: opts[:except]}
     build(openings, first(param, zone, now))
   end
+
+  @typedoc "A week as a LiveView session carries it: plain, small terms."
+  @type packed :: %{String.t() => term()}
+
+  @doc "The week for its page's LiveView session, computed at `now`."
+  @spec pack(t(), DateTime.t()) :: packed()
+  def pack(%__MODULE__{} = week, now) do
+    %{
+      "at" => DateTime.to_unix(now),
+      "tz" => week.tz,
+      "first" => Date.to_iso8601(week.first),
+      "starts" => Enum.map(week.starts, &DateTime.to_unix/1),
+      "google_down" => week.google_down
+    }
+  end
+
+  @doc "A page view's week from a week param, computed now and packed for its LiveView session."
+  @spec packed(Offering.t(), String.t(), term()) :: packed()
+  def packed(%Offering{} = offering, zone, param) do
+    now = DateTime.utc_now()
+
+    offering
+    |> of(zone, param, now: now)
+    |> pack(now)
+  end
+
+  @doc """
+  The week a socket mount shows: the one its page view packed, while
+  `unpack/4` takes it, else computed now from the week param.
+  """
+  @spec reused(term(), Offering.t(), String.t(), term()) :: t()
+  def reused(packed, %Offering{} = offering, zone, param) do
+    now = DateTime.utc_now()
+
+    case unpack(packed, offering, zone, now) do
+      {:ok, week} -> week
+      :stale -> of(offering, zone, param, now: now)
+    end
+  end
+
+  @doc """
+  The packed week of the offering, if packed in that zone at most 10 s
+  before `now`; else `:stale`, and the caller computes it.
+  """
+  @spec unpack(term(), Offering.t(), String.t(), DateTime.t()) :: {:ok, t()} | :stale
+  def unpack(%{"at" => at, "tz" => tz} = packed, %Offering{} = offering, tz, now) do
+    case DateTime.to_unix(now) - at do
+      age when age in 0..@reuse ->
+        {:ok,
+         %__MODULE__{
+           offering: offering,
+           tz: tz,
+           first: Date.from_iso8601!(packed["first"]),
+           starts: Enum.map(packed["starts"], &DateTime.from_unix!/1),
+           google_down: packed["google_down"]
+         }}
+
+      _old ->
+        :stale
+    end
+  end
+
+  def unpack(_packed, _offering, _zone, _now), do: :stale
 
   @doc "The first date of a week param (`YYYY-MM-DD`), else today in the zone at `now`."
   @spec first(term(), String.t(), DateTime.t()) :: Date.t()

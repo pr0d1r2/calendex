@@ -14,7 +14,7 @@ defmodule Calendex.Availability.Web.OverrideControllerTest do
     "kind" => "remove"
   }
 
-  defp owner(conn), do: init_test_session(conn, %{"owner" => true})
+  defp owner(conn), do: init_test_session(conn, Calendex.Auth.session())
 
   defp count, do: Repo.aggregate(DateOverride, :count)
 

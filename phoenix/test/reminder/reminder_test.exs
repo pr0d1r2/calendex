@@ -1,6 +1,6 @@
 defmodule Calendex.ReminderTest do
   # The reminder node's public API (reminder §I), end to end through
-  # booking's events: one reminder at start − 24 h to booker and owner
+  # booking's announced changes: one reminder at start − 24 h to booker and owner
   # (.:V8), none after a cancel (reminder:V1), one after a reschedule
   # (reminder:V2).
   use Calendex.DataCase, async: true
@@ -9,6 +9,7 @@ defmodule Calendex.ReminderTest do
   import Calendex.Booking.Factory
 
   alias Calendex.Booking.Bookings
+  alias Calendex.Booking.Events
   alias Calendex.HubGraph
   alias Calendex.Reminder
   alias Calendex.Reminder.ReminderJob
@@ -17,12 +18,8 @@ defmodule Calendex.ReminderTest do
     %{booking: book(seed(), first())}
   end
 
-  # Announces a booking event as booking does after its commit.
-  defp announce(kind, booking) do
-    Calendex.Booking.events()
-    |> Map.fetch!(kind)
-    |> :telemetry.execute(%{}, %{id: booking.id})
-  end
+  # Announces a booking change as booking does, inside its write's transaction.
+  defp announce(kind, booking), do: Events.announce(kind, booking.id)
 
   # Moves the booking `hours` on, as booking's reschedule does (SEQUENCE + 1).
   defp move(booking, hours) do

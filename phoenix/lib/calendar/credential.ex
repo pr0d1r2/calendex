@@ -1,7 +1,9 @@
 defmodule Calendex.Calendar.Credential do
   @moduledoc """
   The owner's Google tokens (calendar §I, .:V10): at most one row, there
-  while the calendar is connected. The refresh token is encrypted at rest
+  while the calendar is connected; the unique index
+  `index_calendar_credentials_singleton` on the constant `true` refuses a
+  second (phoenix/lib/calendar B4). The refresh token is encrypted at rest
   (`Calendex.Calendar.Encrypted`); the hour-long access token is not.
   """
   use Ecto.Schema
@@ -31,10 +33,14 @@ defmodule Calendex.Calendar.Credential do
   @spec exists?() :: boolean()
   def exists?, do: Repo.exists?(__MODULE__)
 
+  # Every column a store replaces: the row is a new connection.
+  @replaced [:refresh_token, :access_token, :expires_at, :created_at, :updated_at]
+
   @doc """
   Replaces any credential with the tokens of a code exchange (a Google
-  token response: `access_token`, `expires_in`, `refresh_token`). A
-  response missing one stores nothing and keeps the old row.
+  token response: `access_token`, `expires_in`, `refresh_token`): one
+  upsert onto the singleton index, so two stores in flight leave one row.
+  A response missing one stores nothing and keeps the old row.
   """
   @spec store(map(), DateTime.t()) :: {:ok, t()} | {:error, Ecto.Changeset.t()}
   def store(token, now \\ DateTime.utc_now()) do
@@ -43,17 +49,20 @@ defmodule Calendex.Calendar.Credential do
       |> access(now)
       |> Map.put(:refresh_token, token["refresh_token"])
 
-    changeset = changeset(%__MODULE__{}, fields)
-
-    Repo.transact(fn ->
-      Repo.delete_all(__MODULE__)
-      Repo.insert(changeset)
-    end)
+    %__MODULE__{}
+    |> changeset(fields)
+    |> Repo.insert(
+      on_conflict: {:replace, @replaced},
+      conflict_target: {:unsafe_fragment, "((true))"},
+      returning: true
+    )
   end
 
   @doc """
   Takes a refresh response: a new access token, and the refresh token when
-  Google sends one (real Google usually does not, fixtures README).
+  Google sends one (real Google usually does not, fixtures README). A
+  credential deleted meanwhile (the owner disconnected) is an error on
+  `:id`, "is gone", not a raise.
   """
   @spec renew(t(), map(), DateTime.t()) :: {:ok, t()} | {:error, Ecto.Changeset.t()}
   def renew(credential, token, now \\ DateTime.utc_now()) do
@@ -64,7 +73,7 @@ defmodule Calendex.Calendar.Credential do
 
     credential
     |> changeset(fields)
-    |> Repo.update()
+    |> Repo.update(stale_error_field: :id, stale_error_message: "is gone")
   end
 
   @doc "Forgets every credential: the calendar is disconnected."

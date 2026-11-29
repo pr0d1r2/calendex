@@ -136,8 +136,39 @@ defmodule Calendex.Booking.BookingsTest do
     start: start
   } do
     booking = book(offering, start)
-    assert Bookings.lock_active(booking)
+    assert %Record{id: id} = Bookings.lock_active(booking)
+    assert id == booking.id
     Bookings.cancel(booking, ~U[2026-11-30 08:00:00.000000Z])
-    refute Bookings.lock_active(booking)
+    assert Bookings.lock_active(booking) == nil
+  end
+
+  test "keep_event/3 keeps the event only while the booking is active (.:V6)", %{
+    offering: offering,
+    start: start
+  } do
+    booking = book(offering, start)
+    assert Bookings.keep_event(booking, "ev1", "https://meet.google.com/x")
+
+    assert %{google_event_id: "ev1", meet_url: "https://meet.google.com/x"} =
+             Repo.get!(Record, booking.id)
+
+    Bookings.cancel(booking, @cancelled)
+    refute Bookings.keep_event(booking, "ev2", nil)
+    assert %{google_event_id: "ev1"} = Repo.get!(Record, booking.id)
+  end
+
+  # booking B7: the move took SEQUENCE + 1 from the struct the request
+  # read, so a move racing another wrote the same SEQUENCE twice (.:V7).
+  test "lock_active/1 answers the row as locked, not as the caller read it (.:V7)", %{
+    offering: offering,
+    start: start
+  } do
+    booking = book(offering, start)
+
+    booking
+    |> Ecto.Changeset.change(sequence: 3)
+    |> Repo.update!()
+
+    assert %Record{sequence: 3} = Bookings.lock_active(booking)
   end
 end

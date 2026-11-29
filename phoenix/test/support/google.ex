@@ -13,9 +13,13 @@ defmodule Calendex.Calendar.Google do
 
   @fixtures Path.expand("../../../fixtures/google", __DIR__)
 
-  @doc "The timeout tests use, so a timeout test waits a moment, not 2 s."
+  @doc "The timeout a test that waits one out uses: a moment, not 2 s."
   @spec timeout() :: pos_integer()
-  def timeout, do: 200
+  def timeout, do: 500
+
+  @doc "The timeout of every other test: far past any stall, so a reply never times out."
+  @spec patient() :: pos_integer()
+  def patient, do: 60_000
 
   @doc "The bytes of fixtures/google/<name>.json."
   @spec fixture(String.t()) :: String.t()
@@ -43,11 +47,11 @@ defmodule Calendex.Calendar.Google do
     |> resp(status, body)
   end
 
-  @doc "A Bypass both calendar bases of this process point at, with the real 2 s timeout."
+  @doc "A Bypass both calendar bases of this process point at, with the `patient/0` timeout."
   @spec open() :: Bypass.t()
   def open do
     bypass = Bypass.open()
-    point(bypass, [])
+    point(bypass, timeout: patient())
     bypass
   end
 
@@ -61,6 +65,34 @@ defmodule Calendex.Calendar.Google do
   @doc "Shortens this process's timeout to `timeout/0`, for a test that waits one out."
   @spec impatient(Bypass.t()) :: :ok
   def impatient(bypass), do: point(bypass, timeout: timeout())
+
+  @doc """
+  A handler that tells `test` `{:held, pid}` and answers that fixture
+  only once `pid` gets `:release` (`release/0`): the client's timeout
+  runs out first, however slow the machine.
+  """
+  @spec hold(pid(), String.t()) :: (Plug.Conn.t() -> Plug.Conn.t())
+  def hold(test, name) do
+    fn conn ->
+      send(test, {:held, self()})
+
+      receive do
+        :release -> reply(conn, name)
+      end
+    end
+  end
+
+  @doc "Releases the handler `hold/2` holds, once the test saw it held."
+  @spec release() :: :ok
+  def release do
+    receive do
+      {:held, pid} -> send(pid, :release)
+    after
+      patient() -> raise "no request held"
+    end
+
+    :ok
+  end
 
   @doc "The request body, read whole."
   @spec body(Plug.Conn.t()) :: {String.t(), Plug.Conn.t()}
