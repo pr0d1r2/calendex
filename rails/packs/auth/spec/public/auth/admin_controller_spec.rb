@@ -29,7 +29,12 @@ require 'rails_helper'
   end
 
   it 'serves the owner session' do
-    get :index, session: { ::Auth::SESSION_KEY => true }
+    get :index, session: ::Auth.signed_in
     expect(response).to(have_http_status(:ok))
+  end
+
+  it 'sends a session signed in 14 days ago to /login (.:V11)' do
+    get :index, session: ::Auth.signed_in(14.days.ago)
+    expect(response).to(redirect_to('/login'))
   end
 end

@@ -70,10 +70,11 @@ require 'rails_helper'
       deliveries.sole.body.to_s[%r{/login/([A-Za-z0-9_-]+)}, 1]
     end
 
-    it 'signs the owner in and sends them to /admin with 303' do
+    it 'signs the owner in, noting when, and sends them to /admin with 303 (.:V11)' do
+      freeze_time
       get "/login/#{token}"
       expect([response.status, response.location, session[::Auth::SESSION_KEY]])
-        .to(eq([303, 'http://www.example.com/admin', true]))
+        .to(eq([303, 'http://www.example.com/admin', ::Time.current.to_i]))
     end
 
     it 'works once (auth:V1)' do
@@ -137,7 +138,7 @@ require 'rails_helper'
     it 'refuses POST /logout without a token, keeping the session' do
       sign_in
       post '/logout'
-      expect([response.status, session[::Auth::SESSION_KEY]]).to(eq([403, true]))
+      expect([response.status, session[::Auth::SESSION_KEY]]).to(match([403, be_an(::Integer)]))
     end
 
     it 'refuses POST /login without a token with 403, as every build (.:V11)' do
