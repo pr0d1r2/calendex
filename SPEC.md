@@ -68,13 +68,13 @@ V1: ∀ build serves §I paths, field names & element ids byte-equal; `bench` sc
 V2: ⊥ double booking: `bookings` has `EXCLUDE USING gist (tsrange(start_at - buffer_before, end_at + buffer_after) WITH &&) WHERE (cancelled_at IS NULL)`, times UTC `timestamp` (`timestamptz - interval` ⊥ IMMUTABLE). insert | move first takes `pg_advisory_xact_lock(hashtext('calendex:booking:' \|\| d))` ∀ UTC date d its padded range touches, ascending (same SQL ∀ build, B8); `40P01` → retry ≤ 3 then 409, ⊥ 500. 50 concurrent POST same slot over real HTTP → exactly 1 × 303, 49 × 409 ∀ build.
 V3: slot ∈ result ⇔ inside weekly availability ∪ added overrides, ∉ removed overrides, start ≥ now + min notice, start ≤ today + horizon, [start − buffer_before, end + buffer_after) ⊥ overlaps active booking | fake-Google busy interval. grid step = event duration, aligned to range start.
 V4: times stored UTC; availability in `CALENDEX_TIME_ZONE`; shown in booker `tz`. DST: nonexistent local time skipped, ambiguous → first occurrence. tests ! cover spring-forward & fall-back in `Europe/Warsaw`.
-V5: free/busy fetched from fake Google per slot page & per booking POST, ⊥ cached (C4). fake Google error | timeout (2 s) on slot page → slots w/o external busy + notice; on booking POST → 503, ⊥ booking.
-V6: booking & its notice job commit in 1 txn; then job inserts event at fake Google (Meet link), then sends confirmation to booker & owner. insert fails → ≤ 5 attempts, exponential backoff; still failing → confirmation w/o Meet link, owner notified.
-V7: `.ics`: METHOD:REQUEST, UID = booking id, ORGANIZER = owner; reschedule → same UID, SEQUENCE + 1; cancel → METHOD:CANCEL. calendar event updated | deleted to match.
-V8: reminder job at start − 24 h to booker & owner; ⊥ sent if cancelled | booking made < 24 h before start; reschedule moves it.
+V5: free/busy fetched from fake Google per slot page & per booking POST, ⊥ cached (C4). fake Google error | timeout (2 s per HTTP request, connect incl.; a 401 refresh adds ≤ 2 requests) on slot page → slots w/o external busy + notice; on booking POST → 503, ⊥ booking.
+V6: booking & its notice job commit in 1 txn; then job inserts event at fake Google (Meet link), then sends confirmation to booker & owner. insert fails → ≤ 5 attempts, exponential backoff; still failing (any calendar error, malformed reply incl.) → confirmation w/o Meet link, owner notified. notice jobs of 1 booking run 1 at a time; event id stored only while booking active, else event deleted; delete of a gone event (404 | 410) = done; a retry repeats ⊥ step already done.
+V7: `.ics`: METHOD:REQUEST, UID = booking id, ORGANIZER = owner; reschedule → same UID, SEQUENCE + 1 from the locked row (2 racing moves ⊥ same SEQUENCE); cancel → METHOD:CANCEL. calendar event updated | deleted to match.
+V8: reminder job at start − 24 h to booker & owner, queued in the write's txn (1 per booking & SEQUENCE); ⊥ sent if cancelled | start passed | booking made < 24 h before start; reschedule moves it.
 V9: booking & magic-link tokens ≥ 128 bit random, only SHA-256 stored (64 hex, unique). booking token valid until start, then 410; cancelled booking ⊥ moved, even by a request already running. magic link single use, 15 min, only for `CALENDEX_OWNER_EMAIL`; other email → same response, ⊥ mail.
 V10: OAuth `state` = random, bound to session, checked on callback; refresh token encrypted at rest w/ `CALENDEX_SECRET_KEY` by stack's standard mechanism; expired access token → 1 refresh then retry.
-V11: `/admin/*` ⊥ reachable w/o owner session; ∀ state-changing form CSRF-protected ∀ build; bad token → 403 ∀ build. `CALENDEX_SECRET_KEY` unset in prod → boot refused ∀ build.
+V11: `/admin/*` ⊥ reachable w/o owner session; ∀ state-changing form CSRF-protected ∀ build; bad token → 403 ∀ build. `CALENDEX_SECRET_KEY` unset in prod → boot refused ∀ build. owner session expires 14 d after sign-in.
 V12: product table & column names equal ∀ build (`bench` compares DBs); each build migrates own DB from empty to same shape. job-queue tables (Solid Queue, Oban, River) exempt.
 V13: fake Google deterministic: same request → same bytes; added latency `FAKE_GOOGLE_LATENCY_MS` (tests 0, bench 50, stated in results).
 V14: committed text ⊥ private names: paradigm `.private/denylist` rules, employer & offer names (D28, `paradigm/V37`).
@@ -92,7 +92,7 @@ V17: `bench/parity.md` row ∀ check & test technique ∈ any build: per build p
 | M4 | Phoenix & Go builds, parallel waves | T8, T9 | ∀ node green; contract suite green on phoenix & go |
 | M5 | benchmark, parity, verdict | T10, T11, T12, T13, T14, T15 | `bench/results/<date>/` published w/ verdict |
 | M6 | 2nd Go web stack | T16 | contract suite green on go-fiber |
-| M7 | cross-build drift fixed | T17 | ∀ corpus finding fixed or recorded |
+| M7 | cross-build drift fixed | T17, T19 | ∀ corpus & review finding fixed or recorded |
 | M8 | analytics side research (owner, 2026-11-22) | T18 | 4 engines equal on tiny & 1m; `analytics/results/<date>/` timed |
 
 id|status|task|cites
@@ -114,6 +114,7 @@ T15|x|cross-language learnings → `bench/parity.md` after each build's waves; p
 T16|x|2nd Go web stack: Fiber, shared core, contract green on go-fiber (owner, 2026-11-22)|C1,V1
 T17|x|corpus findings (`corpus/README.md`): V6 txn, V9 cancel & digest, V11 403 & key, stale docs|V6,V9,V11
 T18|~|`analytics`: same booking analytics by SQL, Go, PySpark, Go + Spark Connect; owner learns Spark & Go (owner, 2026-11-22)|V12,C14
+T19|.|review findings 2026-11-29: V5 per request, V6 notice order & retries, V7 SEQUENCE, V8 reminder in txn, V11 session age|V5,V6,V7,V8,V11
 
 ## §B BUGS
 

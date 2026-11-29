@@ -37,8 +37,13 @@
 # RAISED 2026-11-29 (wave 26): bench/SPEC.md 1020 -> 1040 for B6, the
 # sampler missing nix-collect-garbage; §C to §T hold no slack left to trim.
 
+# RAISED 2026-11-29 (wave 28): SPEC.md 4100 -> 4300 for the review's
+# cross-build rules in V5-V8 and V11 (notice order, reminder in the txn,
+# SEQUENCE from the locked row, session age) and T19. Every chain row
+# below carries the root spec, so each chain ceiling rose by 200 too.
+
 # Files
-SPEC.md                                  4100
+SPEC.md                                  4300
 analytics/SPEC.md                        1730
 bench/SPEC.md                            1040
 corpus/SPEC.md                           680
@@ -74,37 +79,37 @@ rails/packs/slots/SPEC.md                550
 scripts/SPEC.md                          740
 
 # Chains
-.                                        3560
-analytics                                5680
-bench                                    4250
-corpus                                   4250
-fixtures                                 4250
-go                                       4220
-go/internal                              4450
-go/internal/auth                         4730
-go/internal/availability                 4820
-go/internal/booking                      4890
-go/internal/calendar                     4790
-go/internal/mail                         4740
-go/internal/reminder                     4670
-go/internal/slots                        4730
-nix                                      4070
-phoenix                                  4260
-phoenix/lib                              4480
-phoenix/lib/auth                         4770
-phoenix/lib/availability                 4850
-phoenix/lib/booking                      4930
-phoenix/lib/calendar                     4820
-phoenix/lib/mail                         4770
-phoenix/lib/reminder                     4700
-phoenix/lib/slots                        4760
-rails                                    4230
-rails/packs                              4460
-rails/packs/auth                         4820
-rails/packs/availability                 4840
-rails/packs/booking                      4910
-rails/packs/calendar                     4810
-rails/packs/mail                         4760
-rails/packs/reminder                     4690
-rails/packs/slots                        4740
-scripts                                  3970
+.                                        3760
+analytics                                5880
+bench                                    4450
+corpus                                   4450
+fixtures                                 4450
+go                                       4420
+go/internal                              4650
+go/internal/auth                         4930
+go/internal/availability                 5020
+go/internal/booking                      5090
+go/internal/calendar                     4990
+go/internal/mail                         4940
+go/internal/reminder                     4870
+go/internal/slots                        4930
+nix                                      4270
+phoenix                                  4460
+phoenix/lib                              4680
+phoenix/lib/auth                         4970
+phoenix/lib/availability                 5050
+phoenix/lib/booking                      5130
+phoenix/lib/calendar                     5020
+phoenix/lib/mail                         4970
+phoenix/lib/reminder                     4900
+phoenix/lib/slots                        4960
+rails                                    4430
+rails/packs                              4660
+rails/packs/auth                         5020
+rails/packs/availability                 5040
+rails/packs/booking                      5110
+rails/packs/calendar                     5010
+rails/packs/mail                         4960
+rails/packs/reminder                     4890
+rails/packs/slots                        4940
+scripts                                  4170
