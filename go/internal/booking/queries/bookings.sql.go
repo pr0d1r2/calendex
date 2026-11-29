@@ -186,6 +186,24 @@ func (q *Queries) CancelBooking(ctx context.Context, arg CancelBookingParams) (i
 	return result.RowsAffected(), nil
 }
 
+const clearEvent = `-- name: ClearEvent :exec
+UPDATE bookings
+SET google_event_id = NULL, updated_at = $1
+WHERE id = $2
+`
+
+type ClearEventParams struct {
+	Now time.Time
+	ID  int64
+}
+
+// Forgets a deleted event's id: an id is kept only while its booking is
+// active (.:V6). The Meet link stays for the cancel mail.
+func (q *Queries) ClearEvent(ctx context.Context, arg ClearEventParams) error {
+	_, err := q.db.Exec(ctx, clearEvent, arg.Now, arg.ID)
+	return err
+}
+
 const insertBooking = `-- name: InsertBooking :one
 INSERT INTO bookings (
 event_type_id, start_at, end_at, buffer_before, buffer_after,
@@ -248,13 +266,14 @@ func (q *Queries) LockBookingDay(ctx context.Context, day string) error {
 	return err
 }
 
-const moveBooking = `-- name: MoveBooking :execrows
+const moveBooking = `-- name: MoveBooking :one
 UPDATE bookings
 SET start_at = $1::timestamp,
 end_at = $1::timestamp + (end_at - start_at),
 sequence = sequence + 1,
 updated_at = $2
 WHERE id = $3 AND cancelled_at IS NULL
+RETURNING sequence
 `
 
 type MoveBookingParams struct {
@@ -263,14 +282,15 @@ type MoveBookingParams struct {
 	ID      int64
 }
 
-// Moves an active booking to start_at, same length and buffers, SEQUENCE
-// + 1 (.:V7); 23P01 when the new range is taken (booking:V1).
-func (q *Queries) MoveBooking(ctx context.Context, arg MoveBookingParams) (int64, error) {
-	result, err := q.db.Exec(ctx, moveBooking, arg.StartAt, arg.Now, arg.ID)
-	if err != nil {
-		return 0, err
-	}
-	return result.RowsAffected(), nil
+// Moves an active booking to start_at, same length and buffers, and
+// answers its new SEQUENCE: + 1 on the row the UPDATE locked, so a move
+// racing another waits for it and counts from its SEQUENCE (.:V7); no
+// row when cancelled; 23P01 when the new range is taken (booking:V1).
+func (q *Queries) MoveBooking(ctx context.Context, arg MoveBookingParams) (int32, error) {
+	row := q.db.QueryRow(ctx, moveBooking, arg.StartAt, arg.Now, arg.ID)
+	var sequence int32
+	err := row.Scan(&sequence)
+	return sequence, err
 }
 
 const paddedBookings = `-- name: PaddedBookings :many
@@ -317,12 +337,13 @@ func (q *Queries) PaddedBookings(ctx context.Context, arg PaddedBookingsParams) 
 	return items, nil
 }
 
-const setEvent = `-- name: SetEvent :exec
+const setEvent = `-- name: SetEvent :one
 UPDATE bookings
 SET google_event_id = $1::text,
 meet_url = nullif($2::text, ''),
 updated_at = $3
 WHERE id = $4
+RETURNING (cancelled_at IS NOT NULL)::boolean AS cancelled
 `
 
 type SetEventParams struct {
@@ -332,19 +353,22 @@ type SetEventParams struct {
 	ID            int64
 }
 
-// Keeps the inserted Google event's id and Meet link (.:V6).
-func (q *Queries) SetEvent(ctx context.Context, arg SetEventParams) error {
-	_, err := q.db.Exec(ctx, setEvent,
+// Keeps the inserted Google event's id and Meet link (.:V6) and answers
+// whether the booking was cancelled meanwhile: its event is then deleted.
+func (q *Queries) SetEvent(ctx context.Context, arg SetEventParams) (bool, error) {
+	row := q.db.QueryRow(ctx, setEvent,
 		arg.GoogleEventID,
 		arg.MeetUrl,
 		arg.Now,
 		arg.ID,
 	)
-	return err
+	var cancelled bool
+	err := row.Scan(&cancelled)
+	return cancelled, err
 }
 
 const summaryByID = `-- name: SummaryByID :one
-SELECT id, event_type_id, start_at, end_at, name, email, tz, created_at, cancelled_at
+SELECT id, event_type_id, start_at, end_at, name, email, tz, created_at, cancelled_at, sequence
 FROM bookings
 WHERE id = $1
 `
@@ -359,6 +383,7 @@ type SummaryByIDRow struct {
 	Tz          string
 	CreatedAt   time.Time
 	CancelledAt *time.Time
+	Sequence    int32
 }
 
 // The summary of the booking with that id (booking §I find).
@@ -375,12 +400,40 @@ func (q *Queries) SummaryByID(ctx context.Context, id int64) (SummaryByIDRow, er
 		&i.Tz,
 		&i.CreatedAt,
 		&i.CancelledAt,
+		&i.Sequence,
 	)
 	return i, err
 }
 
+const turnTaken = `-- name: TurnTaken :one
+SELECT EXISTS (
+SELECT 1 FROM river_job
+WHERE kind = ANY($1::text[])
+AND args @> jsonb_build_object('id', $2::bigint)
+AND coalesce((args->>'origin')::bigint, id) < $3::bigint
+AND state NOT IN ('completed', 'cancelled', 'discarded')
+)::boolean AS taken
+`
+
+type TurnTakenParams struct {
+	Kinds     []string
+	BookingID int64
+	Turn      int64
+}
+
+// Whether a notice or mail job of the booking with an earlier turn is
+// still to finish: notice jobs of one booking run one at a time, in
+// order (.:V6). A job's turn is the notice that queued it (args origin),
+// else its own id.
+func (q *Queries) TurnTaken(ctx context.Context, arg TurnTakenParams) (bool, error) {
+	row := q.db.QueryRow(ctx, turnTaken, arg.Kinds, arg.BookingID, arg.Turn)
+	var taken bool
+	err := row.Scan(&taken)
+	return taken, err
+}
+
 const upcomingBookings = `-- name: UpcomingBookings :many
-SELECT id, event_type_id, start_at, end_at, name, email, tz, created_at, cancelled_at
+SELECT id, event_type_id, start_at, end_at, name, email, tz, created_at, cancelled_at, sequence
 FROM bookings
 WHERE cancelled_at IS NULL
 AND start_at >= $1
@@ -403,6 +456,7 @@ type UpcomingBookingsRow struct {
 	Tz          string
 	CreatedAt   time.Time
 	CancelledAt *time.Time
+	Sequence    int32
 }
 
 // Active bookings starting in [since, until), by start (booking §I
@@ -426,6 +480,7 @@ func (q *Queries) UpcomingBookings(ctx context.Context, arg UpcomingBookingsPara
 			&i.Tz,
 			&i.CreatedAt,
 			&i.CancelledAt,
+			&i.Sequence,
 		); err != nil {
 			return nil, err
 		}

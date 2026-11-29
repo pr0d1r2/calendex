@@ -24,16 +24,22 @@ neither said, and the one place it reads Rails differently.
   Rails' 404; with the session it is 404 as in Rails.
 - Session: Go has no stack cookie session, so it is a hand-written signed
   cookie, `_calendex_session`: base64url(JSON) `.` HMAC-SHA256, HttpOnly,
-  SameSite=Lax, path `/`, ended with the browser, not `Secure` (plain http
-  on localhost). It holds the owner flag, the CSRF token, the flash and
-  node values, as Rails' session does; signed, not encrypted (as
-  Phoenix's default). A cookie that does not verify is a new session.
+  SameSite=Lax, path `/`, ended with the browser, `Secure` only with
+  `CALENDEX_ENV=production` (locally the build serves plain http). It
+  holds the owner flag, the sign-in time (`iat`, Unix seconds), the CSRF
+  token, the flash and node values, as Rails' session does; signed, not
+  encrypted (as Phoenix's default). A cookie that does not verify is a
+  new session, and so is an owner session signed in `SessionAge` (14 days,
+  root V11) or more ago, or one without `iat`: the gate checks the signed
+  time, so a browser that keeps the cookie gains nothing.
 - Key: HKDF-SHA256 of `CALENDEX_SECRET_KEY` (`DeriveKey`, which calendar
   and booking call too, each with its own info string); when it is unset
   the key is random per process, so sessions end on restart (Rails reads a
   dev secret file instead). With `CALENDEX_ENV=production`, `internal/app`
   refuses to start without the secret, as Rails and Phoenix do in
-  production.
+  production, or with one under 32 bytes; a `CALENDEX_ENV` other than
+  `development`, `test`, `production` or unset stops the boot too, so a
+  typo never runs production as development.
 - CSRF: synchronizer token as Rails: 128 random bits per session, sent
   back as the `authenticity_token` form field (Rails' name) or the
   `X-CSRF-Token` header, which the layout's `<meta name="csrf-token">`

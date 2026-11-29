@@ -9,17 +9,22 @@ neither said, and the places it reads Rails differently.
   booking.Deps{Hours, Calendar, Mailer})`; `Routes(jobs)` mounts `/`,
   `/admin`, `/b/{token}` (+ `/cancel`, `/reschedule`), `/{slug}` and
   `/{slug}/bookings`; `AddWorkers(workers)` registers the notice worker
-  (queue and kind `booking_notice`, `NoticeQueue`). `Calendar`, `Mailer`
+  (queue and kind `booking_notice`, `NoticeQueue`) and the mail worker
+  (`booking_mail`, `MailQueue`); `UseJobs(jobs)` is where the notice
+  queues its mail, set once River exists. `Calendar`, `Mailer`
   and `Jobs` are interfaces that `*calendar.Calendar`, `*mail.Mailer` and
   `*river.Client[pgx.Tx]` satisfy; `DB` is `queries.DBTX` plus `Begin`.
 - For other nodes (reminder): `Find(ctx, id)` → `(Summary, found, error)`,
-  `Mail(ctx, id)` → `(mail.Booking, found, error)` without the token
-  link, `Upcoming(ctx, since, until)` → active `[]Summary` starting in
+  `Remind(ctx, id, origin)` queues the reminder's two copies, `Upcoming(ctx, since, until)` → active `[]Summary` starting in
   `[since, until)` by start (Rails takes a Ruby range, either end), and
-  `Follow(Listener)`: `func(ctx, Event{Name, ID}) error`, names `Booked`,
-  `Rescheduled`, `Cancelled` = the Rails event strings, called after the
-  commit. A listener error answers 500 after the commit, as a raising
-  Rails subscriber would.
+  `Follow(Listener)`: `func(ctx, tx, Event{Name, ID, StartAt, Sequence})
+  error`, names `Booked`, `Rescheduled`, `Cancelled` = the Rails event
+  strings, called inside the change's transaction, before its commit, so
+  what a listener queues on `tx` (the reminder) commits with the change
+  or not at all (root V8). A listener error rolls the change back and
+  answers 500; until wave 28 listeners ran after the commit, where a
+  failed reminder insert answered 500 for a stored booking and the
+  reminder was lost (review).
 - Transactional enqueue: the booking (or cancel, or move) and its notice
   job are inserted in one transaction (`InsertTx`), so a refused insert
   queues nothing and a committed one always has its job. Rails commits
@@ -51,11 +56,37 @@ neither said, and the places it reads Rails differently.
   committed row as 23P01 (409). The exclusion constraint still guards;
   the 40P01 retry stays. Cancel takes no lock.
 - Notice job: River `MaxAttempts` 5 and `NextRetry` 2^attempt s (2, 4,
-  8, 16). Only a `calendar.ErrGoogle` on the last attempt sends the mail
-  anyway; any other error retries and, on the last attempt, fails without
-  mail. An unknown kind or a missing booking cancels the job
-  (`river.JobCancel`). A confirmation whose event id is already stored
-  (a retry after its mail failed) inserts nothing again.
+  8, 16). Any calendar error retries; on the last attempt the mail goes
+  anyway, whatever the error (root V6; until wave 28 only `ErrGoogle`
+  did, so an unreadable credential never confirmed). An unknown kind or a
+  missing booking cancels the job (`river.JobCancel`).
+- Steps and retries (root V6, booking:V9): the notice does its calendar
+  call, then queues its mail as two `booking_mail` jobs (`MailArgs`, one
+  per copy, `UniqueOpts.ByArgs` over booking, kind, recipient and the
+  notice's job id), so a retried notice queues no copy twice and a failed
+  copy is retried alone. A confirmation's inserted event is stored at
+  once (`SetEvent`); one whose store fails is deleted again, so the
+  retry's insert is the only event; one already stored is not inserted
+  again. `SetEvent` answers whether the booking was cancelled meanwhile:
+  the event is then deleted and its id cleared (`ClearEvent`), nothing
+  mailed; a failed delete keeps the id for the retry or the cancel
+  notice. Cancel deletes, then clears the id and queues its mail in one
+  transaction; a retry deletes again and the calendar's 404 or 410 is
+  done (calendar:V6). The Meet link stays for the cancel mail. A
+  reschedule retried after its mail failed to queue sends the same PATCH
+  again, which changes nothing.
+- One at a time (root V6, booking:V8): each notice or mail job has a
+  turn, its own id for a notice, the queuing notice's (`origin`) for a
+  mail. A job runs only when no `booking_notice` or `booking_mail` job of
+  its booking with an earlier turn is unfinished (`TurnTaken` reads
+  `river_job`, GIN index on `args`); else `river.JobSnooze(1 s)`, which
+  River does not count as an attempt. Chosen over an advisory or row
+  lock: a lock held across the calendar call holds a pool connection for
+  up to its 2 s timeout (plus a refresh) per waiting job, and a lock
+  gives mutual exclusion but not order, so a cancel could still run
+  before its booking's confirmation. Job ids are in commit order per
+  booking: a cancel or move updates the booking row, so it waits for an
+  earlier change's commit before its own job gets an id.
 - Sealed token: AES-256-GCM (`cipher.NewGCMWithRandomNonce`), key
   HKDF-SHA256 of `CALENDEX_SECRET_KEY` with the info `calendex booking
   token`, additional data `booking/token` (Rails' purpose), unpadded
@@ -76,6 +107,11 @@ neither said, and the places it reads Rails differently.
 - Reschedule of a booking cancelled between the page's checks and the
   move moves nothing and answers 303 `/b/:token` (the move's `UPDATE`
   matches active rows only); Rails would move it.
+- SEQUENCE (root V7): `MoveBooking` sets `sequence = sequence + 1` and
+  returns it. The `UPDATE` locks the row, so a move racing another waits
+  for its commit and counts on from its SEQUENCE; the listeners get the
+  new one. `TestTwoRacingMovesNeverShareASequence` holds one move's
+  transaction open while a second waits, and reads 1 then 2.
 - `/:slug` is chi's `{slug:[a-z0-9-]+}`: static routes (`/up`, `/login`,
   `/admin`) win over it in chi's tree, and two-segment paths never reach
   it. No `_method` override: every booking form is a plain POST.

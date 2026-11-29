@@ -65,9 +65,9 @@ func (s *site) create(req web.Request) web.Reply {
 		return refusal
 	}
 
-	token, id, err := s.book(req.Context(), offering, sent, start, zone)
+	token, _, err := s.book(req.Context(), offering, sent, start, zone)
 
-	return s.changed(req, err, Booked, id, token)
+	return s.changed(err, token)
 }
 
 // slotPage renders the slot page of the offering in the zone tz names,
@@ -128,14 +128,9 @@ func placeable(isFree bool, err error) (web.Reply, bool) {
 	}
 }
 
-// changed answers a committed change: listeners told, then 303
-// /b/:token; 409 when the exclusion constraint refused it (booking:V1),
-// 500 for any other error.
-func (s *site) changed(req web.Request, err error, event string, id int64, token string) web.Reply {
-	if err == nil {
-		err = s.announce(req.Context(), event, id)
-	}
-
+// changed answers a change: 303 /b/:token once committed; 409 when the
+// exclusion constraint refused it (booking:V1), 500 for any other error.
+func (*site) changed(err error, token string) web.Reply {
 	switch {
 	case taken(err):
 		return problem(http.StatusConflict, takenMessage)
@@ -146,9 +141,9 @@ func (s *site) changed(req web.Request, err error, event string, id int64, token
 	}
 }
 
-// book stores the booking and its confirmation job in one transaction:
-// its id and the raw token, which lives only in the 303 Location and,
-// sealed, the job (.:V9).
+// book stores the booking, its confirmation job and what the listeners
+// queue (the reminder, .:V8) in one transaction: the raw token, which
+// lives only in the 303 Location and, sealed, the job (.:V9), and its id.
 func (s *site) book(
 	ctx context.Context, offering availability.Offering, req request, start time.Time, zone *time.Location,
 ) (string, int64, error) {
@@ -181,7 +176,12 @@ func (s *site) book(
 			return fmt.Errorf("booking: insert: %w", err)
 		}
 
-		return s.enqueue(ctx, tx, id, mail.Confirmation, token)
+		err = s.enqueue(ctx, tx, id, mail.Confirmation, token)
+		if err != nil {
+			return err
+		}
+
+		return s.announce(ctx, tx, Event{Name: Booked, ID: id, StartAt: start})
 	})
 
 	return token, id, err

@@ -24,8 +24,9 @@ sib|go/internal/booking|`bookings` table, booker pages, booking create \| cancel
 
 ## §V INVARIANTS
 
-V1: ⊥ reminder for cancelled booking | booking made < 24 h before start.
+V1: ⊥ reminder for cancelled booking | booking made < 24 h before start | start passed.
 V2: reschedule → old reminder void, new one at new start − 24 h.
+V3: queued in the change's txn (booking listener, `.:V8`); 1 job per booking & SEQUENCE (River unique); 5 attempts.
 
 ## §T TASKS
 
@@ -40,3 +41,4 @@ T2|x|reschedule & cancel paths|V2
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-29|queued after commit: insert fails → 500 for a stored booking, reminder lost (review)|V3

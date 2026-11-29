@@ -8,7 +8,9 @@ import (
 	"calendex/internal/web/queries"
 	"embed"
 	"io/fs"
+	"mime"
 	"net/http"
+	"path"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/jackc/pgx/v5"
@@ -37,10 +39,11 @@ type Deps struct {
 	Routes     []func(chi.Router)
 }
 
-// NewRouter routes the root §I paths on chi: every node's table, then
-// any chi routes, then /up and /static/.
+// NewRouter routes the root §I paths on chi: the body limit first, then
+// every node's table, then any chi routes, then /up and /static/.
 func NewRouter(deps Deps) http.Handler {
 	router := chi.NewRouter()
+	router.Use(limitBody)
 	router.Use(deps.Middleware...)
 
 	for _, table := range deps.Tables {
@@ -52,9 +55,22 @@ func NewRouter(deps Deps) http.Handler {
 	}
 
 	router.Get("/up", Serve(Up(deps.DB)))
-	router.Handle("/static/*", http.FileServerFS(static))
+	router.Get("/static/*", Serve(Asset))
 
 	return router
+}
+
+// Asset is GET /static/<name> on either stack (go V5): the vendored file
+// typed by its extension, else net/http's 404; never a directory listing.
+func Asset(req Request) Reply {
+	name := req.Param("*")
+
+	body, err := fs.ReadFile(static, "static/"+name)
+	if err != nil {
+		return NotFound()
+	}
+
+	return File(http.StatusOK, mime.TypeByExtension(path.Ext(name)), body)
 }
 
 // Up answers root §I GET /up: 200 when the database answers, else 503,

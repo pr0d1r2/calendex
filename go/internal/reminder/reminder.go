@@ -2,11 +2,11 @@ package reminder
 
 import (
 	"calendex/internal/booking"
-	"calendex/internal/mail"
 	"context"
 	"fmt"
 	"time"
 
+	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/rivertype"
 )
@@ -15,80 +15,68 @@ import (
 // rails reminder README Reminder::LEAD).
 const Lead = 24 * time.Hour
 
-// Bookings is what reminder reads of the booking node (go/internal C1);
-// *booking.Booking is one.
+// Bookings is what reminder needs of the booking node (go/internal C1):
+// the booking, and its mail queued one job per copy, so a failed copy is
+// retried alone (.:V6); *booking.Booking is one.
 type Bookings interface {
 	Find(ctx context.Context, id int64) (booking.Summary, bool, error)
-	Mail(ctx context.Context, id int64) (mail.Booking, bool, error)
+	Remind(ctx context.Context, id, origin int64) error
 }
 
-// Follower announces committed booking changes; *booking.Booking is one.
+// Follower announces booking changes inside their transaction;
+// *booking.Booking is one.
 type Follower interface {
 	Follow(listener booking.Listener)
 }
 
-// Mailer sends the reminder to booker and owner; *mail.Mailer is one.
-type Mailer interface {
-	DeliverBooking(ctx context.Context, kind mail.Kind, booking mail.Booking) error
-}
-
-// Jobs inserts River jobs; *river.Client[pgx.Tx] is one. A followed
-// change is already committed, so the insert needs no transaction.
+// Jobs inserts River jobs in a transaction; *river.Client[pgx.Tx] is one.
+// A followed change is not committed yet: the reminder joins its
+// transaction, so both commit or neither does (.:V8).
 type Jobs interface {
-	Insert(ctx context.Context, args river.JobArgs, opts *river.InsertOpts) (*rivertype.JobInsertResult, error)
+	InsertTx(ctx context.Context, tx pgx.Tx, args river.JobArgs, opts *river.InsertOpts) (
+		*rivertype.JobInsertResult, error)
 }
 
 // Reminder is the reminder node: it queues one reminder per booking at
-// start - 24 h (.:V8) and its job mails it, unless the booking was
-// cancelled or moved since (reminder:V1, reminder:V2). Nothing is ever
-// dequeued; it has no table of its own.
+// start - 24 h (.:V8) and its job has booking mail it, unless the booking
+// was cancelled or moved since (reminder:V1, reminder:V2). Nothing is
+// ever dequeued; it has no table of its own.
 type Reminder struct {
 	bookings Bookings
-	mailer   Mailer
 	now      func() time.Time
 }
 
-// New is the reminder node reading bookings and mailing with mailer.
-func New(bookings Bookings, mailer Mailer) *Reminder {
-	return &Reminder{bookings: bookings, mailer: mailer, now: time.Now}
+// New is the reminder node over bookings.
+func New(bookings Bookings) *Reminder {
+	return &Reminder{bookings: bookings, now: time.Now}
 }
 
 // Follow subscribes Schedule to booking's Booked and Rescheduled events,
-// queueing on jobs (rails reminder README Reminder.follow); call it once
-// at boot. Cancelled needs nothing: the job reads the booking when it
-// runs.
+// queueing on jobs in the change's transaction (rails reminder README
+// Reminder.follow, .:V8); call it once at boot. Cancelled needs nothing:
+// the job reads the booking when it runs.
 func (r *Reminder) Follow(bookings Follower, jobs Jobs) {
-	bookings.Follow(func(ctx context.Context, event booking.Event) error {
+	bookings.Follow(func(ctx context.Context, tx pgx.Tx, event booking.Event) error {
 		if event.Name != booking.Booked && event.Name != booking.Rescheduled {
 			return nil
 		}
 
-		return r.Schedule(ctx, jobs, event.ID)
+		return r.Schedule(ctx, tx, jobs, event)
 	})
 }
 
-// Schedule queues on jobs the reminder for the booking with that id at
-// start - 24 h, carrying its SEQUENCE; nothing for no booking, a
-// cancelled one, or one whose start - 24 h is already past (made, or
-// moved, less than 24 h before its start: reminder:V1). Exactly 24 h
-// ahead still gets one, due at once.
-func (r *Reminder) Schedule(ctx context.Context, jobs Jobs, id int64) error {
-	summary, found, err := r.bookings.Find(ctx, id)
-	if err != nil || !found || !summary.Active() {
-		return wrap("find", err)
-	}
-
-	sendAt := summary.StartAt.Add(-Lead)
+// Schedule queues on jobs, in tx, the reminder for the booked or moved
+// booking at start - 24 h, carrying its SEQUENCE; nothing when start -
+// 24 h is already past (made, or moved, less than 24 h before its start:
+// reminder:V1). Exactly 24 h ahead still gets one, due at once.
+func (r *Reminder) Schedule(ctx context.Context, tx pgx.Tx, jobs Jobs, event booking.Event) error {
+	sendAt := event.StartAt.Add(-Lead)
 	if sendAt.Before(r.now()) {
 		return nil
 	}
 
-	booked, found, err := r.bookings.Mail(ctx, id)
-	if err != nil || !found {
-		return wrap("read", err)
-	}
-
-	_, err = jobs.Insert(ctx, Args{ID: id, Sequence: booked.Sequence}, &river.InsertOpts{ScheduledAt: sendAt})
+	args := Args{ID: event.ID, Sequence: event.Sequence}
+	_, err := jobs.InsertTx(ctx, tx, args, &river.InsertOpts{ScheduledAt: sendAt})
 
 	return wrap("queue", err)
 }

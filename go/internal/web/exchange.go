@@ -46,6 +46,7 @@ const (
 	errorKind
 	redirectKind
 	textKind
+	fileKind
 )
 
 // Reply is what a handler answers, written the same by every web stack
@@ -54,8 +55,9 @@ type Reply struct {
 	kind     kind
 	status   int
 	page     templ.Component
-	text     string // error or plain body; a page's 500 text; a redirect's target.
+	text     string // error or plain body; a page's 500 text; a redirect's target; a file's type.
 	failText string
+	body     []byte // a file's bytes.
 }
 
 // Page is page with status, rendered in full first so a failed render is
@@ -73,6 +75,11 @@ func NotFound() Reply { return Error(http.StatusNotFound, "404 page not found") 
 // Redirect is status to location, as net/http's http.Redirect writes it.
 func Redirect(status int, location string) Reply {
 	return Reply{kind: redirectKind, status: status, text: location}
+}
+
+// File is body with status and its Content-Type, nothing else.
+func File(status int, contentType string, body []byte) Reply {
+	return Reply{kind: fileKind, status: status, text: contentType, body: body}
 }
 
 // Text is body as plain text with status, nothing else.
@@ -128,6 +135,8 @@ func (r Reply) Resolve(ctx context.Context, method string) Response {
 		}, Body: []byte(r.text + "\n")}
 	case redirectKind:
 		return redirect(r.status, r.text, method)
+	case fileKind:
+		return Response{Status: r.status, Header: []Header{{contentType, r.text}}, Body: r.body}
 	case textKind:
 	}
 

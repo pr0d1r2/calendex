@@ -27,6 +27,15 @@ func TestConfigFromEnvReadsPortAndSecret(t *testing.T) {
 	}
 }
 
+func TestConfigFromEnvReadsProduction(t *testing.T) {
+	t.Parallel()
+
+	if !ConfigFromEnv(env(map[string]string{"CALENDEX_ENV": "production"})).Production ||
+		ConfigFromEnv(env(map[string]string{"CALENDEX_ENV": "development"})).Production {
+		t.Fatal("Production follows CALENDEX_ENV=production only")
+	}
+}
+
 func TestSigningKeyIsDerivedFromTheSecret(t *testing.T) {
 	t.Parallel()
 

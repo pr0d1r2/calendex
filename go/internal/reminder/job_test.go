@@ -1,6 +1,7 @@
 package reminder
 
 import (
+	"calendex/internal/booking"
 	"calendex/internal/mail"
 	"calendex/internal/testdb"
 	"context"
@@ -16,9 +17,12 @@ func TestTheReminderRunsOnItsOwnQueue(t *testing.T) {
 	t.Parallel()
 
 	const want = "reminder"
-	if (Args{}).Kind() != want || (Args{}).InsertOpts().Queue != want || Queue != want {
-		t.Fatalf("kind %q, opts %+v; want queue and kind reminder (rails reminder README)",
-			Args{}.Kind(), Args{}.InsertOpts())
+
+	opts := Args{}.InsertOpts()
+	if (Args{}).Kind() != want || opts.Queue != want || Queue != want || opts.MaxAttempts != 5 ||
+		!opts.UniqueOpts.ByArgs {
+		t.Fatalf("kind %q, opts %+v; want queue and kind reminder (rails reminder README), 5 attempts, "+
+			"one per booking and SEQUENCE (.:V8)", Args{}.Kind(), opts)
 	}
 }
 
@@ -28,8 +32,8 @@ func TestTheJobMailsTheReminderToBookerAndOwner(t *testing.T) {
 	w := newWorld(t)
 
 	err := w.work(Args{ID: bookingID})
-	if err != nil || w.mailer.count() != 1 || w.mailer.kinds[0] != mail.Reminder {
-		t.Fatalf("Work() = %v, sent %v; want one reminder (.:V8)", err, w.mailer.kinds)
+	if err != nil || w.mailer.count() != 1 || w.mailer.kinds[0] != mail.Reminder || w.mailer.origins[0] != reminderJobID {
+		t.Fatalf("Work() = %v, sent %v; want one reminder, queued by this job (.:V8)", err, w.mailer.kinds)
 	}
 }
 
@@ -48,8 +52,8 @@ func TestTheJobMailsNothingForAStaleBooking(t *testing.T) {
 			return Args{ID: bookingID}
 		},
 		"no booking": func(*world) Args { return Args{ID: missingID} },
-		"gone before its mail is read": func(w *world) Args {
-			w.bookings.mailGone = true
+		"started (.:V8)": func(w *world) Args {
+			w.at(testStart)
 
 			return Args{ID: bookingID}
 		},
@@ -69,7 +73,6 @@ func TestTheJobReportsEachFailingStepForRiverToRetry(t *testing.T) {
 
 	cases := map[string]func(*world){
 		"reminder: find: boom": func(w *world) { w.bookings.findErr = errBoom },
-		"reminder: read: boom": func(w *world) { w.bookings.mailErr = errBoom },
 		"reminder: mail: boom": func(w *world) { w.mailer.err = errBoom },
 	}
 	for want, breaks := range cases {
@@ -115,10 +118,7 @@ func TestRiverRunsAQueuedReminderThroughTheRegisteredWorker(t *testing.T) {
 
 	t.Cleanup(func() { _ = jobs.Stop(context.Background()) })
 
-	err = w.r.Schedule(t.Context(), jobs, id)
-	if err != nil {
-		t.Fatal(err)
-	}
+	inTx(t, pool, true, w.scheduling(jobs, booking.Event{Name: booking.Booked, ID: id, StartAt: now.Add(Lead)}))
 
 	select {
 	case event := <-done:

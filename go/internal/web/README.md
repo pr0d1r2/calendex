@@ -63,7 +63,7 @@ answers otherwise:
 | `DisableHeadAutoRegister` | chi answers HEAD on a GET route with 405 |
 | `DisableDefaultContentType` | an empty 405 carries no type under chi |
 | `DisableFlashMessages` | no Fiber flash cookie; the session holds the flash |
-| `ReadTimeout` 5 s | chi's `ReadHeaderTimeout`; keep-alive idle defaults to it on both |
+| `ReadTimeout`, `WriteTimeout`, `IdleTimeout`, `BodyLimit` | `web.ReadTimeout` 5 s, `WriteTimeout` 30 s, `IdleTimeout` 60 s, `BodyLimit` 4 MiB (Fiber's default), the same numbers chi's `http.Server` takes |
 | `ErrorHandler` | net/http's 404 text, an empty 405 with `Allow`, else the status text |
 
 Prefork is off: one process, `GOMAXPROCS` = cores, one pgx pool of
@@ -83,7 +83,8 @@ chi anchors its own.
 script of 83 requests (every root §I route, the refusals around them,
 the owner's admin pages, `_method` overrides, the OAuth connect and
 state check, the static file, 404 and 405) against chi and against Fiber
-over the same nodes and database state, and wants the same status,
+over the same nodes and database state (since wave 28 also `/static/`
+and a POST to a static file), and wants the same status,
 Location, Content-Type, Set-Cookie shape and body at every step, CSRF
 and booking tokens and the OAuth state masked. `bench/contract` is run
 against both (`bench/run-contract.sh go-fiber`).
@@ -98,9 +99,21 @@ Edges no test or contract step reaches, kept as they are:
   fasthttp's is never cancelled, so the handler runs to its end.
 - Malformed query strings and bodies: fasthttp's parser and net/http's
   disagree on bad escapes and `;`.
-- `/static/`: net/http's file server also answers ranges and lists the
-  directory; Fiber's handler serves the embedded file or 404.
+- `/static/`: since wave 28 both stacks serve `web.Asset`, GET only:
+  the embedded file typed by extension, else 404; no ranges, no listing
+  (chi's file server listed the directory).
+- Request limits: chi's `http.Server` has `ReadHeaderTimeout` and
+  `ReadTimeout` 5 s, `WriteTimeout` 30 s, `IdleTimeout` 60 s, and the
+  router's first middleware refuses a `Content-Length` over 4 MiB with
+  Fiber's 413 text and cuts a chunked body there (`http.MaxBytesReader`),
+  before the gate parses a form. Fiber's `WriteTimeout` bounds writing
+  the response only; net/http's also the handler. A chunked body over
+  the limit: Fiber answers 413, chi lets the handler read it as a cut
+  form (a CSRF 403 on a state change).
 - Fiber normalizes `.` and `..` path segments before routing; chi does
   not.
 - Strings a Fiber handler reads are copies, since fasthttp reuses its
   buffers once the handler returns.
+  `TestReadsKeptPastARequestSurviveTheNextOnItsConnection` keeps request
+  A's reads, sends B on the same connection and wants A's unchanged; an
+  uncopied `Path()` fails it.

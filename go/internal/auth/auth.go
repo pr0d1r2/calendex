@@ -41,7 +41,7 @@ func New(cfg Config, db queries.DBTX, mailer Mailer) *Auth {
 		db:      db,
 		mailer:  mailer,
 		baseURL: cfg.BaseURL,
-		codec:   codec{key: cfg.signingKey()},
+		codec:   codec{key: cfg.signingKey(), secure: cfg.Production},
 		origins: http.NewCrossOriginProtection(),
 		now:     time.Now,
 	}

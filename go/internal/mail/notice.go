@@ -1,9 +1,9 @@
 package mail
 
 import (
+	"calendex/internal/web"
 	"fmt"
 	"strings"
-	"time"
 )
 
 // The mail text, word for word the rails mail locale (rails mail README).
@@ -54,7 +54,7 @@ func wordingFor(kind Kind) (wording, bool) {
 // moment is the event and its time in the booker's zone (.:V4), as
 // `Intro call, Monday 7 December 2026, 10:00-10:30 (Europe/Warsaw)`.
 func moment(booking Booking) (string, error) {
-	zone, err := time.LoadLocation(booking.TimeZone)
+	zone, err := web.LoadLocation(booking.TimeZone)
 	if err != nil {
 		return "", fmt.Errorf("mail: booker zone: %w", err)
 	}
@@ -66,8 +66,9 @@ func moment(booking Booking) (string, error) {
 }
 
 // noticeBody is a booking mail's text for the booker or the owner. Only
-// the booker's copy carries the /b/:token link; without a Meet link the
-// owner is told the calendar event was not created (.:V6).
+// the booker's copy carries the /b/:token link; when the calendar insert
+// failed the owner is told the event was not created (.:V6). No calendar
+// connected is no failure: the line is left out, as the Meet link is.
 func noticeBody(words wording, booking Booking, when string, owner bool) string {
 	intro := words.booker
 	if owner {
@@ -79,7 +80,7 @@ func noticeBody(words wording, booking Booking, when string, owner bool) string 
 	switch {
 	case booking.MeetURL != "":
 		lines = append(lines, "Join with Google Meet: "+booking.MeetURL)
-	case owner:
+	case owner && booking.MeetFailed:
 		lines = append(lines, noMeet)
 	}
 

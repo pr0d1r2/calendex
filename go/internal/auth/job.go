@@ -23,9 +23,14 @@ type MagicLinkArgs struct {
 // Kind is the job kind, the same name as its queue.
 func (MagicLinkArgs) Kind() string { return MagicLinkQueue }
 
-// InsertOpts puts the job on MagicLinkQueue.
+// magicLinkAttempts bounds the retries of a link that lives 15 minutes
+// (.:V9): River's backoff over 5 attempts is about 6 minutes, its default
+// 25 would outlive the link by days.
+const magicLinkAttempts = 5
+
+// InsertOpts puts the job on MagicLinkQueue with 5 attempts.
 func (MagicLinkArgs) InsertOpts() river.InsertOpts {
-	return river.InsertOpts{Queue: MagicLinkQueue}
+	return river.InsertOpts{Queue: MagicLinkQueue, MaxAttempts: magicLinkAttempts}
 }
 
 // magicLinkWorker issues a token and mails its link when the address is

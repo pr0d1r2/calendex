@@ -264,6 +264,20 @@ func TestAnEventAnswerOfAnotherShapeIsErrGoogle(t *testing.T) {
 	}
 }
 
+// .:V6: an inserted event without an id is a malformed reply: nothing
+// could ever update or delete it.
+func TestAnInsertAnswerWithoutAnIDIsErrGoogle(t *testing.T) {
+	t.Parallel()
+
+	g := newGoogle(t)
+	g.set(insertRoute, http.StatusOK, []byte(`{"hangoutLink":"https://meet.google.com/x"}`))
+
+	_, err := connectedAPI(t, g).insertEvent(t.Context(), invite())
+	if !errors.Is(err, ErrGoogle) {
+		t.Fatalf("insertEvent() error = %v; want ErrGoogle", err)
+	}
+}
+
 func TestAnEventWithoutAMeetLinkHasNone(t *testing.T) {
 	t.Parallel()
 
@@ -312,11 +326,27 @@ func TestDeleteEventIsErrGoogleWhenGoogleFailsIt(t *testing.T) {
 	t.Parallel()
 
 	g := newGoogle(t)
-	g.set("DELETE /calendar/v3/calendars/primary/events/"+eventID, http.StatusNotFound, []byte(`{}`))
+	g.set("DELETE /calendar/v3/calendars/primary/events/"+eventID, http.StatusInternalServerError, []byte(`{}`))
 
 	err := connectedAPI(t, g).deleteEvent(t.Context(), eventID)
 	if !errors.Is(err, ErrGoogle) {
 		t.Fatalf("deleteEvent() error = %v; want ErrGoogle", err)
+	}
+}
+
+// .:V6: deleting an event Google no longer has is done, so a retried
+// cancel never fails on its own earlier delete.
+func TestDeletingAGoneEventIsDone(t *testing.T) {
+	t.Parallel()
+
+	for _, status := range []int{http.StatusNotFound, http.StatusGone} {
+		g := newGoogle(t)
+		g.set("DELETE /calendar/v3/calendars/primary/events/"+eventID, status, []byte(`{}`))
+
+		err := connectedAPI(t, g).deleteEvent(t.Context(), eventID)
+		if err != nil {
+			t.Errorf("deleteEvent() of a gone event (%d) = %v; want done", status, err)
+		}
 	}
 }
 

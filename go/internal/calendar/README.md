@@ -19,10 +19,14 @@ where neither said, and the places it reads Rails differently.
 - Errors: every Google failure wraps the sentinel `ErrGoogle` (Rails'
   `Calendar::Error`), with the Rails messages after it: `Google
   unreachable`, `Google answered 500`, `Google answered no JSON`. A token
-  response without an access or refresh token, and an answer of another
-  JSON shape, are `ErrGoogle` too. A database error, or a stored refresh
-  token that does not open with this key, is a plain error, not
-  `ErrGoogle`: callers that answer 503 for Google should still fail on it.
+  response without an access or refresh token, an answer of another
+  JSON shape and an inserted event without an id are `ErrGoogle` too, and
+  so is a stored refresh token that does not open with this key (root V6,
+  calendar:V6): the slot page shows its notice, a booking POST answers
+  503 and the notice job confirms without a Meet link, never a 500. A
+  database error is a plain error, not `ErrGoogle`.
+- Delete: a 404 or 410 means Google no longer has the event, which is
+  what the delete wanted, so it answers nil (root V6, calendar:V6).
 - Timeout: `http.Client.Timeout` of 2 s per request covers connect,
   write and read together, as Rails' one deadline does since rails
   calendar B2; a refresh
@@ -43,8 +47,8 @@ where neither said, and the places it reads Rails differently.
   nothing itself; the column name is the additional data. Stored as
   unpadded base64url of nonce, ciphertext and tag. Without the secret the
   key is random per process, as auth's: a credential stored by an earlier
-  process does not open, the calls answer an error and the owner connects
-  again (disconnect still deletes it, without a revoke).
+  process does not open, the calls answer `ErrGoogle` and the owner
+  connects again (disconnect still deletes it, without a revoke).
 - The `refresh_token` column comment is the Rails one, word for word
   ("Active Record Encryption ciphertext ..."), though the Go ciphertext is
   AES-GCM: root V12 compares schemas, comments included.

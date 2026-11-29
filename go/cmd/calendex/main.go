@@ -8,13 +8,9 @@ import (
 	"context"
 	"net/http"
 	"os"
-	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
 )
-
-// readTimeout bounds reading a request's header.
-const readTimeout = 5 * time.Second
 
 // exit ends the process; tests swap it to read the status main gives.
 var exit = os.Exit //nolint:gochecknoglobals // the one seam a test swaps to read main's status.
@@ -27,7 +23,10 @@ func main() {
 //
 //nolint:ireturn // an app.Stack, which app.Run serves.
 func stack(pool *pgxpool.Pool, n app.Nodes) app.Server {
-	return &http.Server{Handler: router(pool, n), ReadHeaderTimeout: readTimeout}
+	return &http.Server{
+		Handler: router(pool, n), ReadHeaderTimeout: web.ReadTimeout, ReadTimeout: web.ReadTimeout,
+		WriteTimeout: web.WriteTimeout, IdleTimeout: web.IdleTimeout,
+	}
 }
 
 // router is the shell with every node mounted on it, behind auth's gate.

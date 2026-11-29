@@ -9,20 +9,12 @@ import (
 	"calendex/internal/web/queries"
 	"context"
 	"errors"
-	"io/fs"
-	"mime"
 	"net"
 	"net/http"
-	"path"
-	"time"
 
 	"github.com/gofiber/fiber/v3"
 	recoverer "github.com/gofiber/fiber/v3/middleware/recover"
 )
-
-// readTimeout bounds reading a request, as chi's server bounds its
-// header; fasthttp's keep-alive idle wait defaults to it as well.
-const readTimeout = 5 * time.Second
 
 // Deps is what the stack mounts: the pool /up asks, the gate every
 // request passes and every node's table.
@@ -35,7 +27,8 @@ type Deps struct {
 // Config is the Fiber app's settings. Fiber's defaults stand but where
 // chi's routing differs (go V5, README): case-sensitive and strict
 // paths, no HEAD answered by a GET route, no default Content-Type, no
-// flash cookie scan, chi's 404 and 405, and a read timeout.
+// flash cookie scan, chi's 404 and 405, and chi's server's bounds on a
+// request (web.ReadTimeout and the rest; BodyLimit is Fiber's default).
 func Config() fiber.Config {
 	return fiber.Config{
 		StrictRouting:             true,
@@ -43,7 +36,10 @@ func Config() fiber.Config {
 		DisableHeadAutoRegister:   true,
 		DisableDefaultContentType: true,
 		DisableFlashMessages:      true,
-		ReadTimeout:               readTimeout,
+		ReadTimeout:               web.ReadTimeout,
+		WriteTimeout:              web.WriteTimeout,
+		IdleTimeout:               web.IdleTimeout,
+		BodyLimit:                 web.BodyLimit,
 		ErrorHandler:              errorHandler,
 	}
 }
@@ -60,7 +56,7 @@ func New(deps Deps) *fiber.App {
 	}
 
 	app.Get("/up", handle(web.Up(deps.DB)))
-	app.Get("/static/*", asset)
+	app.Get("/static/*", handle(web.Asset))
 	mount(app, deps.Tables)
 
 	return app
@@ -85,21 +81,6 @@ func errorHandler(c fiber.Ctx, err error) error {
 	default:
 		return write(c, web.Error(fe.Code, http.StatusText(fe.Code)))
 	}
-}
-
-// asset is GET /static/<name>: the vendored file with its type by
-// extension, or 404 as net/http's file server answers.
-func asset(c fiber.Ctx) error {
-	name := c.Params("*")
-
-	body, err := fs.ReadFile(web.Static(), "static/"+name)
-	if err != nil {
-		return fiber.ErrNotFound
-	}
-
-	c.Set(fiber.HeaderContentType, mime.TypeByExtension(path.Ext(name)))
-
-	return c.Send(body) //nolint:wrapcheck // Fiber's own error, for its error handler.
 }
 
 // Server is app as the server internal/app runs: it serves the listener

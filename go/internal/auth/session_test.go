@@ -7,9 +7,15 @@ import (
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 func testCodec() codec { return codec{key: Config{SecretKey: "test-secret"}.signingKey()} }
+
+// signedIn is an owner session signed in that long before noon.
+func signedIn(ago time.Duration) *session {
+	return &session{Owner: true, CSRF: tok, SignedIn: noon().Add(-ago).Unix()}
+}
 
 func withSession(ctx context.Context, s *session) context.Context {
 	return context.WithValue(ctx, sessionKey{}, s)
@@ -51,7 +57,7 @@ func TestCodecRefusesATamperedOrForeignCookie(t *testing.T) {
 func TestLoadStartsANewSessionWithACSRFToken(t *testing.T) {
 	t.Parallel()
 
-	s := testCodec().load("")
+	s := testCodec().load("", noon())
 	if s.Owner || len(s.CSRF) < 26 || !s.dirty {
 		t.Fatalf("load() with no cookie = %+v; want a new, unsaved session with a token", s)
 	}
@@ -60,7 +66,7 @@ func TestLoadStartsANewSessionWithACSRFToken(t *testing.T) {
 func TestLoadReplacesAForgedCookieWithANewSession(t *testing.T) {
 	t.Parallel()
 
-	s := testCodec().load("forged.value")
+	s := testCodec().load("forged.value", noon())
 	if s.Owner || s.CSRF == "" || !s.dirty {
 		t.Fatalf("load() with a forged cookie = %+v; want a new session", s)
 	}
@@ -69,9 +75,30 @@ func TestLoadReplacesAForgedCookieWithANewSession(t *testing.T) {
 func TestLoadKeepsAValidSessionUnchanged(t *testing.T) {
 	t.Parallel()
 
-	s := testCodec().load(testCodec().encode(&session{Owner: true, CSRF: tok}))
+	s := testCodec().load(testCodec().encode(signedIn(time.Hour)), noon())
 	if !s.Owner || s.CSRF != "tok" || s.dirty {
 		t.Fatalf("load() = %+v; want the cookie's session, nothing to write back", s)
+	}
+}
+
+// .:V11: the owner session ends 14 days after sign-in, the time the
+// signed cookie carries; one without it has ended.
+func TestLoadEndsAnOwnerSessionFourteenDaysAfterSignIn(t *testing.T) {
+	t.Parallel()
+
+	if s := testCodec().load(testCodec().encode(signedIn(SessionAge-time.Second)), noon()); !s.Owner {
+		t.Fatal("an owner session a second short of 14 days ended; want it on")
+	}
+
+	for name, old := range map[string]*session{
+		"14 days":      signedIn(SessionAge),
+		"no sign-in":   {Owner: true, CSRF: tok},
+		"30 days, too": signedIn(30 * 24 * time.Hour),
+	} {
+		s := testCodec().load(testCodec().encode(old), noon())
+		if s.Owner || s.CSRF == tok || !s.dirty {
+			t.Errorf("load(%s) = %+v; want a new session, written back", name, s)
+		}
 	}
 }
 
@@ -80,7 +107,7 @@ func TestLoadMovesTheFlashToThisRequestOnly(t *testing.T) {
 
 	value := testCodec().encode(&session{CSRF: tok, Flash: map[string]string{"notice": "hi"}})
 
-	s := testCodec().load(value)
+	s := testCodec().load(value, noon())
 	if s.flash["notice"] != "hi" || s.Flash != nil || !s.dirty {
 		t.Fatalf("load() = %+v; want the flash shown now and cleared from the cookie", s)
 	}
@@ -90,8 +117,19 @@ func TestCookieIsHttpOnlyLaxForTheWholeSite(t *testing.T) {
 	t.Parallel()
 
 	c := testCodec().cookie(&session{CSRF: "c"})
-	if c.Name != CookieName || c.Path != "/" || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.MaxAge != 0 {
-		t.Fatalf("cookie() = %+v; want %s, path /, HttpOnly, SameSite=Lax, browser session", c, CookieName)
+	if c.Name != CookieName || c.Path != "/" || !c.HttpOnly || c.SameSite != http.SameSiteLaxMode || c.MaxAge != 0 ||
+		c.Secure {
+		t.Fatalf("cookie() = %+v; want %s, path /, HttpOnly, SameSite=Lax, browser session, plain http", c, CookieName)
+	}
+}
+
+// .:V11: in production the cookie goes over HTTPS only.
+func TestTheProductionCookieIsSecure(t *testing.T) {
+	t.Parallel()
+
+	a := New(Config{SecretKey: "k", Production: true}, nil, nil)
+	if c := a.codec.cookie(&session{CSRF: "c"}); !c.Secure {
+		t.Fatalf("production cookie() = %+v; want Secure", c)
 	}
 }
 

@@ -62,6 +62,22 @@
 #   racy write that dropped followers in async tests.
 # - phoenix/lib/calendar/SPEC.md 670 -> 760 (757): V6 gone delete and
 #   malformed reply, V7 one credential row, B3-B5; B1, B2, V3-V5 trimmed.
+# RAISED 2026-11-29 (wave 28, root T19 in go): rules the review asked
+# for, old rows shortened first:
+# - go/internal/calendar/SPEC.md 610 -> 690 (680): V6, an unreadable
+#   credential or malformed reply is ErrGoogle, a gone event's delete is
+#   done; B2.
+# - go/internal/booking/SPEC.md 710 -> 870 (863): V6, listeners run in
+#   the change's transaction (root V8); V7, SEQUENCE from the locked row;
+#   V8, notices of one booking in turn; V9, no step redone; B4, B5.
+# - go/SPEC.md 980 -> 1100 (1088): V6, equal request bounds on chi and
+#   Fiber; B2, CALENDEX_ENV and secret length; B3, chi limits and
+#   /static/. go/internal/auth/SPEC.md 550 -> 590 (585): V4, the 14-day
+#   session and Secure cookie; B1.
+# - chains carrying go/SPEC.md rose by what it gained where they sat at
+#   their ceiling: go/internal/auth 4930 -> 4960 (4947),
+#   go/internal/booking 5090 -> 5130 (5122), go/internal/calendar
+#   4990 -> 5010 (5000).
 
 # Files
 SPEC.md                                  4300
@@ -69,12 +85,12 @@ analytics/SPEC.md                        1730
 bench/SPEC.md                            1040
 corpus/SPEC.md                           680
 fixtures/SPEC.md                         950
-go/SPEC.md                               980
+go/SPEC.md                               1100
 go/internal/SPEC.md                      550
-go/internal/auth/SPEC.md                 550
+go/internal/auth/SPEC.md                 590
 go/internal/availability/SPEC.md         640
-go/internal/booking/SPEC.md              710
-go/internal/calendar/SPEC.md             610
+go/internal/booking/SPEC.md              870
+go/internal/calendar/SPEC.md             690
 go/internal/mail/SPEC.md                 560
 go/internal/reminder/SPEC.md             490
 go/internal/slots/SPEC.md                550
@@ -107,10 +123,10 @@ corpus                                   4450
 fixtures                                 4450
 go                                       4420
 go/internal                              4650
-go/internal/auth                         4930
+go/internal/auth                         4960
 go/internal/availability                 5020
-go/internal/booking                      5090
-go/internal/calendar                     4990
+go/internal/booking                      5130
+go/internal/calendar                     5010
 go/internal/mail                         4940
 go/internal/reminder                     4870
 go/internal/slots                        4930
