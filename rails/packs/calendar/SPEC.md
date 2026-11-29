@@ -33,6 +33,7 @@ sib|rails/packs/reminder|24 h reminder scheduling & job
 V1: `state` checked per `.:V10`; mismatch → 400, ⊥ token stored.
 V2: expired access token → 1 refresh then retry; 2nd 401 → error, ⊥ loop.
 V3: timeout 2 s ∀ call (`.:V5`).
+V4: client ⊥ needs test gems (`rspec-integration`).
 
 ## §T TASKS
 
@@ -47,4 +48,4 @@ T2|x|free/busy & event client|V2,V3
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|`net/http` unrequired; WebMock loads it in specs ∴ specs green, real call to fake Google → NameError; caught by smoke run|-
+B1|2026-11-22|`net/http` unrequired; WebMock loads it in specs ∴ specs green, real call to fake Google → NameError; caught by smoke run|V4
