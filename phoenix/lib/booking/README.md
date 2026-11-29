@@ -33,9 +33,9 @@ what the Phoenix build had to choose where Rails did not already fix it.
   overlapping ranges can each wait on the other's uncommitted row in the
   exclusion check, and PostgreSQL aborts one with `40P01`: `Commit.run/2`
   runs that transaction again (3 tries, then taken), so a race answers
-  409, not 500 (B2; Rails maps only `ExclusionViolation`). Those waits
-  form cycles PostgreSQL breaks only after `deadlock_timeout` (1 s), so
-  the insert's and the move's transaction first run, for every UTC
+  409, not 500 (B2; Rails maps `Deadlocked` too since its booking B2).
+  Those waits form cycles PostgreSQL breaks only after `deadlock_timeout`
+  (1 s), so the insert's and the move's transaction first run, for every UTC
   calendar date d that the padded range `[start_at - buffer_before,
   end_at + buffer_after)` touches, ascending (a move: the old and the
   new range's dates together, each once), the same SQL as Rails and Go
@@ -49,7 +49,16 @@ what the Phoenix build had to choose where Rails did not already fix it.
   Overlapping writes then queue on a shared date; the retry stays. The
   in-process race no longer exhausts the test pool. Cancel is one
   `UPDATE ... WHERE cancelled_at IS NULL` (Rails: a row lock), so only
-  one of two concurrent cancels queues mail.
+  one of two concurrent cancels queues mail. A move first locks its row
+  only while active (`Bookings.lock_active/1`, `SELECT .. WHERE
+  cancelled_at IS NULL FOR UPDATE`; Ecto's update `filters` cannot say
+  `IS NULL`), so a booking cancelled
+  after the page's checks moves nothing and answers 303 `/b/:token`, as
+  Go's guarded `MoveBooking` (B5, V6; Rails would move it).
+- Digest: `token_sha256` is checked 64 lowercase hex and its unique
+  index declared (`unique_constraint`), as Rails validates (B6). `taken/1`
+  answers only the exclusion error with `:taken`; a duplicate digest is a
+  bug and raises.
 - Job: `Calendex.Booking.NoticeJob`, Oban queue `booking_notice` (limit
   3, as Rails' 3 job threads), args `%{"id", "kind", "sealed"}` (Rails'
   positional `(id, kind, sealed)`), `max_attempts: 5`, `backoff/1` 2, 4,

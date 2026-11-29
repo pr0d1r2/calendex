@@ -110,6 +110,24 @@ defmodule Calendex.Booking.BookerTest do
     test "refuses a start that is not ISO 8601", %{offering: offering, booking: booking, now: now} do
       assert Booker.reschedule(booking, offering, "soon", "t", now) == {:error, :start_at}
     end
+
+    test "moves nothing once cancelled after it was read (.:V9, booking:V6)", %{
+      offering: offering,
+      booking: booking,
+      now: now
+    } do
+      ref = attach(:rescheduled)
+      assert Bookings.cancel(booking, now)
+      later = DateTime.add(first(), 1, :hour)
+
+      assert Booker.reschedule(booking, offering, DateTime.to_iso8601(later), "t", now) ==
+               {:error, :cancelled}
+
+      assert %{start_at: start, sequence: 0} = Repo.get!(Record, booking.id)
+      assert start == booking.start_at
+      refute_enqueued(worker: NoticeJob, args: %{"kind" => "reschedule"})
+      refute_received {[:calendex, :booking, :rescheduled], ^ref, %{}, _meta}
+    end
   end
 
   # Root B8, booking B3: the insert's and the move's transaction first
@@ -178,7 +196,28 @@ defmodule Calendex.Booking.BookerTest do
 
       days = [first(), away]
       assert locked(sent) == Enum.map(days, &Date.to_iso8601(DateTime.to_date(&1)))
-      assert {"UPDATE \"bookings\"" <> _rest, _params} = Enum.at(sent, 2)
+      assert {"SELECT " <> _rest, _params} = Enum.at(sent, 2)
+      assert {"UPDATE \"bookings\"" <> _rest, _params} = Enum.at(sent, 3)
+    end
+
+    test "the booking and its notice job commit in one transaction (.:V6)", %{
+      offering: offering,
+      now: now
+    } do
+      sent = capture(fn -> {:ok, _token} = Booker.place(offering, request(), now) end)
+
+      statements =
+        sent
+        |> in_transaction()
+        |> Enum.map(fn {sql, _params} -> sql end)
+        |> Enum.take_while(&(&1 != "commit"))
+
+      assert Enum.any?(statements, &String.starts_with?(&1, "INSERT INTO \"bookings\""))
+
+      assert Enum.any?(
+               statements,
+               &String.starts_with?(&1, "INSERT INTO \"public\".\"oban_jobs\"")
+             )
     end
   end
 

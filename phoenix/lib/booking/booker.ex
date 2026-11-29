@@ -18,7 +18,7 @@ defmodule Calendex.Booking.Booker do
   alias Calendex.Booking.Request
 
   @typedoc "Why a booking or a move did not happen."
-  @type refusal :: :taken | :google
+  @type refusal :: :taken | :google | :cancelled
 
   @doc """
   Books the offering for the request: `{:ok, raw token}`, `{:invalid,
@@ -38,8 +38,10 @@ defmodule Calendex.Booking.Booker do
 
   @doc """
   Moves the booking to `start_at` (ISO 8601), its own slot counted free:
-  `:ok`, `{:error, :start_at}` (422), `{:error, :taken}` (409) or
-  `{:error, :google}` (503). Same length and buffers, SEQUENCE + 1 (.:V7).
+  `:ok`, `{:error, :start_at}` (422), `{:error, :taken}` (409),
+  `{:error, :google}` (503) or `{:error, :cancelled}` when it was
+  cancelled after it was read: nothing moves, no notice (303 `/b/:token`,
+  .:V9, booking:V6). Same length and buffers, SEQUENCE + 1 (.:V7).
   """
   @spec reschedule(Record.t(), Openings.offering(), term(), String.t(), DateTime.t()) ::
           :ok | {:error, refusal() | :start_at}
@@ -77,6 +79,13 @@ defmodule Calendex.Booking.Booker do
   end
 
   defp announce_cancel({:error, _reason}, _id), do: false
+
+  defp active(booking) do
+    case Bookings.lock_active(booking) do
+      true -> :ok
+      false -> {:error, :cancelled}
+    end
+  end
 
   defp check(request, offering) do
     case Request.check(request, offering.questions) do
@@ -125,7 +134,8 @@ defmodule Calendex.Booking.Booker do
     Commit.run(fn ->
       Bookings.lock_days(ranges)
 
-      with {:ok, moved} <- Record.move(booking, start_at),
+      with :ok <- active(booking),
+           {:ok, moved} <- Record.move(booking, start_at),
            {:ok, _job} <- Oban.insert(NoticeJob.job(moved.id, "reschedule", token)) do
         {:ok, moved}
       end

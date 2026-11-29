@@ -2,7 +2,7 @@ defmodule Calendex.Booking.Bookings do
   @moduledoc """
   The queries over the bookings table (`Calendex.Booking.Record`): by
   token or id, the padded ranges slots keep free (.:V2, .:V3), the
-  public and admin lists, and the one-shot cancel.
+  public and admin lists, the one-shot cancel and the move's guard.
   """
   import Ecto.Query
 
@@ -125,6 +125,20 @@ defmodule Calendex.Booking.Bookings do
     query = from(b in Record, where: b.id == ^id and is_nil(b.cancelled_at))
     {count, _rows} = Repo.update_all(query, set: [cancelled_at: now, updated_at: now])
     count == 1
+  end
+
+  @doc """
+  Locks the booking's row for this transaction only while it is active
+  (`SELECT .. WHERE cancelled_at IS NULL FOR UPDATE`): true, or false
+  when it was cancelled since it was read, so a move moves nothing
+  (.:V9, booking:V6). Go guards its `MoveBooking` UPDATE alike; Ecto's
+  update `filters` cannot say `IS NULL` (ecto_sql 3.14 binds the nil).
+  A racing cancel waits for the move's commit.
+  """
+  @spec lock_active(Record.t()) :: boolean()
+  def lock_active(%Record{id: id}) do
+    query = from(b in active(), where: b.id == ^id, lock: "FOR UPDATE", select: b.id)
+    Repo.one(query) == id
   end
 
   defp active, do: from(b in Record, where: is_nil(b.cancelled_at))

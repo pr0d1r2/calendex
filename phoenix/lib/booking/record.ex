@@ -5,7 +5,8 @@ defmodule Calendex.Booking.Record do
   (`Calendex.Booking.Minutes`). The exclusion constraint
   `bookings_no_overlap` refuses an active booking whose padded range
   overlaps another's (.:V2): `book/3` and `move/2` answer it as
-  `{:error, :taken}` (booking:V1), never a raise.
+  `{:error, :taken}` (booking:V1), never a raise. The token digest is
+  64 lowercase hex and unique (.:V9); a duplicate is a bug and raises.
   """
   use Ecto.Schema
 
@@ -85,7 +86,8 @@ defmodule Calendex.Booking.Record do
   @doc """
   Moves it to start at `start_at`, same length and buffers, SEQUENCE + 1
   (.:V7): `{:ok, record}`, or `{:error, :taken}` when the exclusion
-  constraint refused it.
+  constraint refused it. The caller first holds the row active
+  (`Bookings.lock_active/1`, .:V9).
   """
   @spec move(t(), DateTime.t()) :: {:ok, t()} | {:error, :taken}
   def move(%__MODULE__{} = booking, start_at) do
@@ -110,13 +112,22 @@ defmodule Calendex.Booking.Record do
     |> Repo.update!()
   end
 
-  defp checked(changeset) do
+  @doc """
+  The row's checks: required fields, lengths, the digest 64 hex (.:V9),
+  and the constraints PostgreSQL may answer with, the exclusion (.:V2)
+  and the digest's unique index (.:V9), as changeset errors.
+  """
+  @spec checked(Ecto.Changeset.t()) :: Ecto.Changeset.t()
+  def checked(changeset) do
     changeset
     |> validate_required([:event_type_id, :start_at, :end_at, :token_sha256 | @texts])
     |> validate_length(:name, max: 255)
     |> validate_length(:email, max: 255)
+    |> validate_length(:token_sha256, is: 64)
+    |> validate_format(:token_sha256, ~r/\A[0-9a-f]*\z/)
     |> validate_number(:sequence, greater_than_or_equal_to: 0)
     |> exclusion_constraint(:start_at, name: :bookings_no_overlap)
+    |> unique_constraint(:token_sha256, name: :index_bookings_on_token_sha256)
   end
 
   defp booked({:ok, booking}, token), do: {:ok, booking, token}
@@ -125,8 +136,13 @@ defmodule Calendex.Booking.Record do
   defp moved({:ok, booking}), do: {:ok, booking}
   defp moved({:error, changeset}), do: taken(changeset)
 
-  # The exclusion constraint's refusal is "taken"; anything else is a bug.
-  defp taken(changeset) do
+  @doc """
+  A refused write's answer: the exclusion constraint's refusal is
+  `{:error, :taken}`; anything else, a duplicate digest among it, is a
+  bug and raises `Ecto.InvalidChangesetError`.
+  """
+  @spec taken(Ecto.Changeset.t()) :: {:error, :taken}
+  def taken(changeset) do
     case changeset.errors do
       [start_at: {_message, [constraint: :exclusion, constraint_name: _name]}] ->
         {:error, :taken}
