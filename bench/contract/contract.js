@@ -91,6 +91,10 @@ function slots(week) {
   const utc = slotIds(slotPage(week, "UTC").body);
   check(res, {
     "GET /:slug?week&tz → 200": (r) => r.status === 200,
+    // The notice marks a page whose free/busy call failed (root V5); the
+    // fake answers here, so the page is whole. bench/slots.js counts a page
+    // with it as an error (bench B4).
+    "slot page has no #google-notice while Google answers": (r) => !/id="google-notice"/.test(r.body || ""),
     "slot page has slot buttons": () => ids.length > 0,
     "every slot inside Mon–Fri 09:00–17:00 Warsaw on 30 min grid": () =>
       ids.length > 0 && ids.every(inSeedAvailability),

@@ -23,7 +23,7 @@ sib|corpus|feature corpus ∀ build
 - C2: `seed.sql`: same data ∀ build DB (`.:V12`); contents `README.md`.
 - C3: 1 build running; ≥ 5 runs/scenario; median (min–max).
 - C4: `results/<date>/`: k6 JSON, machine, versions, server configs.
-- C5: p95 budget 200 ms (D20): peak = top step w/ p95 ≤ 200, errors ≤ 1 %, ≥ 95 % delivered, else fail.
+- C5: p95 budget 200 ms (D20): peak = top step w/ p95 ≤ 200, errors ≤ 1 % (non-200 \| `#google-notice`), ≥ 95 % delivered, else fail.
 - C6: slot ladder 25–6400 /s ×2 (owner 2026-11-22); peak at top step = lower bound; per step: k6, fake, server & foreign CPU, fake TIME_WAIT.
 - C7: fake 50 ms decides (`.:C17`); 0 ms supplementary, iff fake alone ⊥ limit.
 
@@ -62,3 +62,5 @@ id|date|cause|fix
 B1|2026-11-22|contract took newest owner mail, a notice ∴ Rails red|V1
 B2|2026-11-22|contract took connect's spent owner link (t − 1 s, 0 ms) ∴ Go red|V1
 B3|2026-11-29|bats CPU %: ps stub's clock ≠ sample's ∴ off when busy|C6
+B4|2026-11-29|status-only check could pass degraded pages (`.:V5`)|C5
+B5|2026-11-29|power sampled at run end only|V3

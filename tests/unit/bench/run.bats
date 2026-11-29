@@ -24,14 +24,14 @@ setup() {
   stub bundle "case \"\$*\" in
     'exec puma -C config/puma.rb') $serve ;;
     'exec puma --version') echo 'puma version 8.1.3' ;;
-    'exec rails runner'*) echo 'ruby 3.4.12|8.1.4|true|3' ;;
+    'exec rails runner'*) echo 'ruby 3.4.12|8.1.4|true|3|2' ;;
     'exec ruby'*) printf 1.7.2 ;;
     *) log ;;
   esac"
   stub mix 'log "$* MIX_ENV=$MIX_ENV"'
   stub calendex-rel "case \"\$1\" in
     start) $serve ;;
-    rpc) echo '1.19.7|28|1.8.17|1.2.15|3.14.0|2.24.2|1.15.0|4|4|4|[reminder: [limit: 3]]' ;;
+    rpc) echo '1.19.7|28|1.8.17|1.2.15|3.14.0|2.24.2|1.15.0|4|4|4|[reminder: [limit: 3]]|2000|[max_sessions: 1000, max_keep_alive_length: 0, keep_alive_timeout: 120000]' ;;
     *) log ;;
   esac"
   stub go "case \"\$1\" in
@@ -101,6 +101,7 @@ teardown() {
   grep -q '^| YJIT enabled | true (RUBY_YJIT_ENABLE=1) |$' "$BENCH_RESULTS/config-rails.md"
   grep -q '^| DB pool per process | 3 |$' "$BENCH_RESULTS/config-rails.md"
   grep -q '^| fake Google | `http://localhost:3110`, measured 50 ms' "$BENCH_RESULTS/config-rails.md"
+  grep -q '^| calendar HTTP client | Net::HTTP, a new connection per call; one 2 s deadline per request' "$BENCH_RESULTS/config-rails.md"
 }
 
 @test "phoenix: prod release, migrations before start" {
@@ -114,6 +115,7 @@ teardown() {
   [ "$seed" -lt "$start" ]
   grep -q '^| schedulers online | 4 of 4 (default) |$' "$BENCH_RESULTS/config-phoenix.md"
   grep -q '^| DB pool (Repo pool_size) | 4 |$' "$BENCH_RESULTS/config-phoenix.md"
+  grep -q '^| calendar HTTP client | :httpc profile :calendex_calendar, `\[max_sessions: 1000, max_keep_alive_length: 0, keep_alive_timeout: 120000\]`; timeout and connect_timeout 2000 ms per request |$' "$BENCH_RESULTS/config-phoenix.md"
 }
 
 @test "go: release build, goose, GOMAXPROCS and pool = cores" {
@@ -124,6 +126,7 @@ teardown() {
   grep -q 'GOMAXPROCS=4 DATABASE_URL=postgres://postgres@localhost:5432/calendex_bench_go?pool_max_conns=4 PORT=3103$' "$CALLS"
   grep -q '^| GOMAXPROCS | 4 |$' "$BENCH_RESULTS/config-go.md"
   grep -q '^| jackc/pgx/v5 | v5.13.0 |$' "$BENCH_RESULTS/config-go.md"
+  grep -q '^| calendar HTTP client | net/http, one Client per process: Timeout = 2 \* time.Second (whole request); transport.MaxIdleConns = 0 // no total cap; transport.MaxIdleConnsPerHost = math.MaxInt |$' "$BENCH_RESULTS/config-go.md"
 }
 
 @test "go-fiber: the Fiber binary on 3104, its own database, prefork off in the config" {

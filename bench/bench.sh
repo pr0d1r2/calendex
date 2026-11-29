@@ -116,6 +116,11 @@ fi
 
 say() { echo "bench: $*" >&2; }
 
+# The power source now, as pmset names it ("AC Power", "Battery Power").
+power() {
+  pmset -g batt 2>/dev/null | head -n 1 | sed "s/^Now drawing from //; s/'//g" | grep . || echo unknown
+}
+
 port_of() {
   case "$1" in
   rails) echo 3101 ;;
@@ -366,6 +371,9 @@ if [ "$summary_only" = 0 ]; then
   mkdir -p "$out"
   say "mode $([ "$smoke" = 1 ] && echo smoke || echo full), $runs run(s) per scenario, builds: $builds, scenarios: $scenarios, into ${out#"$root"/}"
   trap cleanup EXIT
+  # machine.md gives the power source at both ends of the run: one sample
+  # at the end missed an unplug in between (bench B5).
+  power_start=$(power)
   "$sh/fake-google.sh" start "$latency"
   "$sh/contamination.sh" sample "$out" &
   contam=$!
@@ -420,7 +428,7 @@ if [ "$summary_only" = 0 ]; then
     echo "| cores | $(sysctl -n hw.ncpu 2>/dev/null || nproc) ($(sysctl -n hw.perflevel0.physicalcpu 2>/dev/null || echo '?') performance, $(sysctl -n hw.perflevel1.physicalcpu 2>/dev/null || echo '?') efficiency) |"
     echo "| RAM | $(($(sysctl -n hw.memsize 2>/dev/null || echo 0) / 1073741824)) GiB |"
     echo "| OS | $(sw_vers -productName 2>/dev/null || uname -s) $(sw_vers -productVersion 2>/dev/null || uname -r) ($(uname -r)) |"
-    echo "| power | $(pmset -g batt 2>/dev/null | head -n 1 | sed "s/^Now drawing from //; s/'//g" || echo unknown) |"
+    echo "| power | start: $power_start; end: $(power) |"
     echo "| load generator | k6 on the same machine as the server, PostgreSQL, Mailpit and the fake Google |"
   } >"$out/machine.md"
 

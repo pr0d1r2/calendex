@@ -25,10 +25,12 @@
 #   per call; B1 shortened.
 # - phoenix/lib/calendar/SPEC.md 610 -> 670 (659): V5 and B2, httpc
 #   max_sessions; V4 and B1 shortened.
+# - bench/SPEC.md 940 -> 1000 (994): B4 status-only slot check, B5 power
+#   sampled at the end only, C5 names the degraded page.
 
 # Files
 SPEC.md                                  4040
-bench/SPEC.md                            940
+bench/SPEC.md                            1000
 corpus/SPEC.md                           680
 fixtures/SPEC.md                         950
 go/SPEC.md                               960
