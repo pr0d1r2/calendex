@@ -10,7 +10,7 @@ rel|path|lens
 up|.|-
 self|analytics|side research: booking analytics in SQL, Go, PySpark, Spark Connect
 sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
-sib|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
+sib|scripts|gate: .pklith, hk.pkl, pkl/, tests/, name guard, effort recorder
 sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
 sib|bench|k6 scripts, shared contract suite, seed data, results & effort log
 sib|rails|rails build: Rails 8, Hotwire, Solid Queue

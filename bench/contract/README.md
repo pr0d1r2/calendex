@@ -26,7 +26,11 @@ The build's database must hold, before the run:
 - weekly availability Monday to Friday, 09:00 to 17:00, `Europe/Warsaw`
   (`CALENDEX_TIME_ZONE=Europe/Warsaw`);
 - no date overrides and no bookings in the week the suite uses, the Monday
-  of the week after next, and a fake Google that reports that week free;
+  of the week after next. The fake Google's busy times (`freebusy.json`,
+  the same every week) only take slots off the page; the suite books
+  slots the page shows. A seed loaded before Monday 00:00 Warsaw and a
+  suite run after it disagree on the week (`bench/bench.sh` stops such a
+  build, bench B14);
 - `CALENDEX_OWNER_EMAIL` equal to the suite's `OWNER_EMAIL`
   (default `owner@example.com`).
 

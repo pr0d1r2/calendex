@@ -8,7 +8,7 @@ gate this repo refuses on: hk steps rendered by pklith from `.pklith`; name guar
 
 rel|path|lens
 up|.|-
-self|scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder
+self|scripts|gate: .pklith, hk.pkl, pkl/, tests/, name guard, effort recorder
 sib|nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose
 sib|fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`
 sib|bench|k6 scripts, shared contract suite, seed data, results & effort log

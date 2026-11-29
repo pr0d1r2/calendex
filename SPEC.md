@@ -8,7 +8,7 @@
 
 dir|owns|⊥owns|tokens
 nix|flake, dev shell, pinned toolchains, local services (PostgreSQL, Mailpit, fake Google) via process-compose|gate config (`scripts`), app code (`rails`, `phoenix`, `go`)|-
-scripts|gate: `.pklith`, rendered `hk.pkl`, name guard, mirror-test checks, effort recorder|toolchains (`nix`), app code|-
+scripts|gate: .pklith, hk.pkl, pkl/, tests/, name guard, effort recorder|toolchains (`nix`), app code|-
 fixtures|fake Google server (Rust) & forged JSON in `fixtures/google/`|app code, bench scripts|-
 bench|k6 scripts, shared contract suite, seed data, results & effort log|app code, services (`nix`)|-
 rails|rails build: Rails 8, Hotwire, Solid Queue|product law (root), other builds|-
@@ -114,7 +114,7 @@ T15|x|cross-language learnings → `bench/parity.md` after each build's waves; p
 T16|x|2nd Go web stack: Fiber, shared core, contract green on go-fiber (owner, 2026-11-22)|C1,V1
 T17|x|corpus findings (`corpus/README.md`): V6 txn, V9 cancel & digest, V11 403 & key, stale docs|V6,V9,V11
 T18|~|`analytics`: same booking analytics by SQL, Go, PySpark, Go + Spark Connect; owner learns Spark & Go (owner, 2026-11-22)|V12,C14
-T19|.|review findings 2026-11-29: V5 per request, V6 notice order & retries, V7 SEQUENCE, V8 reminder in txn, V11 session age|V5,V6,V7,V8,V11
+T19|x|review findings 2026-11-29: V5 per request, V6 notice order & retries, V7 SEQUENCE, V8 reminder in txn, V11 session age|V5,V6,V7,V8,V11
 
 ## §B BUGS
 

@@ -7,7 +7,7 @@ words: `equivalent` (a different tool with the same intent), `partial`
 (part of the intent), `n/a` (the build has nothing the technique applies
 to, with the reason).
 
-Filled for every build after the wave-14 bench (bench:T12, T15). Rows
+Filled for every build after the wave-14 bench (root T12, T15). Rows
 marked † come from `bench/learnings.md`: test and check techniques one
 build's waves used that another lacks.
 
