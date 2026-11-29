@@ -128,6 +128,20 @@ module Booking
       reload && moved
     end
 
+    # Keeps the event the NoticeJob inserted, under the row lock, while
+    # the booking is active (.:V6): whether it did. A booking cancelled
+    # meanwhile keeps none; its event is the job's to delete.
+    def hold_event(event)
+      with_lock do
+        next false if cancelled?
+
+        update!(google_event_id: event.id, meet_url: event.meet_url)
+      end
+    end
+
+    # Forgets the deleted event's id (.:V6): a cancelled booking holds none.
+    def drop_event = update!(google_event_id: nil)
+
     # Queues the NoticeJob of that kind, the raw token sealed (.:V9), in
     # the caller's transaction: self.
     def queue_notice(kind, token)

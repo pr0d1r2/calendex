@@ -22,6 +22,11 @@ require_relative '../support/ical_reader'
       end
     end
 
+    it 'sends only to the recipients named, in order (.:V6: a retry resends none)' do
+      described_class.deliver(:confirmation, build(:mailing_booking), to: %i[owner])
+      expect(deliveries.map(&:to)).to(eq([['owner@example.com']]))
+    end
+
     it 'refuses an unknown kind' do
       expect { described_class.deliver(:invoice, build(:mailing_booking)) }
         .to(raise_error(::ArgumentError, /invoice/))

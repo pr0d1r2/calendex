@@ -101,14 +101,38 @@ serve the same booker pages and hold the same rows.
   none. Solid Queue has no `connects_to` here: its rows go through the
   app's own connection, and `enqueue_after_transaction_commit` is off. It
   runs
-  the calendar call, then `Mailing.deliver(kind, ...)`:
-  confirmation inserts the event and stores its id and Meet link;
-  reschedule updates the event, cancel deletes it, each only when an event
-  id is stored. A confirmation for a booking cancelled before the job ran
-  sends nothing.
-- `Calendar::Error` retries: 5 attempts in all, waiting `2^n` seconds
-  after attempt `n` (2, 4, 8, 16). After the fifth failure the mail is
-  sent anyway without a Meet link; the owner's copy says so (root V6).
+  the calendar call, then `Mailing.deliver(kind, ...)` to the booker, then
+  to the owner. Each step reads the booking as it stands when the job runs
+  (root V6):
+  - confirmation inserts the event of an active booking that has no event
+    id yet, then stores its id and Meet link under the row lock while the
+    booking is still active (`Booking#hold_event`); a booking cancelled
+    while the insert was in flight stores nothing, and the job deletes the
+    event it just made. A confirmation for a cancelled booking sends
+    nothing.
+  - reschedule moves the stored event to the booking's current time; for
+    a cancelled booking it does nothing and mails nothing, leaving the
+    event to the cancel job.
+  - cancel deletes the stored event and then clears `google_event_id`: the
+    id is kept only while the booking is active. Google answering `404` or
+    `410` means the event is gone already, which counts as deleted.
+- One booking's notice jobs run one at a time: `limits_concurrency to: 1,
+  key: "booking-notice-<id>"` (Solid Queue semaphores, in the same
+  database; a spec queues two jobs on Solid Queue and sees the second
+  blocked). Jobs of different bookings run side by side.
+- `Calendar::Error`, a malformed Google reply included, retries: 5
+  attempts in all, waiting `2^n` seconds after attempt `n` (2, 4, 8, 16).
+  After the fifth failure the mail is sent anyway without a Meet link; the
+  owner's copy says so (root V6). An SMTP failure (`Mailing::FAILURES`)
+  retries on the same schedule.
+- A retry repeats no step already done (root V6): the job's serialized
+  data (`notice_state`) carries the steps it finished (`calendar`,
+  `booker`, `owner`) and the id of an event still to delete, so an SMTP
+  failure on the owner's copy after the insert neither inserts again nor
+  mails the booker twice. The stored event id guards a confirmation run
+  twice too. The fake Google cannot take a client-chosen event id (it
+  derives the id from the request body and owns the `id` field), so the
+  guard is the stored id, not an idempotent insert answered `409`.
 - The raw token reaches the booker's mail without being stored: the
   request encrypts it (Rails `MessageEncryptor`, key derived from
   `CALENDEX_SECRET_KEY`) into the job argument, and the job decrypts it to
