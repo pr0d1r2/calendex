@@ -6,6 +6,13 @@ core at a deciding step). One event outside the bench was classed as
 desktop and is reported here by hand: the nix garbage collection in
 `machine.md`, which touched no deciding step.
 
+With bench B6's classification (`nix-*` is foreign), that collection
+would count as about 0.7 foreign cores in Phoenix's 50 ms run 2 at
+25–100/s. Its 50/s step feeds the slot p95 ratio, so strictly it meets
+the rerun rule. It was not rerun: the run's p95 (59.6 ms) lies inside
+the other four runs' range, the median is 59.3 ms with or without it,
+and the ratio it feeds (1.14) decides nothing.
+
 Method as in `../2026-11-29/contamination.md`: `bench/contamination.sh`
 samples every 5 s, and `<phase>/contamination.tsv` joins the samples on
 each phase's `times.tsv`.

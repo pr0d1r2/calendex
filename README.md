@@ -41,9 +41,9 @@ clean runs of 2026-11-29 and 2026-11-29:
 All three challengers replace Rails. The slot-page peak is the decisive
 win. The race win (50 people booking one slot at once) clears the bar
 but sits close to it for Phoenix. No build wins on booking latency
-alone. Both Go stacks are bound by the machine at 6400/s (k6 shares
-it), so their real peaks are higher. Fiber matches chi on latency and
-uses 9–11 % less CPU at the top steps.
+alone. Both Go stacks pass 6400/s and fail 12800/s, where the whole
+machine (k6 included) runs out of cores, so their real peaks are higher.
+Fiber matches chi on latency and uses 9–11 % less CPU at the top steps.
 
 Read more:
 
@@ -83,7 +83,7 @@ process-compose up               # PostgreSQL, Mailpit, fake Google
 nix develop -c hk check --all    # the full gate: every build's tests and linters
 bench/run.sh <build>             # start one build as the bench runs it
 bench/run-contract.sh <build>    # run the contract suite against it
-bench/stop.sh                    # stop it
+bench/stop.sh <build>            # stop it
 ```
 
 Enter the dev shell from the repository root only: entering it from a
