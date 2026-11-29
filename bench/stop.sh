@@ -1,8 +1,12 @@
 #!/usr/bin/env bash
 # Stops the build bench/run.sh started (bench:T2, bench:C3): TERM to the
-# pid it recorded, then KILL if the server has not exited after
-# BENCH_STOP_TIMEOUT seconds (default 30). Only that pid is signalled;
-# a server this script did not start is left alone.
+# process group of the pid it recorded (bench/run.sh starts the server as
+# its group's leader), then KILL to the group if any member is still up
+# after BENCH_STOP_TIMEOUT seconds (default 30). The whole group, not the
+# pid alone: Puma's workers and Solid Queue's processes outlived their
+# master and loaded the next build (bench B10). A pid that leads no group
+# (a server started before that) is signalled alone. A server this script
+# did not start is left alone.
 #
 # usage: bench/stop.sh rails|phoenix|go|go-fiber
 #
@@ -34,12 +38,16 @@ if ! kill -0 "$pid" 2>/dev/null; then
   exit 0
 fi
 
-kill -TERM "$pid"
+# The group when the pid leads one, else the pid.
+target=$pid
+[ "$(ps -o pgid= -p "$pid" | tr -d ' ')" != "$pid" ] || target=-$pid
+
+kill -TERM -- "$target" 2>/dev/null || true
 waited=0
-while kill -0 "$pid" 2>/dev/null; do
+while kill -0 -- "$target" 2>/dev/null; do
   if [ "$waited" -ge "$timeout" ]; then
-    echo "stop: $build: pid $pid still up after ${timeout}s; KILL" >&2
-    kill -KILL "$pid" 2>/dev/null || true
+    echo "stop: $build: pid $pid or its group still up after ${timeout}s; KILL" >&2
+    kill -KILL -- "$target" 2>/dev/null || true
     break
   fi
   sleep 1

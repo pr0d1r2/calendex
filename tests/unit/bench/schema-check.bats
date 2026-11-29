@@ -66,6 +66,13 @@ setup() {
   [[ "$output" == *"go migration failed"* ]]
 }
 
+@test "one build alone is refused with usage: it compares with nothing (bench B12)" {
+  run bash "$script" go
+  [ "$status" -eq 2 ]
+  [[ "$output" == usage:* ]]
+  [ ! -s "$CALLS" ]
+}
+
 @test "unknown build is refused with usage" {
   run bash "$script" rails django
   [ "$status" -eq 2 ]

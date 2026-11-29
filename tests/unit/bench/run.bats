@@ -164,3 +164,10 @@ teardown() {
   [[ "$output" == *"bench/stop.sh rails"* ]]
   [ ! -f "$BENCH_RESULTS/config-rails.md" ]
 }
+
+@test "the server leads its own process group, so bench/stop.sh can signal all of it (bench B10)" {
+  run bash "$script" go
+  [ "$status" -eq 0 ]
+  pid=$(cat "$BENCH_TMP/go.pid")
+  [ "$(ps -o pgid= -p "$pid" | tr -d ' ')" = "$pid" ]
+}

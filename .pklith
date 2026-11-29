@@ -197,6 +197,10 @@ analytics-go-test|test|-|analytics/go/**/*.go, analytics/go/**/*.sql, analytics/
 ## rules
 id|kind|select|target|except
 unit-test|exists|**/*.sh|tests/unit/{dir}/{stem}.bats|tests/**
+# bench helper modules run under k6 in tests/unit/bench (bench B13). The k6
+# scenarios and the contract suite (bench/contract/) need a running build:
+# bench.sh --smoke and bench/run-contract.sh run them.
+bench-js-test|exists|bench/*.js|tests/unit/bench/{stem}.bats|bench/booking.js, bench/slots.js, bench/race.js, bench/liveview_join.js, bench/connect_calendar.js, bench/fake_google.js, bench/contract/**
 # rails mirror specs, both ways (rails V3): app shell, lib, then each pack.
 rails-app-spec|exists|rails/app/**/*.rb|rails/spec/{dir\|strip:rails/app}/{stem}_spec.rb|-
 rails-app-orphan|orphan|rails/spec/**/*_spec.rb|rails/app/{dir\|strip:rails/spec}/{stem\|chop:_spec}.rb|rails/spec/lib/**, rails/**/*.erb_spec.rb
