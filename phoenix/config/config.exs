@@ -17,10 +17,15 @@ config :calendex, CalendexWeb.Endpoint,
 
 # Oban on the same PostgreSQL (phoenix C4). Each worker gets its own queue,
 # added here with the worker; 3 runs at once, as Rails' 3 job threads.
+# Lifeline frees a job left executing by a crash after 5 min (a notice job
+# runs seconds; one stuck would hold its booking's later notice jobs back
+# for good, booking Turn); Pruner drops finished jobs after a day.
 config :calendex, Oban,
   engine: Oban.Engines.Basic,
   repo: Calendex.Repo,
-  queues: [auth_magic_link: 3, booking_notice: 3, reminder: 3]
+  queues: [auth_magic_link: 3, booking_notice: 3, reminder: 3],
+  lifeline: [rescue_after: {5, :minutes}],
+  pruner: [max_age: {1, :day}]
 
 # Mail over SMTP (root C7); Calendex.Mail passes the relay read from
 # SMTP_URL (config/runtime.exs) on every delivery. gen_smtp settles TLS and

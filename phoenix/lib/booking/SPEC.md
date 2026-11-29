@@ -23,6 +23,7 @@ sib|phoenix/lib/reminder|24 h reminder scheduling & job
 - http: `/`, `/:slug`, `/:slug/bookings`, `/b/:token` + cancel, reschedule, `/admin` (`.:§I`).
 - table: `bookings` (`priv/repo/structure.sql`) + `.:V2` exclusion.
 - job: insert event then confirm (`.:V6`).
+- fn: `follow/2`: changes, in write's txn (`.:V8`).
 
 ## §V INVARIANTS
 
@@ -33,6 +34,9 @@ V4: token after start → 410 (`.:V9`).
 V5: confirmation retry ⊥ 2nd event (Go parity).
 V6: cancelled ⊥ moved, even mid-request → 303 (`.:V9`).
 V7: digest 64 hex, unique (`.:V9`).
+V8: 1 notice job per booking at a time; event id kept only if active, else deleted; retry ⊥ redoes done step (`.:V6`).
+V9: move: SEQUENCE + 1 of locked row (`.:V7`).
+V10: change announced in its txn; follower error → rollback (`.:V8`).
 
 ## §T TASKS
 
@@ -42,8 +46,8 @@ V7: digest 64 hex, unique (`.:V9`).
 
 id|status|task|cites
 T1|x|slot page & booking POST|V1,V2
-T2|x|event-insert job & confirmation|V3
-T3|x|cancel & reschedule|V4
+T2|x|event-insert job & confirmation|V3,V8,V10
+T3|x|cancel & reschedule|V4,V9
 T4|x|admin bookings list|-
 
 ## §B BUGS
@@ -55,3 +59,6 @@ B3|2026-11-22|root B8|day locks
 B4|2026-11-29|mail error → rerun → 2nd event|skip if event id (V5)
 B5|2026-11-29|move by id ∴ cancelled moved|lock row if active (V6)
 B6|2026-11-29|digest only required|length, hex, unique (V7)
+B7|2026-11-29|SEQUENCE from stale read|V9
+B8|2026-11-29|cancel job raced insert ∴ event kept|V8
+B9|2026-11-29|reminder after commit; error logged, lost|V10

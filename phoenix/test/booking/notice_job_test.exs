@@ -9,6 +9,7 @@ defmodule Calendex.Booking.NoticeJobTest do
   alias Calendex.Booking.Record
   alias Calendex.Booking.Token
   alias Calendex.Calendar.Google
+  alias Ecto.Adapters.SQL.Sandbox
 
   @events "/calendar/v3/calendars/primary/events"
 
@@ -16,9 +17,19 @@ defmodule Calendex.Booking.NoticeJobTest do
     %{booking: book(seed(), first())}
   end
 
-  defp run(booking, kind, attempt \\ 1) do
+  defp run(booking, kind, attempt \\ 1, meta \\ %{}) do
     args = %{"id" => booking.id, "kind" => kind, "sealed" => Token.seal("raw-token")}
-    perform_job(NoticeJob, args, attempt: attempt)
+    perform_job(NoticeJob, args, attempt: attempt, meta: meta)
+  end
+
+  # The job as Oban stores it, so it carries its id, fetched for its first attempt.
+  defp queued(booking, kind) do
+    {:ok, job} =
+      booking.id
+      |> NoticeJob.job(kind, "raw-token")
+      |> Oban.insert()
+
+    %{Repo.get!(Oban.Job, job.id) | attempt: 1, attempted_at: DateTime.utc_now()}
   end
 
   # The text bodies of every mail sent so far, in order.
@@ -72,6 +83,39 @@ defmodule Calendex.Booking.NoticeJobTest do
     assert bodies() == []
   end
 
+  # A cancel's job ran beside the confirmation's insert still in flight
+  # (booking B8): one at a time now, in the order queued (.:V6).
+  test "waits while an earlier notice job of its booking is unfinished (.:V6)", %{
+    booking: booking
+  } do
+    confirmation = queued(booking, "confirmation")
+    cancel = queued(booking, "cancel")
+    assert perform_job(cancel) == {:snooze, 1}
+    assert bodies() == []
+    assert perform_job(confirmation) == :ok
+
+    finished = from(j in Oban.Job, where: j.id == ^confirmation.id)
+    Repo.update_all(finished, set: [state: "completed"])
+
+    assert perform_job(cancel) == :ok
+    assert length(bodies()) == 4
+  end
+
+  test "a retry repeats no step done: the calendar synced, it only mails (.:V6)", %{
+    booking: booking
+  } do
+    Bookings.keep_event(booking, "ev1", nil)
+    assert run(booking, "reschedule", 2, %{"synced" => true}) == :ok
+    assert length(bodies()) == 2
+  end
+
+  test "a retried move of a booking cancelled since mails nothing: the cancel's mail follows",
+       %{booking: booking} do
+    Bookings.cancel(booking, DateTime.utc_now())
+    assert run(booking, "reschedule", 2, %{"synced" => true}) == :ok
+    assert bodies() == []
+  end
+
   describe "with a connected calendar" do
     setup do
       %{bypass: connect()}
@@ -122,21 +166,114 @@ defmodule Calendex.Booking.NoticeJobTest do
       assert owner =~ "No Google Meet link"
     end
 
+    # booking B8: the insert answered after the booker cancelled; its id
+    # was kept on a cancelled booking and the event stayed (.:V6).
+    test "deletes the event of a booking cancelled while it was inserted, mailing nothing", %{
+      booking: booking,
+      bypass: bypass
+    } do
+      test = self()
+
+      Bypass.expect_once(bypass, "POST", @events, fn conn ->
+        Sandbox.allow(Repo, test, self())
+        assert Bookings.cancel(booking, DateTime.utc_now())
+        Google.reply(conn, "event")
+      end)
+
+      Bypass.expect_once(
+        bypass,
+        "DELETE",
+        @events <> "/fakeevent0000000000000000",
+        &Plug.Conn.resp(&1, 204, "")
+      )
+
+      assert run(booking, "confirmation") == :ok
+      assert %{google_event_id: nil} = Repo.get!(Record, booking.id)
+      assert bodies() == []
+    end
+
+    test "keeps the event an earlier attempt inserted, inserting none again (.:V6)", %{
+      booking: booking
+    } do
+      inserted = %{"event" => %{"id" => "ev9", "meet" => "https://meet.example/9"}}
+      assert run(booking, "confirmation", 2, inserted) == :ok
+      assert %{google_event_id: "ev9"} = Repo.get!(Record, booking.id)
+      assert hd(bodies()) =~ "https://meet.example/9"
+    end
+
+    test "deletes the event an earlier attempt inserted once the booking is cancelled", %{
+      booking: booking,
+      bypass: bypass
+    } do
+      Bookings.cancel(booking, DateTime.utc_now())
+      Bypass.expect_once(bypass, "DELETE", @events <> "/ev9", &Plug.Conn.resp(&1, 204, ""))
+      assert run(booking, "confirmation", 2, %{"event" => %{"id" => "ev9"}}) == :ok
+      assert bodies() == []
+    end
+
+    test "retries a failed delete of that event", %{booking: booking, bypass: bypass} do
+      Bookings.cancel(booking, DateTime.utc_now())
+      Bypass.expect_once(bypass, "DELETE", @events <> "/ev9", &Google.reply(&1, "error-500", 500))
+      assert {:error, _error} = run(booking, "confirmation", 2, %{"event" => %{"id" => "ev9"}})
+    end
+
+    test "keeps the inserted event on the stored job before anything else", %{
+      booking: booking,
+      bypass: bypass
+    } do
+      Bypass.expect_once(bypass, "POST", @events, &Google.reply(&1, "event"))
+      job = queued(booking, "confirmation")
+      assert perform_job(job) == :ok
+
+      assert %{"synced" => true, "event" => %{"id" => "fakeevent0000000000000000"}} =
+               Repo.get!(Oban.Job, job.id).meta
+    end
+
+    test "retries a malformed insert reply, then confirms without a Meet link (.:V6)", %{
+      booking: booking,
+      bypass: bypass
+    } do
+      Bypass.expect(bypass, "POST", @events, &Plug.Conn.resp(&1, 200, "{}"))
+      assert {:error, %Calendex.Calendar.Error{}} = run(booking, "confirmation")
+      assert run(booking, "confirmation", 5) == :ok
+      assert [_booker, owner] = bodies()
+      assert owner =~ "No Google Meet link"
+    end
+
+    test "skips the move of a booking cancelled before it ran, mailing nothing (.:V6)", %{
+      booking: booking
+    } do
+      Bookings.keep_event(booking, "ev1", nil)
+      Bookings.cancel(booking, DateTime.utc_now())
+      assert run(booking, "reschedule") == :ok
+      assert bodies() == []
+    end
+
+    test "takes a gone event's delete as done, then mails the cancel (.:V6)", %{
+      booking: booking,
+      bypass: bypass
+    } do
+      Bookings.keep_event(booking, "ev1", nil)
+      Bypass.expect_once(bypass, "DELETE", @events <> "/ev1", &Plug.Conn.resp(&1, 404, ""))
+      assert run(booking, "cancel") == :ok
+      assert length(bodies()) == 2
+    end
+
     test "moves the inserted event on reschedule (.:V7)", %{booking: booking, bypass: bypass} do
-      Record.put_event(booking, "ev1", nil)
+      Bookings.keep_event(booking, "ev1", nil)
       Bypass.expect_once(bypass, "PATCH", @events <> "/ev1", &Google.reply(&1, "event"))
       assert run(booking, "reschedule") == :ok
       assert length(bodies()) == 2
     end
 
     test "retries a failed move", %{booking: booking, bypass: bypass} do
-      Record.put_event(booking, "ev1", nil)
+      Bookings.keep_event(booking, "ev1", nil)
       Bypass.expect_once(bypass, "PATCH", @events <> "/ev1", &Google.reply(&1, "error-500", 500))
       assert {:error, _error} = run(booking, "reschedule")
     end
 
     test "deletes the inserted event on cancel (.:V7)", %{booking: booking, bypass: bypass} do
-      Record.put_event(booking, "ev1", nil)
+      Bookings.keep_event(booking, "ev1", nil)
       Bypass.expect_once(bypass, "DELETE", @events <> "/ev1", &Plug.Conn.resp(&1, 204, ""))
       assert run(booking, "cancel") == :ok
       assert length(bodies()) == 2

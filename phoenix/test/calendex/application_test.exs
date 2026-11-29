@@ -11,6 +11,16 @@ defmodule Calendex.ApplicationTest do
     assert CalendexWeb.Endpoint in ids
   end
 
+  # A job stuck executing after a crash would hold its booking's later
+  # notice jobs back for good (booking Turn, .:V6); finished jobs pile up.
+  test "configures Oban's Lifeline and Pruner (phoenix C4)" do
+    oban = Application.fetch_env!(:calendex, Oban)
+    assert oban[:lifeline] == [rescue_after: {5, :minutes}]
+    assert oban[:pruner] == [max_age: {1, :day}]
+    started = Keyword.delete(oban, :testing)
+    assert Oban.Config.validate(started) == :ok
+  end
+
   test "hands a configuration change to the endpoint" do
     assert Calendex.Application.config_change([], [], []) == :ok
   end

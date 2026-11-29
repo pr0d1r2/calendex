@@ -86,8 +86,9 @@ defmodule Calendex.Booking.Record do
   @doc """
   Moves it to start at `start_at`, same length and buffers, SEQUENCE + 1
   (.:V7): `{:ok, record}`, or `{:error, :taken}` when the exclusion
-  constraint refused it. The caller first holds the row active
-  (`Bookings.lock_active/1`, .:V9).
+  constraint refused it. The caller passes the row
+  `Bookings.lock_active/1` locked (.:V9), so SEQUENCE + 1 is the locked
+  row's, never a stale read's (.:V7).
   """
   @spec move(t(), DateTime.t()) :: {:ok, t()} | {:error, :taken}
   def move(%__MODULE__{} = booking, start_at) do
@@ -102,14 +103,6 @@ defmodule Calendex.Booking.Record do
     |> checked()
     |> Repo.update()
     |> moved()
-  end
-
-  @doc "Keeps the calendar event's id and Meet link (.:V6)."
-  @spec put_event(t(), String.t() | nil, String.t() | nil) :: t()
-  def put_event(%__MODULE__{} = booking, event_id, meet_url) do
-    booking
-    |> change(google_event_id: event_id, meet_url: meet_url)
-    |> Repo.update!()
   end
 
   @doc """

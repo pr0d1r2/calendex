@@ -5,8 +5,9 @@ defmodule Calendex.Booking.Booker do
   then commits the row and its `NoticeJob` in one transaction, so the
   booking commits first and the calendar call and mail follow it (.:V6);
   the exclusion constraint settles a race between two such checks
-  (booking:V1, .:V2). Each change is announced after the commit
-  (`Calendex.Booking.Events`). `now` is the caller's.
+  (booking:V1, .:V2). Each change is announced inside that transaction
+  (`Calendex.Booking.Events`), so what a follower queues, reminder's job,
+  commits with it (.:V8). `now` is the caller's.
   """
 
   alias Calendex.Booking.Bookings
@@ -29,10 +30,8 @@ defmodule Calendex.Booking.Booker do
           {:ok, String.t()} | {:invalid, [String.t()]} | {:error, refusal()}
   def place(offering, %Request{} = request, now) do
     with {:ok, %{start_at: start_at, fields: fields}} <- check(request, offering),
-         :ok <- free(%Openings{offering: offering, zone: fields.tz, now: now}, start_at),
-         {:ok, {booking, token}} <- book(offering, start_at, fields) do
-      Events.announce(:booked, booking.id)
-      {:ok, token}
+         :ok <- free(%Openings{offering: offering, zone: fields.tz, now: now}, start_at) do
+      book(offering, start_at, fields)
     end
   end
 
@@ -50,8 +49,8 @@ defmodule Calendex.Booking.Booker do
 
     with {:ok, start_at} <- start_time(start_param),
          :ok <- free(openings, start_at),
-         {:ok, moved} <- move(booking, start_at, token) do
-      Events.announce(:rescheduled, moved.id)
+         {:ok, _moved} <- move(booking, start_at, token) do
+      :ok
     end
   end
 
@@ -64,26 +63,23 @@ defmodule Calendex.Booking.Booker do
   def cancel(%Record{} = booking, token, now) do
     result =
       Commit.run(fn ->
-        case Bookings.cancel(booking, now) do
-          true -> Oban.insert(NoticeJob.job(booking.id, "cancel", token))
+        with true <- Bookings.cancel(booking, now),
+             {:ok, job} <- Oban.insert(NoticeJob.job(booking.id, "cancel", token)),
+             :ok <- Events.announce(:cancelled, booking.id) do
+          {:ok, job}
+        else
           false -> {:error, :cancelled}
         end
       end)
 
-    announce_cancel(result, booking.id)
+    match?({:ok, _job}, result)
   end
 
-  defp announce_cancel({:ok, _job}, id) do
-    Events.announce(:cancelled, id)
-    true
-  end
-
-  defp announce_cancel({:error, _reason}, _id), do: false
-
+  # The row as locked: SEQUENCE + 1 comes from it, not from the read (.:V7).
   defp active(booking) do
     case Bookings.lock_active(booking) do
-      true -> :ok
-      false -> {:error, :cancelled}
+      nil -> {:error, :cancelled}
+      locked -> {:ok, locked}
     end
   end
 
@@ -120,8 +116,9 @@ defmodule Calendex.Booking.Booker do
       Bookings.lock_days([padded])
 
       with {:ok, booking, token} <- Record.book(offering, start_at, fields),
-           {:ok, _job} <- Oban.insert(NoticeJob.job(booking.id, "confirmation", token)) do
-        {:ok, {booking, token}}
+           {:ok, _job} <- Oban.insert(NoticeJob.job(booking.id, "confirmation", token)),
+           :ok <- Events.announce(:booked, booking.id) do
+        {:ok, token}
       end
     end)
   end
@@ -134,9 +131,10 @@ defmodule Calendex.Booking.Booker do
     Commit.run(fn ->
       Bookings.lock_days(ranges)
 
-      with :ok <- active(booking),
-           {:ok, moved} <- Record.move(booking, start_at),
-           {:ok, _job} <- Oban.insert(NoticeJob.job(moved.id, "reschedule", token)) do
+      with {:ok, locked} <- active(booking),
+           {:ok, moved} <- Record.move(locked, start_at),
+           {:ok, _job} <- Oban.insert(NoticeJob.job(moved.id, "reschedule", token)),
+           :ok <- Events.announce(:rescheduled, moved.id) do
         {:ok, moved}
       end
     end)

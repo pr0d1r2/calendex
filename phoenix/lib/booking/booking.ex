@@ -3,8 +3,8 @@ defmodule Calendex.Booking do
   The booking node: bookings, booker pages, the event-insert job. Other
   nodes (reminder, phoenix/lib C1) read bookings through these functions
   as summary values or mail's `Calendex.Mail.Booking`,
-  never the records, and follow changes through the `:telemetry` events
-  of `events/0`. The router mounts the controllers and the LiveView under
+  never the records, and follow changes with `follow/2`, inside the
+  write's transaction (.:V8). The router mounts the controllers and the LiveView under
   `Calendex.Booking.Web`. `rails/packs/booking/README.md` holds the
   readings every build copies; `README.md` here the Phoenix choices.
 
@@ -54,10 +54,11 @@ defmodule Calendex.Booking do
   defdelegate active?(summary), to: Lookup
 
   @doc """
-  The `:telemetry` event announced after each committed change, metadata
-  `%{id: id}`: `:booked`, `:rescheduled`, `:cancelled` (Rails
-  `Booking::EVENTS`).
+  Tells `fun` every change, `:booked`, `:rescheduled` or `:cancelled`
+  (Rails `Booking::EVENTS`), and the booking id, inside the write's
+  transaction (.:V8); its `{:error, reason}` rolls the write back.
+  Following again under one name replaces it.
   """
-  @spec events() :: Lookup.names()
-  defdelegate events, to: Lookup
+  @spec follow(term(), Lookup.follower()) :: :ok
+  defdelegate follow(name, fun), to: Lookup
 end

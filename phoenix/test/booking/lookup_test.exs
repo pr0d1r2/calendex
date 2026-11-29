@@ -3,6 +3,7 @@ defmodule Calendex.Booking.LookupTest do
 
   import Calendex.Booking.Factory
 
+  alias Calendex.Booking.Events
   alias Calendex.Booking.Lookup
   alias Calendex.Booking.Summary
 
@@ -37,7 +38,9 @@ defmodule Calendex.Booking.LookupTest do
     assert Lookup.upcoming(later, DateTime.add(later, 1, :hour)) == []
   end
 
-  test "events/0 names the change events" do
-    assert Lookup.events().booked == [:calendex, :booking, :booked]
+  test "follow/2 registers a follower of booking changes (.:V8)" do
+    name = {__MODULE__, :follower}
+    assert Lookup.follow(name, fn _kind, _id -> :ok end) == :ok
+    Events.unfollow(name)
   end
 end

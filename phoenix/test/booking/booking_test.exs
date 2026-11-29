@@ -4,6 +4,7 @@ defmodule Calendex.BookingTest do
   import Calendex.Booking.Factory
 
   alias Calendex.Booking
+  alias Calendex.Booking.Events
   alias Calendex.Booking.Summary
   alias Calendex.HubGraph
 
@@ -23,6 +24,7 @@ defmodule Calendex.BookingTest do
            |> Booking.find()
            |> Booking.active?()
 
-    assert Booking.events().cancelled == [:calendex, :booking, :cancelled]
+    assert Booking.follow({__MODULE__, :none}, fn _kind, _id -> :ok end) == :ok
+    Events.unfollow({__MODULE__, :none})
   end
 end

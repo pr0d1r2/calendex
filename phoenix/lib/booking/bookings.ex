@@ -129,16 +129,33 @@ defmodule Calendex.Booking.Bookings do
 
   @doc """
   Locks the booking's row for this transaction only while it is active
-  (`SELECT .. WHERE cancelled_at IS NULL FOR UPDATE`): true, or false
-  when it was cancelled since it was read, so a move moves nothing
+  (`SELECT .. WHERE cancelled_at IS NULL FOR UPDATE`): the row as locked,
+  or nil when it was cancelled since it was read, so a move moves nothing
   (.:V9, booking:V6). Go guards its `MoveBooking` UPDATE alike; Ecto's
   update `filters` cannot say `IS NULL` (ecto_sql 3.14 binds the nil).
-  A racing cancel waits for the move's commit.
+  A racing cancel or move waits for the move's commit, and the move
+  takes SEQUENCE + 1 from the row answered here, never from the one the
+  request read (.:V7, booking B7).
   """
-  @spec lock_active(Record.t()) :: boolean()
+  @spec lock_active(Record.t()) :: Record.t() | nil
   def lock_active(%Record{id: id}) do
-    query = from(b in active(), where: b.id == ^id, lock: "FOR UPDATE", select: b.id)
-    Repo.one(query) == id
+    query = from(b in active(), where: b.id == ^id, lock: "FOR UPDATE")
+    Repo.one(query)
+  end
+
+  @doc """
+  Keeps the inserted event's id and Meet link only while the booking is
+  active, in one `UPDATE .. WHERE cancelled_at IS NULL`: true, or false
+  when it was cancelled meanwhile, and the caller deletes the event
+  (.:V6). A racing cancel waits for it, or it for the cancel.
+  """
+  @spec keep_event(Record.t(), String.t(), String.t() | nil) :: boolean()
+  def keep_event(%Record{id: id}, event_id, meet_url) do
+    query = from(b in active(), where: b.id == ^id)
+    now = DateTime.utc_now()
+    set = [google_event_id: event_id, meet_url: meet_url, updated_at: now]
+    {count, _rows} = Repo.update_all(query, set: set)
+    count == 1
   end
 
   defp active, do: from(b in Record, where: is_nil(b.cancelled_at))

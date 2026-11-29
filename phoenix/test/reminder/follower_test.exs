@@ -1,13 +1,16 @@
 defmodule Calendex.Reminder.FollowerTest do
-  # Reminder follows booking's events (reminder §I): booked and
-  # rescheduled queue a reminder (.:V8, reminder:V2), cancelled nothing.
+  # Reminder follows booking's changes (reminder §I) inside the write's
+  # transaction: booked and rescheduled queue a reminder (.:V8,
+  # reminder:V2), cancelled nothing. What Oban refuses reaches the write,
+  # which rolls back (`Calendex.Booking.EventsTest`); it was logged after
+  # the commit and the reminder lost (reminder B1).
   use Calendex.DataCase, async: true
   use Oban.Testing, repo: Calendex.Repo
 
   import Calendex.Booking.Factory
-  import ExUnit.CaptureLog
 
   alias Calendex.Booking.Bookings
+  alias Calendex.Booking.Events
   alias Calendex.Reminder.Follower
   alias Calendex.Reminder.ReminderJob
 
@@ -15,33 +18,18 @@ defmodule Calendex.Reminder.FollowerTest do
     %{booking: book(seed(), first())}
   end
 
-  # Announces a booking event as booking does after its commit.
-  defp announce(kind, booking) do
-    Calendex.Booking.events()
-    |> Map.fetch!(kind)
-    |> :telemetry.execute(%{}, %{id: booking.id})
-  end
-
-  defp attached do
-    [:calendex, :booking]
-    |> :telemetry.list_handlers()
-    |> Enum.count(&(&1.id == "calendex-reminder"))
-  end
-
   test "follows booked and rescheduled (Rails FOLLOWED)" do
-    assert Enum.sort(Follower.followed()) == [
-             [:calendex, :booking, :booked],
-             [:calendex, :booking, :rescheduled]
-           ]
+    assert Follower.followed() == [:booked, :rescheduled]
   end
 
-  test "follows once, from application start; again changes nothing" do
+  test "follows from application start; again changes nothing" do
     assert Follower.follow() == :ok
-    assert attached() == 2
+    assert Follower.follow() == :ok
+    assert Events.announce(:cancelled, 0) == :ok
   end
 
   test "schedules on booked (.:V8)", %{booking: booking} do
-    announce(:booked, booking)
+    assert {:ok, %Oban.Job{}} = Follower.changed(:booked, booking.id)
 
     assert_enqueued(
       worker: ReminderJob,
@@ -53,12 +41,11 @@ defmodule Calendex.Reminder.FollowerTest do
   test "schedules at the new start on rescheduled (reminder:V2)", %{booking: booking} do
     start_at = DateTime.add(booking.start_at, 2, :hour)
 
-    moved =
-      booking
-      |> change(start_at: start_at, end_at: DateTime.add(start_at, 30, :minute), sequence: 1)
-      |> Repo.update!()
+    booking
+    |> change(start_at: start_at, end_at: DateTime.add(start_at, 30, :minute), sequence: 1)
+    |> Repo.update!()
 
-    announce(:rescheduled, moved)
+    assert {:ok, %Oban.Job{}} = Follower.changed(:rescheduled, booking.id)
 
     assert_enqueued(
       worker: ReminderJob,
@@ -69,17 +56,8 @@ defmodule Calendex.Reminder.FollowerTest do
 
   test "schedules nothing on cancelled", %{booking: booking} do
     Bookings.cancel(booking, DateTime.utc_now())
-    announce(:cancelled, booking)
+    assert Follower.changed(:cancelled, booking.id) == :none
+    assert Follower.changed(:booked, booking.id) == :none
     refute_enqueued(worker: ReminderJob)
-  end
-
-  test "logs an event it cannot read and stays attached" do
-    log =
-      capture_log(fn ->
-        assert Follower.changed([:calendex, :booking, :booked], %{}, %{}, nil) == :ok
-      end)
-
-    assert log =~ "reminder not scheduled for %{}"
-    assert attached() == 2
   end
 end

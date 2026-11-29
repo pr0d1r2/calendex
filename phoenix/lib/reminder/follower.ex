@@ -1,54 +1,35 @@
 defmodule Calendex.Reminder.Follower do
   @moduledoc """
-  Follows booking's committed changes (`Calendex.Booking.events/0`): one
-  `:telemetry` handler, `"calendex-reminder"`, schedules the booking's
-  reminder on booked and rescheduled (Rails `Reminder.follow`). It runs in
-  the process that announced the change, after booking's commit.
-  `Calendex.Reminder` delegates here.
+  Follows booking's changes (`Calendex.Booking.follow/2`) under the name
+  `"calendex-reminder"`: booked and rescheduled queue the booking's
+  reminder (Rails `Reminder.follow`). It runs inside the write's
+  transaction, so the reminder commits with the change (.:V8); what Oban
+  refuses answers `{:error, _}`, and booking rolls the change back rather
+  than lose the reminder (reminder B1). `Calendex.Reminder` delegates here.
   """
 
   alias Calendex.Booking
   alias Calendex.Reminder.Schedule
 
-  require Logger
+  @name "calendex-reminder"
+  @followed [:booked, :rescheduled]
 
-  @handler "calendex-reminder"
-
-  @typedoc "A booking event name."
-  @type event :: [atom(), ...]
+  @typedoc "A booking change."
+  @type kind :: :booked | :rescheduled | :cancelled
 
   @doc "See `Calendex.Reminder.followed/0`."
-  @spec followed() :: [event(), ...]
-  def followed do
-    Booking.events()
-    |> Map.take([:booked, :rescheduled])
-    |> Map.values()
-  end
+  @spec followed() :: [:booked | :rescheduled, ...]
+  def followed, do: @followed
 
   @doc "See `Calendex.Reminder.follow/0`."
   @spec follow() :: :ok
-  def follow do
-    case :telemetry.attach_many(@handler, followed(), &__MODULE__.changed/4, nil) do
-      :ok -> :ok
-      {:error, :already_exists} -> :ok
-    end
-  end
+  def follow, do: Booking.follow(@name, &__MODULE__.changed/2)
 
   @doc """
-  A followed event, metadata `%{id: id}`: schedules that booking's
-  reminder as of now. An error is logged, not raised: `:telemetry`
-  detaches a handler that raises, and every later booking would then go
-  without a reminder (README).
+  A booking change: on a followed one, schedules that booking's reminder
+  as of now (`Schedule.schedule/2`'s answer); on any other, `:none`.
   """
-  @spec changed(event(), map(), map(), term()) :: :ok
-  def changed(_event, _measurements, metadata, _config) do
-    metadata
-    |> Map.fetch!(:id)
-    |> Schedule.schedule(DateTime.utc_now())
-
-    :ok
-  rescue
-    error ->
-      Logger.error("reminder not scheduled for #{inspect(metadata)}: #{Exception.message(error)}")
-  end
+  @spec changed(kind(), pos_integer()) :: Schedule.result()
+  def changed(kind, id) when kind in @followed, do: Schedule.schedule(id, DateTime.utc_now())
+  def changed(_kind, _id), do: :none
 end

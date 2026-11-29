@@ -155,12 +155,4 @@ defmodule Calendex.Booking.RecordTest do
       assert Record.move(booking, DateTime.add(start, 1, :hour)) == {:error, :taken}
     end
   end
-
-  test "put_event/3 keeps the event id and Meet link (.:V6)", %{offering: offering, start: start} do
-    booking = book(offering, start)
-    Record.put_event(booking, "ev1", "https://meet.google.com/x")
-
-    assert %{google_event_id: "ev1", meet_url: "https://meet.google.com/x"} =
-             Repo.get!(Record, booking.id)
-  end
 end
