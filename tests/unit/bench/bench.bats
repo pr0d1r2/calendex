@@ -42,6 +42,9 @@ setup() {
     echo "$name p50=1 p95=2"
     [ "${STUB_K6_FAIL:-}" != "$name" ] || exit 99'
   stub "$BATS_TEST_TMPDIR/bin/psql" 'log'
+  # contamination.sh: sample leaves a timewait.log and lasts until killed
+  # (its pid in $BENCH_TMP/contam.pid); report prints a one-line TSV.
+  stub "$s/contamination.sh" 'log "$1 ${2##*/}"; if [ "$1" = sample ]; then : >"$2/timewait.log"; echo "$$" >"$BENCH_TMP/contam.pid"; exec sleep 30; fi; printf "build\\tforeign\\n"'
   # footprint (macOS): 10 MiB per -p pid; with two or more pids a
   # de-duplicated "Summary Footprint" of 7 MiB, less than their sum, as
   # shared pages are counted once. STUB_FP_FAIL=1 exits 66 (pid gone).
@@ -254,7 +257,7 @@ teardown() {
   grep -q '^- fake Google latency 0 ms (root V13): supplementary, root C17 decides at 50 ms (bench:C7)' "$BENCH_OUT/summary.md"
 }
 
-@test "--summary rebuilds summary.md from the rows already in BENCH_OUT and runs nothing" {
+@test "--summary rebuilds summary.md from the rows already in BENCH_OUT and runs nothing but the contamination report" {
   BENCH_SCENARIOS="slots booking" BENCH_BUILDS="go rails" run bash "$script" --smoke 2
   [ "$status" -eq 0 ]
   cp "$BENCH_OUT/summary.md" "$BATS_TEST_TMPDIR/summary.before"
@@ -262,7 +265,8 @@ teardown() {
   : >"$CALLS"
   BENCH_SCENARIOS="slots booking" run bash "$script" --summary
   [ "$status" -eq 0 ]
-  [ ! -s "$CALLS" ]
+  # Nothing runs but the contamination report, rebuilt from the logs.
+  [ "$(cat "$CALLS")" = "contamination.sh report out" ]
   grep -q '^| rails | 2 |' "$BENCH_OUT/summary.md"
   grep -q '^| go | 2 |' "$BENCH_OUT/summary.md"
   grep -q '^## Single booking' "$BENCH_OUT/summary.md"
@@ -280,6 +284,17 @@ teardown() {
   awk -F'\t' '$2 == "slots" && $4 == "-" { run = 1 } $2 == "slots" && $4 == 5 { s5 = $5; e5 = $6 } $2 == "slots" && $4 == 10 { s10 = $5 }
     function near(a, b) { return a - b < 0.01 && b - a < 0.01 }
     END { exit !(run && near(e5 - s5, 1) && near(s10, e5)) }' "$t"
+}
+
+@test "the contamination sampler runs from the fake's start to the bench's end; its report lands beside times.tsv" {
+  BENCH_BUILDS=go BENCH_SCENARIOS=booking run bash "$script" --smoke
+  [ "$status" -eq 0 ]
+  [ "$(sed -n 2p "$CALLS")" = "contamination.sh sample out" ]
+  stop=$(grep -n '^stop.sh go$' "$CALLS" | cut -d: -f1)
+  report=$(grep -n '^contamination.sh report out$' "$CALLS" | cut -d: -f1)
+  [ "$report" -gt "$stop" ]
+  [ "$(cat "$BENCH_OUT/contamination.tsv")" = "$(printf 'build\tforeign')" ]
+  ! kill -0 "$(cat "$BENCH_TMP/contam.pid")" 2>/dev/null
 }
 
 @test "--summary without an existing BENCH_OUT, or with a run count, is refused" {
