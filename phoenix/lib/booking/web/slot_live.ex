@@ -2,8 +2,12 @@ defmodule Calendex.Booking.Web.SlotLive do
   @moduledoc """
   The slot page (root §I `/:slug?week&tz`, phoenix C3): a LiveView over
   the socket at `/live`, rendered by `EventTypeController` (and, 422, by
-  `BookingController`) with a session of `slug`, `week`, `tz` and, after
-  a refused POST, the fields sent and their `errors`. It is one form
+  `BookingController`) with a session of `slug`, `week`, `tz`, the week
+  the controller computed (`slots`, `Week.pack/2`) and, after a refused
+  POST, the fields sent and their `errors`. Both mounts of one page view,
+  the HTTP render and the socket's, show that one week: one free/busy
+  per view. A mount without it, or with one over 10 s old (a reconnect),
+  computes the week itself (.:V5). It is one form
   `#booking-form` posting to `/:slug/bookings` (booking README): a slot
   button submits it to the LiveView, which keeps the fields, adds the
   start as a hidden `start_at` and sets `phx-trigger-action`, so the
@@ -101,7 +105,7 @@ defmodule Calendex.Booking.Web.SlotLive do
     assign(socket,
       page_title: "#{offering.name} - Calendex",
       offering: offering,
-      week: Week.of(offering, zone, session["week"]),
+      week: Week.reused(session["slots"], offering, zone, session["week"]),
       form: Request.new(fields),
       errors: Map.get(session, "errors", []),
       start_at: nil,

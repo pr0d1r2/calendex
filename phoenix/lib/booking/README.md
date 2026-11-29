@@ -103,7 +103,13 @@ what the Phoenix build had to choose where Rails did not already fix it.
 - Slot page: `GET /:slug` is `EventTypeController.show`, which answers
   an unknown slug with the 404 problem page and otherwise
   `live_render`s `Calendex.Booking.Web.SlotLive` with a session of
-  `slug`, `week`, `tz`. The LiveView is not mounted at the router, so a
+  `slug`, `week`, `tz` and `slots`: the week computed once, packed as
+  plain terms (`Week.packed/3`: Unix starts, first date, zone, time).
+  The HTTP mount and the socket mount of that page view both show it, so
+  one view asks Google once (B10, V11); a mount whose packed week is over
+  10 s old, or in another zone (a later reconnect), computes it again,
+  so nothing is cached past its page view (root C4). The 422 render
+  carries no `slots` and computes the week in each mount. The LiveView is not mounted at the router, so a
   LiveView can still answer 404 with `#problem` (a LiveView mount has no
   status of its own) and the week links are plain hrefs. A slot button
   submits `#booking-form` to the LiveView (`phx-submit`), which keeps the
@@ -145,6 +151,9 @@ what the Phoenix build had to choose where Rails did not already fix it.
   transaction holding an overlapping row, so two async sandboxed tests
   booking the same time block or deadlock each other. The factory
   (`test/support/booking_factory.ex`) hands each test process its own
-  working day 2 to 6 weeks ahead. The 50-way race
+  working day 2 to 6 weeks ahead, in turn from one `:atomics` counter
+  (started in test_helper.exs): `System.unique_integer/1` counts every
+  unique integer the VM hands out, so two tests side by side could draw
+  the same day modulo 25 (B11). The 50-way race
   (`Calendex.Booking.BookerRaceTest`, not async) runs outside the sandbox
   with real commits and truncates what it wrote.

@@ -37,6 +37,7 @@ V7: digest 64 hex, unique (`.:V9`).
 V8: 1 notice job per booking at a time; event id kept only if active, else deleted; retry ⊥ redoes done step (`.:V6`).
 V9: move: SEQUENCE + 1 of locked row (`.:V7`).
 V10: change announced in its txn; follower error → rollback (`.:V8`).
+V11: 1 free/busy per page view (`.:V5`).
 
 ## §T TASKS
 
@@ -45,7 +46,7 @@ V10: change announced in its txn; follower error → rollback (`.:V8`).
 | M4 | booking node | T1, T2, T3, T4 | ∀ V green, coverage floor held |
 
 id|status|task|cites
-T1|x|slot page & booking POST|V1,V2
+T1|x|slot page & booking POST|V1,V2,V11
 T2|x|event-insert job & confirmation|V3,V8,V10
 T3|x|cancel & reschedule|V4,V9
 T4|x|admin bookings list|-
@@ -62,3 +63,5 @@ B6|2026-11-29|digest only required|length, hex, unique (V7)
 B7|2026-11-29|SEQUENCE from stale read|V9
 B8|2026-11-29|cancel job raced insert ∴ event kept|V8
 B9|2026-11-29|reminder after commit; error logged, lost|V10
+B10|2026-11-29|2 free/busy per page view|V11
+B11|2026-11-29|factory days collided|`:atomics`
