@@ -17,6 +17,7 @@ import (
 	"net/http/cookiejar"
 	"net/http/httptest"
 	"net/url"
+	"os"
 	"regexp"
 	"slices"
 	"strings"
@@ -44,6 +45,48 @@ func TestMainExitsWithRunsStatus(t *testing.T) {
 	if status != 1 {
 		t.Fatalf("main() exit status = %d; want 1 for a bad DATABASE_URL", status)
 	}
+}
+
+// .:V11: the binary reads CALENDEX_ENV and refuses production without
+// CALENDEX_SECRET_KEY before it touches the database.
+func TestMainRefusesProductionWithoutASecret(t *testing.T) {
+	t.Setenv("DATABASE_URL", "postgres://%zz")
+	t.Setenv("CALENDEX_ENV", "production")
+	t.Setenv("CALENDEX_SECRET_KEY", "")
+
+	var status int
+
+	saved := exit
+	exit = func(code int) { status = code }
+
+	t.Cleanup(func() { exit = saved })
+
+	said := stderrOf(t, main)
+
+	if status != 1 || !strings.Contains(said, "CALENDEX_SECRET_KEY is required") {
+		t.Fatalf("main() = %d, %q; want 1 and the secret refused", status, said)
+	}
+}
+
+// stderrOf is what run wrote to os.Stderr.
+func stderrOf(t *testing.T, run func()) string {
+	t.Helper()
+
+	r, w, err := os.Pipe()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	saved := os.Stderr
+	os.Stderr = w
+
+	t.Cleanup(func() { os.Stderr = saved })
+	run()
+
+	_ = w.Close()
+	said, _ := io.ReadAll(r)
+
+	return string(said)
 }
 
 func TestWithPortDefaultsToGoFibersPort(t *testing.T) {
@@ -415,6 +458,7 @@ func script(t *testing.T) []step {
 		{method: http.MethodPost, path: logoutPath, header: http.Header{"Sec-Fetch-Site": {"cross-site"}}},
 		{method: http.MethodPost, path: logoutPath, header: http.Header{"Origin": {"http://evil.example"}}},
 		{method: http.MethodPost, path: logoutPath, noCSRF: true},
+		{method: http.MethodPost, path: logoutPath, form: url.Values{"authenticity_token": {"forged"}}, noCSRF: true},
 		{method: http.MethodPost, path: logoutPath},
 		{method: http.MethodGet, path: adminPage},
 	}
@@ -486,5 +530,19 @@ func TestChiAndFiberAnswerEveryStepAlike(t *testing.T) {
 	// The script reached what it meant to: a booking, the owner's pages.
 	if chi.booking == "" || want[39].status != http.StatusOK {
 		t.Fatalf("script went astray: booking %q, GET /admin as owner = %d", chi.booking, want[39].status)
+	}
+
+	refusedWithoutToken(t, steps, want)
+}
+
+// refusedWithoutToken: .:V11, a POST with no or a forged CSRF token is
+// 403 on chi, so on Fiber too (fiber answered every step as chi did).
+func refusedWithoutToken(t *testing.T, steps []step, want []seen) {
+	t.Helper()
+
+	for i, s := range steps {
+		if s.noCSRF && want[i].status != http.StatusForbidden {
+			t.Errorf("step %d %s %s %v without a valid token = %d; want 403", i, s.method, s.path, s.form, want[i].status)
+		}
 	}
 }

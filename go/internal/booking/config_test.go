@@ -2,6 +2,7 @@ package booking
 
 import (
 	"bytes"
+	"calendex/internal/auth"
 	"testing"
 )
 
@@ -31,7 +32,7 @@ func TestTheSealKeyIsDerivedFromTheSecret(t *testing.T) {
 	one, again := Config{SecretKey: "a"}.sealKey(), Config{SecretKey: "a"}.sealKey()
 	other := Config{SecretKey: "b"}.sealKey()
 
-	if len(one) != keyLength || !bytes.Equal(one, again) || bytes.Equal(one, other) ||
+	if len(one) != auth.KeyLength || !bytes.Equal(one, again) || bytes.Equal(one, other) ||
 		bytes.Equal(one, []byte("a")) {
 		t.Fatal("sealKey is not a 32-byte key derived from the secret alone")
 	}

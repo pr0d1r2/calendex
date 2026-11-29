@@ -31,7 +31,7 @@ func TestSigningKeyIsDerivedFromTheSecret(t *testing.T) {
 	t.Parallel()
 
 	one, two := Config{SecretKey: "a"}.signingKey(), Config{SecretKey: "a"}.signingKey()
-	if len(one) != keyLength || !bytes.Equal(one, two) {
+	if len(one) != KeyLength || !bytes.Equal(one, two) {
 		t.Fatalf("signingKey() = %x then %x; want one 32-byte key per secret", one, two)
 	}
 
@@ -44,7 +44,7 @@ func TestSigningKeyIsRandomWithoutASecret(t *testing.T) {
 	t.Parallel()
 
 	one, two := Config{}.signingKey(), Config{}.signingKey()
-	if len(one) != keyLength || bytes.Equal(one, two) {
+	if len(one) != KeyLength || bytes.Equal(one, two) {
 		t.Fatalf("signingKey() = %x then %x; want two random 32-byte keys", one, two)
 	}
 }

@@ -7,7 +7,7 @@ where neither said, and the places it reads Rails differently.
 - API: `calendar.New(calendar.ConfigFromEnv(os.Getenv), pool)`;
   `Routes()` mounts `GET /admin/calendar`, `GET /admin/calendar/connect`,
   `POST /admin/calendar/disconnect` and `GET /oauth/callback`, the last
-  wrapped in `auth.RequireOwner` (auth's `Middleware` already guards
+  wrapped in `auth.OwnerOnly` (auth's `Middleware` already guards
   `/admin/*` and checks CSRF). No jobs, so no `AddWorkers`. `cmd/calendex`
   builds it on the pool and mounts it after auth.
 - For other nodes (booking): `Connected(ctx)`, `Busy(ctx, from, to)` →

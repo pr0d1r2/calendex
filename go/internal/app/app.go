@@ -35,7 +35,15 @@ const (
 	magicLinkJobs   = 2 // workers on the auth magic-link queue.
 	noticeJobs      = 5 // workers on the booking notice queue.
 	reminderJobs    = 2 // workers on the reminder queue.
+	// production is CALENDEX_ENV for a real deployment, as RAILS_ENV and
+	// MIX_ENV name theirs; unset or any other value is development.
+	production = "production"
 )
+
+// errNoSecret stops a production boot without CALENDEX_SECRET_KEY
+// (.:V11): each node's fallback, a random key per process, would end
+// sessions and strand sealed tokens on every restart.
+var errNoSecret = errors.New("CALENDEX_SECRET_KEY is required when CALENDEX_ENV=production")
 
 // listen opens the server's socket; a test swaps it for one that fails.
 var listen = new(net.ListenConfig).Listen //nolint:gochecknoglobals // the seam a test swaps to fail Serve.
@@ -94,6 +102,10 @@ func Run(ctx context.Context, getenv func(string) string, stderr io.Writer, stac
 }
 
 func serve(ctx context.Context, getenv func(string) string, stack Stack) error {
+	if getenv("CALENDEX_ENV") == production && getenv("CALENDEX_SECRET_KEY") == "" {
+		return errNoSecret
+	}
+
 	pool, err := pgxpool.New(ctx, getenv("DATABASE_URL"))
 	if err != nil {
 		return fmt.Errorf("database: %w", err)
