@@ -1,7 +1,8 @@
 defmodule Calendex.Auth.SessionController do
   @moduledoc """
   Owner sign-in by magic link (root §I `/login`, auth:V1, .:V9). The
-  session is Phoenix's signed cookie; it holds only the owner flag.
+  session is Phoenix's signed cookie; it holds only the owner's sign-in
+  time, which `Calendex.Auth.owner?/2` honours for 14 days (.:V11).
   """
   use CalendexWeb, :controller
 
@@ -42,7 +43,7 @@ defmodule Calendex.Auth.SessionController do
       true ->
         conn
         |> reset_session()
-        |> put_session(Auth.session_key(), true)
+        |> put_session(Auth.session_key(), Map.fetch!(Auth.session(), Auth.session_key()))
         |> see_other("/admin")
 
       false ->

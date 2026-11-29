@@ -1,7 +1,8 @@
 defmodule Calendex.Auth.RequireOwner do
   @moduledoc """
-  The admin guard (auth §I, auth:V2, .:V11): without the owner's session a
-  request gets 303 /login before any action runs. An admin controller
+  The admin guard (auth §I, auth:V2, .:V11): without the owner's session,
+  or with one signed in 14 days ago or more, a request gets 303 /login
+  before any action runs. An admin controller
   `plug Calendex.Auth.RequireOwner`; an admin LiveView
   `on_mount Calendex.Auth.RequireOwner`, which answers the first, HTTP
   render with the same 303 and refuses the socket mount alike. CSRF is

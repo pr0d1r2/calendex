@@ -4,8 +4,8 @@ The node spec (`SPEC.md`) is the law and `rails/packs/auth/README.md` holds
 the readings every build copies (root C16). This file records only what
 the Phoenix build had to choose where Rails did not already fix it.
 
-- Public API (the Boundary exports): `Calendex.Auth.owner?/1` and
-  `session_key/0` (`"owner"`); `Calendex.Auth.RequireOwner`, the admin
+- Public API (the Boundary exports): `Calendex.Auth.owner?/2`,
+  `session_key/0` (`"owner"`), `session/1` and `max_age/0`; `Calendex.Auth.RequireOwner`, the admin
   guard; `Calendex.Auth.Components.logout_form/1`, the `logout-form`
   every admin page renders.
 - Admin guard: an admin controller writes `plug Calendex.Auth.RequireOwner`
@@ -32,9 +32,15 @@ the Phoenix build had to choose where Rails did not already fix it.
   default"). Tokens: the form's hidden `_csrf_token`, or the meta value as
   `X-CSRF-Token`.
 - Session: Phoenix's signed cookie `_calendex_key` (Rails' is encrypted;
-  it holds only the owner flag and the CSRF token either way). Reset on
+  it holds only the owner's sign-in time and the CSRF token). Reset on
   login and logout = `configure_session(renew: true)`, `clear_session/1`
-  and `delete_csrf_token/0`.
+  and `delete_csrf_token/0`. It expires 14 days after sign-in (.:V11):
+  `"owner"` holds the sign-in time in Unix seconds, and `owner?/2`
+  takes it only while it is less than 14 days old, so the guard needs no
+  clock in the cookie store; the cookie itself carries `max-age`
+  1 209 600 s (the endpoint's `max_age`), so the browser drops it then
+  too. A session from before wave 28 (`"owner" => true`) is no owner:
+  the owner signs in again.
 - Redeem is one `UPDATE login_tokens SET used_at … WHERE token_sha256 = ?
   AND used_at IS NULL AND expires_at > now`: the UPDATE holds the row
   lock, so a concurrent second redeem waits and then matches nothing.

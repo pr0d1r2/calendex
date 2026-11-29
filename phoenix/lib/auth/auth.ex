@@ -16,11 +16,31 @@ defmodule Calendex.Auth do
 
   @session_key "owner"
 
-  @doc ~s(The one session key auth sets: `"owner" => true` once the owner redeemed a link.)
+  # The owner session lives 14 days from sign-in (.:V11).
+  @max_age 14 * 24 * 60 * 60
+
+  @doc ~s(The one session key auth sets: `"owner" => ` the sign-in time, Unix seconds.)
   @spec session_key() :: String.t()
   def session_key, do: @session_key
 
-  @doc "Whether this session map is the owner's (.:V11)."
-  @spec owner?(map()) :: boolean()
-  def owner?(session), do: Map.get(session, @session_key) == true
+  @doc "How long an owner session lasts after sign-in: 14 days, in seconds (.:V11)."
+  @spec max_age() :: 1_209_600
+  def max_age, do: @max_age
+
+  @doc "The owner's session of a sign-in at `now`."
+  @spec session(DateTime.t()) :: %{String.t() => integer()}
+  def session(now \\ DateTime.utc_now()), do: %{@session_key => DateTime.to_unix(now)}
+
+  @doc """
+  Whether this session map is the owner's at `now` (.:V11): signed in
+  less than 14 days ago. Anything else under the key, the bare `true`
+  sessions held before wave 28 among it, is no owner.
+  """
+  @spec owner?(map(), DateTime.t()) :: boolean()
+  def owner?(session, now \\ DateTime.utc_now()) do
+    case Map.get(session, @session_key) do
+      at when is_integer(at) -> (DateTime.to_unix(now) - at) in 0..(@max_age - 1)
+      _other -> false
+    end
+  end
 end

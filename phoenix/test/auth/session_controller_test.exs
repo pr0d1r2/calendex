@@ -116,7 +116,18 @@ defmodule Calendex.Auth.SessionControllerTest do
     test "signs the owner in and sends them to /admin with 303", %{conn: conn} do
       signed_in = sign_in(conn)
       assert redirected_to(signed_in, 303) == "/admin"
-      assert get_session(signed_in, "owner") == true
+      session = get_session(signed_in)
+      assert Calendex.Auth.owner?(session)
+    end
+
+    # .:V11: the session carries its sign-in time, and the cookie ends
+    # with it, 14 days on.
+    test "keeps the sign-in time, the cookie living 14 days (.:V11)", %{conn: conn} do
+      signed_in = sign_in(conn)
+      at = get_session(signed_in, "owner")
+      assert_in_delta at, System.os_time(:second), 60
+      [cookie] = get_resp_header(signed_in, "set-cookie")
+      assert cookie =~ "max-age=1209600"
     end
 
     test "starts a fresh session, dropping what was there", %{conn: conn} do
@@ -172,7 +183,8 @@ defmodule Calendex.Auth.SessionControllerTest do
 
       refute List.keymember?(headers, "set-cookie", 0)
       {page, _html} = login_page(signed_in)
-      assert get_session(page, "owner") == true
+      session = get_session(page)
+      assert Calendex.Auth.owner?(session)
     end
 
     test "refuses POST /login without a token and enqueues no mail", %{conn: conn} do

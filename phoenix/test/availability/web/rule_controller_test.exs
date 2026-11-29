@@ -9,7 +9,7 @@ defmodule Calendex.Availability.Web.RuleControllerTest do
 
   @monday %{"weekday" => "1", "start_time" => "09:00", "end_time" => "17:00"}
 
-  defp owner(conn), do: init_test_session(conn, %{"owner" => true})
+  defp owner(conn), do: init_test_session(conn, Calendex.Auth.session())
 
   defp count, do: Repo.aggregate(AvailabilityRule, :count)
 

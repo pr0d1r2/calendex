@@ -3,7 +3,7 @@ defmodule Calendex.Booking.Web.AdminControllerTest do
 
   import Calendex.Booking.Factory
 
-  defp owner(conn), do: init_test_session(conn, %{"owner" => true})
+  defp owner(conn), do: init_test_session(conn, Calendex.Auth.session())
 
   test "redirects to /login without the owner session (.:V11)", %{conn: conn} do
     assert redirected_to(get(conn, "/admin"), 303) == "/login"
