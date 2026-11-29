@@ -43,4 +43,4 @@ T3|x|load `fixtures/questions/keys.json`; full I18n letter table from `fixtures/
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|rails README: `questions_text` key = runs of chars ⊥ `a-z0-9` → `_`; Rails `parameterize(separator: "_")` keeps `-` ∴ Rails refuses `Follow-up`, phoenix keys it `follow_up` (README followed)|-
+B1|2026-11-22|rails README: `questions_text` key = runs of chars ⊥ `a-z0-9` → `_`; Rails `parameterize(separator: "_")` keeps `-` ∴ Rails refuses `Follow-up`, phoenix keys it `follow_up` (README followed)|rails availability T3 keys per README; ∀ build runs `fixtures/questions/keys.json`

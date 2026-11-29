@@ -2,7 +2,8 @@ defmodule Calendex.Mail.Delivery do
   @moduledoc """
   Builds and sends each mail kind (mail §I) through the node's mailer to
   the relay from `SMTP_URL` (.:C7). Delivery is synchronous: callers send
-  from their own job (.:V6, .:V8) or, for the magic link, the request.
+  from their own job: booking's notice (.:V6), the reminder (.:V8) and
+  auth's `MagicLinkJob` for the magic link.
   """
 
   alias Calendex.Mail.Booking
