@@ -27,6 +27,7 @@ sib|go/internal/reminder|24 h reminder scheduling & job
 
 V1: `.ics` per `.:V7`: UID = booking id, SEQUENCE, METHOD REQUEST | CANCEL; parses w/ stack's iCalendar reader in test.
 V2: ∀ mail kind has test asserting recipient, subject & body tokens.
+V3: 1 send per copy (booker \| owner); owner's "No Google Meet link" only when the insert failed (`.:V6`).
 
 ## §T TASKS
 
@@ -41,3 +42,4 @@ T2|x|`.ics` builder|V1
 ## §B BUGS
 
 id|date|cause|fix
+B1|2026-11-29|both copies 1 call: owner's fails → retry resends booker's; no calendar → "No Google Meet link" (review)|V3

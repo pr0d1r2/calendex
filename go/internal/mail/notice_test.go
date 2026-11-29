@@ -68,12 +68,21 @@ func TestNoticeGivesTheOwnerTheMeetLinkButNotTheBookerLink(t *testing.T) {
 	}
 }
 
-func TestNoticeTellsTheOwnerWhenThereIsNoMeetLink(t *testing.T) {
+// .:V6: the owner hears of a missing Meet link only when the calendar
+// insert was tried and failed, never for a calendar not connected.
+func TestNoticeTellsTheOwnerWhenTheMeetLinkFailed(t *testing.T) {
 	words, _ := wordingFor(Confirmation)
 	booking := sampleBooking()
 	booking.MeetURL = ""
 
-	if got := noticeBody(words, booking, when, true); !strings.Contains(got, "No Google Meet link") {
+	if got := noticeBody(words, booking, when, true); strings.Contains(got, "Meet") {
+		t.Fatalf("owner body without a calendar = %q; want no Meet line", got)
+	}
+
+	booking.MeetFailed = true
+
+	if got := noticeBody(words, booking, when, true); !strings.Contains(got,
+		"No Google Meet link: the calendar event was not created.") {
 		t.Fatalf("body = %q", got)
 	}
 

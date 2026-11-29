@@ -96,14 +96,16 @@ func txDB(t *testing.T) pgx.Tx {
 // busy or err after running onBusy, if set; the event calls record
 // themselves and answer event or eventErr.
 type fakeCalendar struct {
-	mu       sync.Mutex
-	onBusy   func()
-	busy     []calendar.Interval
-	err      error
-	event    *calendar.Event
-	eventErr error
-	calls    []string
-	invites  []calendar.Invite
+	mu        sync.Mutex
+	onBusy    func()
+	onInsert  func()
+	busy      []calendar.Interval
+	err       error
+	event     *calendar.Event
+	eventErr  error
+	deleteErr error
+	calls     []string
+	invites   []calendar.Invite
 }
 
 func (f *fakeCalendar) Busy(context.Context, time.Time, time.Time) ([]calendar.Interval, error) {
@@ -120,6 +122,10 @@ func (f *fakeCalendar) InsertEvent(_ context.Context, invite calendar.Invite) (*
 	f.record("insert")
 	f.invites = append(f.invites, invite)
 
+	if f.onInsert != nil {
+		f.onInsert()
+	}
+
 	return f.event, f.eventErr
 }
 
@@ -132,6 +138,10 @@ func (f *fakeCalendar) UpdateEvent(_ context.Context, id string, invite calendar
 
 func (f *fakeCalendar) DeleteEvent(_ context.Context, id string) error {
 	f.record("delete " + id)
+
+	if f.deleteErr != nil {
+		return f.deleteErr
+	}
 
 	return f.eventErr
 }
@@ -151,20 +161,23 @@ func (f *fakeCalendar) eventCalls() []string {
 	return slices.DeleteFunc(slices.Clone(f.calls), func(call string) bool { return call == "busy" })
 }
 
-// sent is one DeliverBooking call.
+// sent is one DeliverBooking call: one copy.
 type sent struct {
 	kind    mail.Kind
 	booking mail.Booking
+	to      mail.Recipient
 }
 
-// fakeMailer records every booking mail; err fails them.
+// fakeMailer records every copy mailed; err fails them all, ownerErr
+// the owner's.
 type fakeMailer struct {
-	mu   sync.Mutex
-	sent []sent
-	err  error
+	mu       sync.Mutex
+	sent     []sent
+	err      error
+	ownerErr error
 }
 
-func (f *fakeMailer) DeliverBooking(_ context.Context, kind mail.Kind, booking mail.Booking) error {
+func (f *fakeMailer) DeliverBooking(_ context.Context, kind mail.Kind, booking mail.Booking, to mail.Recipient) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -172,7 +185,11 @@ func (f *fakeMailer) DeliverBooking(_ context.Context, kind mail.Kind, booking m
 		return f.err
 	}
 
-	f.sent = append(f.sent, sent{kind: kind, booking: booking})
+	if to == mail.Owner && f.ownerErr != nil {
+		return f.ownerErr
+	}
+
+	f.sent = append(f.sent, sent{kind: kind, booking: booking, to: to})
 
 	return nil
 }
@@ -184,11 +201,13 @@ func (f *fakeMailer) all() []sent {
 	return slices.Clone(f.sent)
 }
 
-// fakeJobs records the jobs a change enqueues; err fails the insert.
+// fakeJobs records the notices a change enqueues and the mails a notice
+// queues; err fails the insert.
 type fakeJobs struct {
-	mu   sync.Mutex
-	args []NoticeArgs
-	err  error
+	mu    sync.Mutex
+	args  []NoticeArgs
+	mails []MailArgs
+	err   error
 }
 
 func (f *fakeJobs) InsertTx(
@@ -201,8 +220,12 @@ func (f *fakeJobs) InsertTx(
 		return nil, f.err
 	}
 
-	notice, _ := args.(NoticeArgs)
-	f.args = append(f.args, notice)
+	switch job := args.(type) {
+	case NoticeArgs:
+		f.args = append(f.args, job)
+	case MailArgs:
+		f.mails = append(f.mails, job)
+	}
 
 	return &rivertype.JobInsertResult{}, nil
 }
@@ -212,6 +235,14 @@ func (f *fakeJobs) all() []NoticeArgs {
 	defer f.mu.Unlock()
 
 	return slices.Clone(f.args)
+}
+
+// queuedMails are the mail jobs queued so far.
+func (f *fakeJobs) queuedMails() []MailArgs {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	return slices.Clone(f.mails)
 }
 
 // world is the spec world: event type intro-30 (30 minutes, no buffers)
@@ -249,6 +280,7 @@ func worldOn(t *testing.T, db DB) *world {
 		Hours: hours, Calendar: w.cal, Mailer: w.mailer,
 	})
 	w.b.now = func() time.Time { return testNow }
+	w.b.UseJobs(w.jobs)
 
 	w.exec(`DELETE FROM availability_rules`)
 
@@ -392,41 +424,6 @@ func TestASummaryIsNotActiveOnceCancelled(t *testing.T) {
 
 	if (Summary{CancelledAt: &testNow}).Active() {
 		t.Fatal("a cancelled Summary is Active")
-	}
-}
-
-func TestMailAnswersTheMailValueWithoutTheTokenLink(t *testing.T) {
-	w := newWorld(t)
-	id, _ := w.insert(w.offering, at(9, 0), adaEmail)
-
-	got, ok, err := w.b.Mail(t.Context(), id)
-
-	want := mail.Booking{
-		ID: id, Title: introName, StartAt: at(9, 0), EndAt: at(9, 30), Name: adaName,
-		Email: adaEmail, TimeZone: warsawName,
-	}
-	if err != nil || !ok || got != want {
-		t.Fatalf("Mail = %+v, %v, %v; want %+v", got, ok, err, want)
-	}
-}
-
-func TestMailAnswersFalseForNoBooking(t *testing.T) {
-	w := newWorld(t)
-
-	_, ok, err := w.b.Mail(t.Context(), 1<<40)
-	if ok || err != nil {
-		t.Fatalf("Mail(none) = %v, %v; want false, nil", ok, err)
-	}
-}
-
-func TestMailReportsAnEventTypeItCannotRead(t *testing.T) {
-	w := newWorld(t)
-	id, _ := w.insert(w.offering, at(9, 0), adaEmail)
-	w.b.hours = brokenHours(t)
-
-	_, ok, err := w.b.Mail(t.Context(), id)
-	if ok || err == nil {
-		t.Fatalf("Mail with availability failing = %v, %v; want an error", ok, err)
 	}
 }
 

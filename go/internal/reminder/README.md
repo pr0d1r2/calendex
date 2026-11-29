@@ -9,9 +9,8 @@ arguments `(id, sequence)`, nothing ever dequeued, queue `reminder`, no
 table of its own. These are the choices the Go stack made where neither
 said.
 
-- API: `reminder.New(bookings, mailer)` over `Bookings` (booking's
-  `Find` and `Mail`) and `Mailer` (`DeliverBooking`), which
-  `*booking.Booking` and `*mail.Mailer` satisfy. `Follow(follower, jobs)`
+- API: `reminder.New(bookings)` over `Bookings` (booking's `Find` and
+  `Remind`), which `*booking.Booking` satisfies. `Follow(follower, jobs)`
   is Rails' `Reminder.follow`: it subscribes one `booking.Listener` that
   calls `Schedule` for `booking.Booked` and `booking.Rescheduled` and
   ignores every other name. `Schedule(ctx, tx, jobs, event)` is
@@ -32,11 +31,14 @@ said.
 - A stale reminder (no booking, cancelled, started, SEQUENCE moved on,
   or the booking gone between the two reads) completes without error and sends
   nothing, as Rails' `perform` returns; it is not `river.JobCancel`led,
-  since nothing is wrong. A read or mail failure is returned, so River
+  since nothing is wrong. A read or queue failure is returned, so River
   retries it.
 - `Schedule` reads nothing: the event carries start and SEQUENCE. The
-  job reads the booking twice (`Find` for active and start, `Mail` for
-  SEQUENCE and the mail).
+  job reads the booking once (`Find`: active, start, SEQUENCE), then
+  `Remind(ctx, id, job.ID)` queues booking's two `booking_mail` jobs, one
+  per copy, keyed by this job's id: a failed owner copy is retried alone,
+  never resending the booker's (root V6, review bug 5), and a retried
+  reminder queues no copy twice.
 - A listener error (a failed insert) rolls the booking change back and
   fails its request, booking's rule for any listener.
 - Tests: the node's tests use an in-memory `Bookings` (go-arch-lint
@@ -45,6 +47,6 @@ said.
   test database for the queued row (queue, kind, `scheduled_at`, args)
   and for one job run through the registered worker. `cmd/calendex`
   holds the real end-to-end check: a booking POST through the wired
-  router leaves a `reminder` job at start - 24 h. The mail itself goes
-  to booker then owner in mail's `DeliverBooking`, tested there; the
+  router leaves a `reminder` job at start - 24 h. The copies go from
+  booking's mail job through mail's `DeliverBooking`, tested there; the
   reminder carries no `.ics`.

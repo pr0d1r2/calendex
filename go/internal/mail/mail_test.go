@@ -10,6 +10,9 @@ import (
 const fullMoment = "Intro call, Monday 7 December 2026, 10:00-10:30 (Europe/Warsaw)"
 
 // mailerFor is a Mailer sending to server, from owner@example.com, at sent.
+// ownerTo is the SMTP RCPT line of the owner's copy.
+const ownerTo = "TO:<owner@example.com>"
+
 func mailerFor(t *testing.T, server *fakeSMTP) *Mailer {
 	t.Helper()
 
@@ -53,7 +56,7 @@ func TestDeliverLoginSendsTheMagicLink(t *testing.T) {
 	}
 
 	sent := server.deliveries()
-	if len(sent) != 1 || strings.Join(sent[0].to, ",") != "TO:<owner@example.com>" {
+	if len(sent) != 1 || strings.Join(sent[0].to, ",") != ownerTo {
 		t.Fatalf("deliveries = %+v", sent)
 	}
 
@@ -80,13 +83,15 @@ func TestDeliverBookingSendsEveryKindToBookerAndOwner(t *testing.T) {
 		t.Run(string(kind), func(t *testing.T) {
 			server := startSMTP(t, false, nil)
 
-			err := mailerFor(t, server).DeliverBooking(t.Context(), kind, sampleBooking())
-			if err != nil {
-				t.Fatal(err)
+			for _, to := range []Recipient{Booker, Owner} {
+				err := mailerFor(t, server).DeliverBooking(t.Context(), kind, sampleBooking(), to)
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			sent := server.deliveries()
-			if len(sent) != 2 || sent[0].to[0] != "TO:<ada@example.com>" || sent[1].to[0] != "TO:<owner@example.com>" {
+			if len(sent) != 2 || sent[0].to[0] != "TO:<ada@example.com>" || sent[1].to[0] != ownerTo {
 				t.Fatalf("deliveries = %+v", sent)
 			}
 
@@ -139,9 +144,11 @@ func TestDeliverBookingAttachesTheICS(t *testing.T) {
 			booking := sampleBooking()
 			booking.Sequence = 1
 
-			err := mailerFor(t, server).DeliverBooking(t.Context(), kind, booking)
-			if err != nil {
-				t.Fatal(err)
+			for _, to := range []Recipient{Booker, Owner} {
+				err := mailerFor(t, server).DeliverBooking(t.Context(), kind, booking, to)
+				if err != nil {
+					t.Fatal(err)
+				}
 			}
 
 			for _, delivery := range server.deliveries() {
@@ -162,9 +169,11 @@ func TestDeliverBookingAttachesTheICS(t *testing.T) {
 func TestDeliverBookingSendsNoICSWithAReminder(t *testing.T) {
 	server := startSMTP(t, false, nil)
 
-	err := mailerFor(t, server).DeliverBooking(t.Context(), Reminder, sampleBooking())
-	if err != nil {
-		t.Fatal(err)
+	for _, to := range []Recipient{Booker, Owner} {
+		err := mailerFor(t, server).DeliverBooking(t.Context(), Reminder, sampleBooking(), to)
+		if err != nil {
+			t.Fatal(err)
+		}
 	}
 
 	for _, delivery := range server.deliveries() {
@@ -177,7 +186,7 @@ func TestDeliverBookingSendsNoICSWithAReminder(t *testing.T) {
 func TestDeliverBookingRefusesAnUnknownKind(t *testing.T) {
 	server := startSMTP(t, false, nil)
 
-	err := mailerFor(t, server).DeliverBooking(t.Context(), "invoice", sampleBooking())
+	err := mailerFor(t, server).DeliverBooking(t.Context(), "invoice", sampleBooking(), Booker)
 	if !errors.Is(err, ErrKind) || !strings.Contains(err.Error(), "invoice") || len(server.deliveries()) != 0 {
 		t.Fatalf("err = %v", err)
 	}
@@ -188,18 +197,31 @@ func TestDeliverBookingRefusesAnUnknownZone(t *testing.T) {
 	booking := sampleBooking()
 	booking.TimeZone = "Mars/Olympus"
 
-	err := mailerFor(t, server).DeliverBooking(t.Context(), Confirmation, booking)
+	err := mailerFor(t, server).DeliverBooking(t.Context(), Confirmation, booking, Booker)
 	if err == nil {
 		t.Fatal("DeliverBooking accepted an unknown zone")
 	}
 }
 
-func TestDeliverBookingStopsWhenTheBookerCopyFails(t *testing.T) {
+func TestDeliverBookingReportsARefusedCopy(t *testing.T) {
 	server := startSMTP(t, false, map[string]string{stepMail: "550 no sender"})
 
-	err := mailerFor(t, server).DeliverBooking(t.Context(), Cancel, sampleBooking())
+	err := mailerFor(t, server).DeliverBooking(t.Context(), Cancel, sampleBooking(), Owner)
 	if err == nil {
 		t.Fatal("DeliverBooking hid a refused recipient")
+	}
+}
+
+// .:V6, review bug 5: each copy is its own send, so a retry of the
+// owner's copy never mails the booker again.
+func TestDeliverBookingSendsOnlyTheCopyAsked(t *testing.T) {
+	server := startSMTP(t, false, nil)
+
+	err := mailerFor(t, server).DeliverBooking(t.Context(), Confirmation, sampleBooking(), Owner)
+
+	sent := server.deliveries()
+	if err != nil || len(sent) != 1 || sent[0].to[0] != ownerTo {
+		t.Fatalf("DeliverBooking(Owner) = %v, sent %+v; want the owner's copy only", err, sent)
 	}
 }
 

@@ -34,6 +34,7 @@ const (
 	shutdownTimeout = 10 * time.Second
 	magicLinkJobs   = 2 // workers on the auth magic-link queue.
 	noticeJobs      = 5 // workers on the booking notice queue.
+	mailJobs        = 5 // workers on the booking mail queue.
 	reminderJobs    = 2 // workers on the reminder queue.
 	// production is CALENDEX_ENV for a real deployment, as RAILS_ENV and
 	// MIX_ENV name theirs; unset or any other value is development.
@@ -54,6 +55,7 @@ var listen = new(net.ListenConfig).Listen //nolint:gochecknoglobals // the seam 
 var queues = map[string]river.QueueConfig{
 	auth.MagicLinkQueue: {MaxWorkers: magicLinkJobs},
 	booking.NoticeQueue: {MaxWorkers: noticeJobs},
+	booking.MailQueue:   {MaxWorkers: mailJobs},
 	reminder.Queue:      {MaxWorkers: reminderJobs},
 }
 
@@ -171,7 +173,7 @@ func Wire(pool *pgxpool.Pool, getenv func(string) string) (Nodes, error) {
 	n.Cal = calendar.New(calendar.ConfigFromEnv(getenv), pool)
 	n.Book = booking.New(booking.ConfigFromEnv(getenv), pool, booking.Deps{Hours: hours, Calendar: n.Cal, Mailer: mailer})
 
-	remind := reminder.New(n.Book, mailer)
+	remind := reminder.New(n.Book)
 
 	workers := river.NewWorkers()
 	n.SignIn.AddWorkers(workers)
@@ -182,6 +184,9 @@ func Wire(pool *pgxpool.Pool, getenv func(string) string) (Nodes, error) {
 	if err != nil {
 		return Nodes{}, fmt.Errorf("jobs: %w", err)
 	}
+
+	// The notice queues its mail on River.
+	n.Book.UseJobs(n.Jobs)
 
 	// Reminder follows booking's changes in their transaction; booking never names
 	// reminder (go/internal C1, rails reminder README).

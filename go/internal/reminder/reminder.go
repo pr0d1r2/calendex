@@ -2,7 +2,6 @@ package reminder
 
 import (
 	"calendex/internal/booking"
-	"calendex/internal/mail"
 	"context"
 	"fmt"
 	"time"
@@ -16,22 +15,18 @@ import (
 // rails reminder README Reminder::LEAD).
 const Lead = 24 * time.Hour
 
-// Bookings is what reminder reads of the booking node (go/internal C1);
-// *booking.Booking is one.
+// Bookings is what reminder needs of the booking node (go/internal C1):
+// the booking, and its mail queued one job per copy, so a failed copy is
+// retried alone (.:V6); *booking.Booking is one.
 type Bookings interface {
 	Find(ctx context.Context, id int64) (booking.Summary, bool, error)
-	Mail(ctx context.Context, id int64) (mail.Booking, bool, error)
+	Remind(ctx context.Context, id, origin int64) error
 }
 
 // Follower announces booking changes inside their transaction;
 // *booking.Booking is one.
 type Follower interface {
 	Follow(listener booking.Listener)
-}
-
-// Mailer sends the reminder to booker and owner; *mail.Mailer is one.
-type Mailer interface {
-	DeliverBooking(ctx context.Context, kind mail.Kind, booking mail.Booking) error
 }
 
 // Jobs inserts River jobs in a transaction; *river.Client[pgx.Tx] is one.
@@ -43,18 +38,17 @@ type Jobs interface {
 }
 
 // Reminder is the reminder node: it queues one reminder per booking at
-// start - 24 h (.:V8) and its job mails it, unless the booking was
-// cancelled or moved since (reminder:V1, reminder:V2). Nothing is ever
-// dequeued; it has no table of its own.
+// start - 24 h (.:V8) and its job has booking mail it, unless the booking
+// was cancelled or moved since (reminder:V1, reminder:V2). Nothing is
+// ever dequeued; it has no table of its own.
 type Reminder struct {
 	bookings Bookings
-	mailer   Mailer
 	now      func() time.Time
 }
 
-// New is the reminder node reading bookings and mailing with mailer.
-func New(bookings Bookings, mailer Mailer) *Reminder {
-	return &Reminder{bookings: bookings, mailer: mailer, now: time.Now}
+// New is the reminder node over bookings.
+func New(bookings Bookings) *Reminder {
+	return &Reminder{bookings: bookings, now: time.Now}
 }
 
 // Follow subscribes Schedule to booking's Booked and Rescheduled events,

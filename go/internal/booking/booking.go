@@ -55,9 +55,10 @@ type Calendar interface {
 	DeleteEvent(ctx context.Context, id string) error
 }
 
-// Mailer sends a booking's mail to booker and owner; *mail.Mailer is one.
+// Mailer sends one copy of a booking's mail, the booker's or the
+// owner's; *mail.Mailer is one.
 type Mailer interface {
-	DeliverBooking(ctx context.Context, kind mail.Kind, booking mail.Booking) error
+	DeliverBooking(ctx context.Context, kind mail.Kind, booking mail.Booking, to mail.Recipient) error
 }
 
 // Jobs inserts River jobs inside a transaction; *river.Client[pgx.Tx]
@@ -85,6 +86,7 @@ type Booking struct {
 	sealer    sealer
 	now       func() time.Time
 	listeners []Listener
+	jobs      Jobs
 }
 
 // New is the booking node for cfg over db, built on deps; cfg is read
@@ -100,6 +102,10 @@ func New(cfg Config, db DB, deps Deps) *Booking {
 		now:      time.Now,
 	}
 }
+
+// UseJobs is where the notice queues its mail jobs; call it at boot,
+// once River exists, before it starts.
+func (b *Booking) UseJobs(jobs Jobs) { b.jobs = jobs }
 
 // Follow adds a listener for every change; call it at boot, before
 // serving.
@@ -156,23 +162,6 @@ func (b *Booking) Upcoming(ctx context.Context, since, until time.Time) ([]Summa
 	}
 
 	return summaries, nil
-}
-
-// Mail is the booking with that id as mail sends it, without the
-// /b/:token link, which only the booker holds (.:V9); false when there
-// is none.
-func (b *Booking) Mail(ctx context.Context, id int64) (mail.Booking, bool, error) {
-	rec, found, err := b.byID(ctx, id)
-	if !found {
-		return mail.Booking{}, false, err
-	}
-
-	title, err := b.title(ctx, rec.EventTypeID)
-	if err != nil {
-		return mail.Booking{}, false, err
-	}
-
-	return mailOf(rec, title, ""), true, nil
 }
 
 // announce tells every listener of a change, inside its transaction.

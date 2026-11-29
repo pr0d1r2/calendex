@@ -32,7 +32,9 @@ V3: confirmation only after event-insert job, retries per `.:V6`.
 V4: token after start → 410 (`.:V9`).
 V5: `/:slug` ∈ `[a-z0-9-]+` ∀ stack.
 V6: listeners run in the change's txn; error → rollback (`.:V8`).
-V7: move: SEQUENCE + 1 from the locked row; test: 2 racing moves → 1, 2 (`.:V7`).
+V7: 2 racing moves → SEQUENCE 1, 2 (`.:V7`).
+V8: notice & mail jobs of 1 booking: 1 at a time, queue order; earlier one unfinished → snooze (`.:V6`).
+V9: retry ⊥ redoes a step: event kept at once, else deleted; 1 unique mail job per copy (`.:V6`).
 
 ## §T TASKS
 
@@ -54,4 +56,5 @@ id|date|cause|fix
 B1|2026-11-22|40P01 in `.:V2` check → 500 ∴ retry ≤ 3 → 409|V1
 B2|2026-11-22|B1 lock ⊥ other builds (`.:C4`) ∴ dropped|V1
 B3|2026-11-22|root B8|day locks
-B4|2026-11-29|listeners after commit: reminder insert fails → 500, reminder lost (review)|V6
+B4|2026-11-29|listener after commit: reminder lost (review)|V6
+B5|2026-11-29|notices raced; retries redid steps (review)|V8,V9

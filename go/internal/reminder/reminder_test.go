@@ -46,8 +46,7 @@ type fakeBookings struct {
 	bookings  map[int64]*booked
 	listeners []booking.Listener
 	findErr   error
-	mailErr   error
-	mailGone  bool
+	mailer    *fakeMailer
 }
 
 // booked is one booking's state.
@@ -66,7 +65,9 @@ func (f *fakeBookings) Find(_ context.Context, id int64) (booking.Summary, bool,
 		return booking.Summary{}, false, f.findErr
 	}
 
-	summary := booking.Summary{ID: id, StartAt: b.start, EndAt: b.start.Add(30 * time.Minute), Email: bookerEmail}
+	summary := booking.Summary{
+		ID: id, StartAt: b.start, EndAt: b.start.Add(30 * time.Minute), Email: bookerEmail, Sequence: b.sequence,
+	}
 	if b.cancelled {
 		summary.CancelledAt = &testNow
 	}
@@ -74,16 +75,16 @@ func (f *fakeBookings) Find(_ context.Context, id int64) (booking.Summary, bool,
 	return summary, true, nil
 }
 
-func (f *fakeBookings) Mail(_ context.Context, id int64) (mail.Booking, bool, error) {
+// Remind queues the reminder's copies as booking does; the fake mails
+// them at once, as the booking at that moment, remembering the origin.
+func (f *fakeBookings) Remind(_ context.Context, id, origin int64) error {
 	f.mu.Lock()
-	defer f.mu.Unlock()
+	b := f.bookings[id]
+	f.mu.Unlock()
 
-	b, ok := f.bookings[id]
-	if f.mailErr != nil || f.mailGone || !ok {
-		return mail.Booking{}, false, f.mailErr
-	}
+	f.mailer.origins = append(f.mailer.origins, origin)
 
-	return mail.Booking{ID: id, Email: bookerEmail, StartAt: b.start, Sequence: b.sequence}, true, nil
+	return f.mailer.deliver(mail.Booking{ID: id, Email: bookerEmail, StartAt: b.start, Sequence: b.sequence})
 }
 
 func (f *fakeBookings) Follow(listener booking.Listener) {
@@ -123,15 +124,16 @@ func (f *fakeBookings) cancel() {
 	f.bookings[bookingID].cancelled = true
 }
 
-// fakeMailer records each reminder it is asked to send.
+// fakeMailer records each reminder booking's Remind queues.
 type fakeMailer struct {
-	mu    sync.Mutex
-	sent  []mail.Booking
-	kinds []mail.Kind
-	err   error
+	mu      sync.Mutex
+	sent    []mail.Booking
+	kinds   []mail.Kind
+	origins []int64
+	err     error
 }
 
-func (f *fakeMailer) DeliverBooking(_ context.Context, kind mail.Kind, b mail.Booking) error {
+func (f *fakeMailer) deliver(b mail.Booking) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 
@@ -139,7 +141,7 @@ func (f *fakeMailer) DeliverBooking(_ context.Context, kind mail.Kind, b mail.Bo
 		return f.err
 	}
 
-	f.kinds = append(f.kinds, kind)
+	f.kinds = append(f.kinds, mail.Reminder)
 	f.sent = append(f.sent, b)
 
 	return nil
@@ -193,18 +195,17 @@ type world struct {
 	r        *Reminder
 }
 
-const bookingID = int64(1)
+const (
+	bookingID     = int64(1)
+	reminderJobID = int64(42)
+)
 
 func newWorld(t *testing.T) *world {
 	t.Helper()
 
-	w := &world{
-		t:        t,
-		bookings: &fakeBookings{bookings: map[int64]*booked{bookingID: {start: testStart}}},
-		mailer:   &fakeMailer{},
-		jobs:     &fakeJobs{},
-	}
-	w.r = New(w.bookings, w.mailer)
+	w := &world{t: t, mailer: &fakeMailer{}, jobs: &fakeJobs{}}
+	w.bookings = &fakeBookings{bookings: map[int64]*booked{bookingID: {start: testStart}}, mailer: w.mailer}
+	w.r = New(w.bookings)
 	w.r.now = func() time.Time { return testNow }
 	w.r.Follow(w.bookings, w.jobs)
 
@@ -244,7 +245,9 @@ func (w *world) runDue() {
 
 // work runs the reminder worker on those args.
 func (w *world) work(args Args) error {
-	return (&worker{reminder: w.r}).Work(w.t.Context(), &river.Job[Args]{JobRow: &rivertype.JobRow{}, Args: args})
+	job := &river.Job[Args]{JobRow: &rivertype.JobRow{ID: reminderJobID}, Args: args}
+
+	return (&worker{reminder: w.r}).Work(w.t.Context(), job)
 }
 
 // wantQueued fails unless exactly the one job (args, at) was queued.
@@ -419,16 +422,9 @@ func TestScheduleQueuesOneRiverJobPerBookingAndSequenceInTheTransaction(t *testi
 	w := newWorld(t)
 	event := booking.Event{Name: booking.Rescheduled, ID: id, StartAt: start, Sequence: 3}
 
-	inTx(t, pool, false, func(tx pgx.Tx) { _ = w.r.Schedule(t.Context(), tx, jobs, event) })
-
-	for range 2 {
-		inTx(t, pool, true, func(tx pgx.Tx) {
-			err := w.r.Schedule(t.Context(), tx, jobs, event)
-			if err != nil {
-				t.Fatal(err)
-			}
-		})
-	}
+	inTx(t, pool, false, w.scheduling(jobs, event))
+	inTx(t, pool, true, w.scheduling(jobs, event))
+	inTx(t, pool, true, w.scheduling(jobs, event))
 
 	var count int
 
@@ -458,6 +454,17 @@ func TestScheduleQueuesOneRiverJobPerBookingAndSequenceInTheTransaction(t *testi
 	if err != nil || queue != Queue || kind != Queue || !at.Equal(start.Add(-Lead)) || args != want {
 		t.Fatalf("river_job %s %s at %v args %s (%v); want reminder at start - 24 h with id and SEQUENCE",
 			queue, kind, at, raw, err)
+	}
+}
+
+// scheduling is Schedule of event on jobs, for inTx; it fails the test
+// on an error.
+func (w *world) scheduling(jobs Jobs, event booking.Event) func(pgx.Tx) {
+	return func(tx pgx.Tx) {
+		err := w.r.Schedule(w.t.Context(), tx, jobs, event)
+		if err != nil {
+			w.t.Fatal(err)
+		}
 	}
 }
 

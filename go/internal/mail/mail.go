@@ -19,6 +19,15 @@ const (
 	Reminder     Kind = "reminder"
 )
 
+// Recipient is whom one copy of a booking mail goes to.
+type Recipient int
+
+// The two copies of every booking mail, each its own message and send.
+const (
+	Booker Recipient = iota
+	Owner
+)
+
 // ErrKind reports a mail kind the node does not send.
 var ErrKind = errors.New("mail: no mail kind")
 
@@ -28,7 +37,8 @@ var ErrKind = errors.New("mail: no mail kind")
 // which the mail shows them. URL (the booker's /b/:token page) and
 // MeetURL may be empty: the raw token exists only while the booker's
 // request runs (.:V9), the Meet link only once the calendar insert
-// succeeded (.:V6). Sequence is the .ics SEQUENCE (.:V7).
+// succeeded (.:V6); MeetFailed says the insert was tried and failed, which
+// the owner's copy reports. Sequence is the .ics SEQUENCE (.:V7).
 type Booking struct {
 	ID       int64
 	Title    string
@@ -40,6 +50,8 @@ type Booking struct {
 	URL      string
 	MeetURL  string
 	Sequence int
+	// MeetFailed: the calendar insert failed on its last attempt (.:V6).
+	MeetFailed bool
 }
 
 // Login is a magic link as mail sees it (mail §I): auth builds the
@@ -83,10 +95,12 @@ func (m *Mailer) DeliverLogin(ctx context.Context, login Login) error {
 	return m.send(ctx, msg)
 }
 
-// DeliverBooking sends kind to the booker, then to the owner, one message
-// each. Confirmation and reschedule carry a METHOD:REQUEST .ics, cancel a
-// METHOD:CANCEL one, all with booking.Sequence; the reminder none (.:V8).
-func (m *Mailer) DeliverBooking(ctx context.Context, kind Kind, booking Booking) error {
+// DeliverBooking sends kind's copy for to, the booker or the owner: one
+// message, so a failed copy is retried alone and the other never goes
+// twice (.:V6). Confirmation and reschedule carry a METHOD:REQUEST .ics,
+// cancel a METHOD:CANCEL one, all with booking.Sequence; the reminder
+// none (.:V8).
+func (m *Mailer) DeliverBooking(ctx context.Context, kind Kind, booking Booking, to Recipient) error {
 	words, ok := wordingFor(kind)
 	if !ok {
 		return fmt.Errorf("%w %q", ErrKind, kind)
@@ -102,22 +116,15 @@ func (m *Mailer) DeliverBooking(ctx context.Context, kind Kind, booking Booking)
 		invite, _ = m.ICS(booking, words.method, booking.Sequence)
 	}
 
-	for _, owner := range []bool{false, true} {
-		msg := message{
-			to:      m.recipient(booking, owner),
-			subject: words.subject + ": " + when,
-			body:    noticeBody(words, booking, when, owner),
-			ics:     invite,
-			method:  words.method,
-		}
+	owner := to == Owner
 
-		err := m.send(ctx, msg)
-		if err != nil {
-			return err
-		}
-	}
-
-	return nil
+	return m.send(ctx, message{
+		to:      m.recipient(booking, owner),
+		subject: words.subject + ": " + when,
+		body:    noticeBody(words, booking, when, owner),
+		ics:     invite,
+		method:  words.method,
+	})
 }
 
 func (m *Mailer) recipient(booking Booking, owner bool) string {

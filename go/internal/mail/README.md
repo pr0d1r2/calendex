@@ -6,8 +6,10 @@ are the choices the Go stack made where neither said.
 
 - API: `mail.New(mail.ConfigFromEnv(os.Getenv))` gives a `*Mailer`;
   `DeliverLogin(ctx, Login)` sends the magic link, `DeliverBooking(ctx,
-  kind, Booking)` sends `Confirmation | Reschedule | Cancel | Reminder` to
-  the booker, then the owner; `ICS(booking, method, sequence)` is the
+  kind, Booking, to)` sends one copy of `Confirmation | Reschedule |
+  Cancel | Reminder`, to `mail.Booker` or `mail.Owner`; booking queues
+  one job per copy, so a failed copy is retried alone and the other never
+  goes twice (root V6, review bug 5); `ICS(booking, method, sequence)` is the
   `.ics` text. Rails' single `deliver(kind, subject)` is two typed calls
   here, since Go has no union of `Login | Booking`; an unknown kind is
   still refused (`ErrKind`), as is a method other than REQUEST | CANCEL
@@ -21,8 +23,14 @@ are the choices the Go stack made where neither said.
 - One SMTP conversation per message with `net/smtp`, 30 s deadline, AUTH
   PLAIN only when the URL names a user, no STARTTLS (Mailpit has none). A
   failed QUIT after the server took the message is ignored, so a caller's
-  job never retries and sends the mail twice. When the booker's copy fails
-  the owner's is not sent, as Rails' `deliver_now` raises before it.
+  job never retries and sends the mail twice. Each copy is its own call,
+  so the owner's no longer waits on the booker's, where Rails'
+  `deliver_now` raises before it.
+- "No Google Meet link: the calendar event was not created." (Rails'
+  words) is in the owner's copy only when `Booking.MeetFailed`: the
+  calendar insert was tried and failed on its last attempt. Rails and
+  Phoenix print it whenever the owner's copy has no Meet link, a calendar
+  never connected and a reminder included; Go no longer does.
 - Wire format: headers Date, From, To, Message-ID (`<random@calendex>`),
   Subject (RFC 2047 when not ASCII), MIME-Version. The text part is
   quoted-printable, the `invite.ics` part base64 (Rails sends both 7 bit):

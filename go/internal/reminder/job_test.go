@@ -9,7 +9,6 @@ import (
 	"testing"
 	"time"
 
-	"github.com/jackc/pgx/v5"
 	"github.com/riverqueue/river"
 	"github.com/riverqueue/river/riverdriver/riverpgxv5"
 )
@@ -33,8 +32,8 @@ func TestTheJobMailsTheReminderToBookerAndOwner(t *testing.T) {
 	w := newWorld(t)
 
 	err := w.work(Args{ID: bookingID})
-	if err != nil || w.mailer.count() != 1 || w.mailer.kinds[0] != mail.Reminder {
-		t.Fatalf("Work() = %v, sent %v; want one reminder (.:V8)", err, w.mailer.kinds)
+	if err != nil || w.mailer.count() != 1 || w.mailer.kinds[0] != mail.Reminder || w.mailer.origins[0] != reminderJobID {
+		t.Fatalf("Work() = %v, sent %v; want one reminder, queued by this job (.:V8)", err, w.mailer.kinds)
 	}
 }
 
@@ -58,11 +57,6 @@ func TestTheJobMailsNothingForAStaleBooking(t *testing.T) {
 
 			return Args{ID: bookingID}
 		},
-		"gone before its mail is read": func(w *world) Args {
-			w.bookings.mailGone = true
-
-			return Args{ID: bookingID}
-		},
 	}
 	for name, stale := range cases {
 		w := newWorld(t)
@@ -79,7 +73,6 @@ func TestTheJobReportsEachFailingStepForRiverToRetry(t *testing.T) {
 
 	cases := map[string]func(*world){
 		"reminder: find: boom": func(w *world) { w.bookings.findErr = errBoom },
-		"reminder: read: boom": func(w *world) { w.bookings.mailErr = errBoom },
 		"reminder: mail: boom": func(w *world) { w.mailer.err = errBoom },
 	}
 	for want, breaks := range cases {
@@ -125,12 +118,7 @@ func TestRiverRunsAQueuedReminderThroughTheRegisteredWorker(t *testing.T) {
 
 	t.Cleanup(func() { _ = jobs.Stop(context.Background()) })
 
-	inTx(t, pool, true, func(tx pgx.Tx) {
-		err := w.r.Schedule(t.Context(), tx, jobs, booking.Event{Name: booking.Booked, ID: id, StartAt: now.Add(Lead)})
-		if err != nil {
-			t.Fatal(err)
-		}
-	})
+	inTx(t, pool, true, w.scheduling(jobs, booking.Event{Name: booking.Booked, ID: id, StartAt: now.Add(Lead)}))
 
 	select {
 	case event := <-done:

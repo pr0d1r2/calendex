@@ -47,9 +47,9 @@
 # - go/internal/calendar/SPEC.md 610 -> 690 (680): V6, an unreadable
 #   credential or malformed reply is ErrGoogle, a gone event's delete is
 #   done; B2.
-# - go/internal/booking/SPEC.md 710 -> 800 (790): V6, listeners run in
+# - go/internal/booking/SPEC.md 710 -> 870 (863): V6, listeners run in
 #   the change's transaction (root V8); V7, SEQUENCE from the locked row;
-#   B4.
+#   V8, notices of one booking in turn; V9, no step redone; B4, B5.
 
 # Files
 SPEC.md                                  4300
@@ -61,7 +61,7 @@ go/SPEC.md                               980
 go/internal/SPEC.md                      550
 go/internal/auth/SPEC.md                 550
 go/internal/availability/SPEC.md         640
-go/internal/booking/SPEC.md              800
+go/internal/booking/SPEC.md              870
 go/internal/calendar/SPEC.md             690
 go/internal/mail/SPEC.md                 560
 go/internal/reminder/SPEC.md             490
