@@ -1,11 +1,15 @@
 defmodule Calendex.Calendar.HttpTest do
-  use ExUnit.Case, async: true
+  # Not async: one test suspends the profile's httpc manager, which every
+  # calendar call goes through, and V4 and V5 count what the server sees.
+  use ExUnit.Case, async: false
 
   alias Calendex.Calendar.Error
   alias Calendex.Calendar.Google
   alias Calendex.Calendar.Http
   alias Calendex.Calendar.Http.Reply
   alias Calendex.Calendar.Http.Request
+
+  @patient Google.patient()
 
   setup do
     bypass = Bypass.open()
@@ -19,7 +23,7 @@ defmodule Calendex.Calendar.HttpTest do
     test "answers the status and the parsed fixture body", %{bypass: bypass, form: form} do
       Bypass.expect_once(bypass, "POST", "/token", &Google.reply(&1, "token"))
 
-      assert Http.perform(form, 2_000) ==
+      assert Http.perform(form, @patient) ==
                {:ok, %Reply{status: 200, json: Google.json("token")}}
     end
 
@@ -35,7 +39,7 @@ defmodule Calendex.Calendar.HttpTest do
         Google.reply(conn, "token")
       end)
 
-      assert {:ok, %Reply{status: 200}} = Http.perform(form, 2_000)
+      assert {:ok, %Reply{status: 200}} = Http.perform(form, @patient)
     end
 
     test "sends JSON with the bearer token", %{bypass: bypass} do
@@ -51,25 +55,39 @@ defmodule Calendex.Calendar.HttpTest do
         |> Http.json("http://localhost:#{bypass.port}/e", %{a: 1})
         |> Http.bearer("tok")
 
-      assert {:ok, %Reply{status: 200}} = Http.perform(request, 2_000)
+      assert {:ok, %Reply{status: 200}} = Http.perform(request, @patient)
     end
 
     test "reads an empty body as %{}", %{bypass: bypass} do
       Bypass.expect_once(bypass, "DELETE", "/e", &Plug.Conn.resp(&1, 204, ""))
       request = Http.json(:delete, "http://localhost:#{bypass.port}/e", nil)
-      assert Http.perform(request, 2_000) == {:ok, %Reply{status: 204, json: %{}}}
+      assert Http.perform(request, @patient) == {:ok, %Reply{status: 204, json: %{}}}
     end
 
     test "gives up after the timeout (calendar:V3, .:V5)", %{bypass: bypass, form: form} do
-      Bypass.stub(bypass, "POST", "/token", fn conn ->
-        Process.sleep(Google.timeout() * 3)
-        Google.reply(conn, "token")
-      end)
+      Bypass.stub(bypass, "POST", "/token", Google.hold(self(), "token"))
 
       assert {:error, %Error{message: "Google unreachable", reason: :timeout}} =
                Http.perform(form, Google.timeout())
 
+      Google.release()
       Bypass.pass(bypass)
+    end
+
+    # httpc's sync caller waits `timeout` only once the profile's manager
+    # took the request, and it asks the manager with no timeout at all: a
+    # busy manager held a call past any deadline (phoenix/lib/calendar B3).
+    test "gives up after the timeout even before httpc takes the request (.:V5)", %{
+      form: form
+    } do
+      manager = :httpc_calendex_calendar
+      :ok = :sys.suspend(manager)
+      on_exit(fn -> :sys.resume(manager) end)
+
+      call = Task.async(fn -> Http.perform(form, Google.timeout()) end)
+
+      assert {:ok, {:error, %Error{message: "Google unreachable", reason: :timeout}}} =
+               Task.yield(call, 10 * Google.timeout())
     end
 
     test "turns a refused connection into an error, keeping the cause", %{
@@ -79,35 +97,35 @@ defmodule Calendex.Calendar.HttpTest do
       Bypass.down(bypass)
 
       assert {:error, %Error{message: "Google unreachable", reason: {:failed_connect, _how}}} =
-               Http.perform(form, 2_000)
+               Http.perform(form, @patient)
     end
 
     # httpc's default profile queues a call behind one in flight on a
     # keep-alive connection, up to 5 deep: 6 calls of 150 ms take 900 ms
-    # (phoenix/lib/calendar B1).
+    # (phoenix/lib/calendar B1). Structural, not timed: all 8 calls reach
+    # the server while every one of them is still held.
     test "never queues a call behind another in flight (calendar:V4)", %{
       bypass: bypass,
       form: form
     } do
-      slow = 150
-
-      Bypass.stub(bypass, "POST", "/token", fn conn ->
-        Process.sleep(slow)
-        Google.reply(conn, "token")
-      end)
+      Bypass.stub(bypass, "POST", "/token", &Google.reply(&1, "token"))
 
       # The first call leaves an idle keep-alive connection behind.
-      assert {:ok, %Reply{status: 200}} = Http.perform(form, 2_000)
+      assert {:ok, %Reply{status: 200}} = Http.perform(form, @patient)
 
-      {elapsed, replies} =
-        :timer.tc(fn ->
-          1..8
-          |> Task.async_stream(fn _call -> Http.perform(form, 2_000) end, max_concurrency: 8)
-          |> Enum.map(fn {:ok, reply} -> reply end)
+      Bypass.stub(bypass, "POST", "/token", Google.hold(self(), "token"))
+      calls = Enum.map(1..8, fn _call -> Task.async(fn -> Http.perform(form, @patient) end) end)
+
+      held =
+        Enum.map(1..8, fn _call ->
+          assert_receive {:held, pid}, @patient
+          pid
         end)
 
+      Enum.each(held, &send(&1, :release))
+
+      replies = Task.await_many(calls, @patient)
       assert Enum.all?(replies, &match?({:ok, %Reply{status: 200}}, &1))
-      assert div(elapsed, 1_000) < 2 * slow
     end
 
     # httpc's max_sessions is 2 by default: once 2 connections are open
@@ -116,7 +134,9 @@ defmodule Calendex.Calendar.HttpTest do
     # ~15,700 sockets in TIME_WAIT at 800/s (phoenix/lib/calendar B2).
     # Each dial is a new client port. The first wave is smaller: with
     # equal waves every call finds an idle connection, and the default
-    # profile passes too (8 + 3 × 24 = 80 dials here).
+    # profile passes too (8 + 3 × 24 = 80 dials here). httpc answers a
+    # call before it marks the connection idle, so a loaded machine dials
+    # a few more: 48 leaves that slack and still refuses the default.
     test "reuses its connections under concurrent calls (calendar:V5)", %{
       bypass: bypass,
       form: form
@@ -133,7 +153,7 @@ defmodule Calendex.Calendar.HttpTest do
 
       for calls <- waves do
         1..calls
-        |> Task.async_stream(fn _call -> Http.perform(form, 2_000) end, max_concurrency: calls)
+        |> Task.async_stream(fn _call -> Http.perform(form, @patient) end, max_concurrency: calls)
         |> Enum.each(fn {:ok, reply} -> assert {:ok, %Reply{status: 200}} = reply end)
       end
 
@@ -143,13 +163,13 @@ defmodule Calendex.Calendar.HttpTest do
           port
         end
 
-      assert length(Enum.uniq(ports)) <= 32
+      assert length(Enum.uniq(ports)) <= 48
     end
 
     test "turns a body that is not JSON into an error", %{bypass: bypass, form: form} do
       Bypass.expect_once(bypass, "POST", "/token", &Plug.Conn.resp(&1, 502, "<html>"))
 
-      assert Http.perform(form, 2_000) ==
+      assert Http.perform(form, @patient) ==
                {:error, %Error{message: "Google answered no JSON"}}
     end
   end
@@ -194,7 +214,7 @@ defmodule Calendex.Calendar.HttpTest do
 
     test "is an error for any other status" do
       assert Reply.body(%Reply{status: 500, json: %{}}) ==
-               {:error, %Error{message: "Google answered 500"}}
+               {:error, %Error{message: "Google answered 500", reason: {:status, 500}}}
     end
   end
 end

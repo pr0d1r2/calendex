@@ -69,7 +69,8 @@ defmodule Calendex.Calendar.ApiTest do
         &Google.reply(&1, "error-500", 500)
       )
 
-      assert Api.busy(@from, @to) == {:error, %Error{message: "Google answered 500"}}
+      assert Api.busy(@from, @to) ==
+               {:error, %Error{message: "Google answered 500", reason: {:status, 500}}}
     end
 
     test "inserts the event with a Meet request keyed by the booking id (.:V6)", %{bypass: bypass} do
@@ -105,7 +106,31 @@ defmodule Calendex.Calendar.ApiTest do
 
     test "is an error when Google refuses the delete", %{bypass: bypass} do
       Bypass.expect_once(bypass, "DELETE", @events <> "/e", &Google.reply(&1, "error-500", 500))
-      assert Api.delete_event("e") == {:error, %Error{message: "Google answered 500"}}
+
+      assert Api.delete_event("e") ==
+               {:error, %Error{message: "Google answered 500", reason: {:status, 500}}}
+    end
+
+    # A retried delete, or one of an event the owner removed, finds it
+    # gone; done, not an error to retry for 30 s (.:V6).
+    for status <- [404, 410] do
+      test "takes a #{status} delete as done (.:V6)", %{bypass: bypass} do
+        Bypass.expect_once(
+          bypass,
+          "DELETE",
+          @events <> "/e",
+          &Plug.Conn.resp(&1, unquote(status), "")
+        )
+
+        assert Api.delete_event("e") == :ok
+      end
+    end
+
+    test "is an error when an insert answers no event id (.:V6)", %{bypass: bypass} do
+      Bypass.expect_once(bypass, "POST", @events, &Plug.Conn.resp(&1, 200, ~s({"kind":"x"})))
+
+      assert Api.insert_event(Google.invite()) ==
+               {:error, %Error{message: "Google answered no event"}}
     end
   end
 end

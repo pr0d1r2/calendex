@@ -66,19 +66,24 @@ defmodule Calendex.Calendar.Api do
     event(:patch, path(id), body)
   end
 
-  @doc "Deletes the event (.:V7)."
+  @doc """
+  Deletes the event (.:V7). One already gone, 404 or 410, is deleted:
+  a retry, or an event the owner removed, is done (.:V6).
+  """
   @spec delete_event(event_id()) :: delete_answer()
   def delete_event(id) do
     case call(:delete, path(id), nil) do
+      {:error, %Error{reason: {:status, gone}}} when gone in [404, 410] -> :ok
       {:error, error} -> {:error, error}
       _done -> :ok
     end
   end
 
+  # A reply naming no event is an error too (.:V6).
   defp event(verb, path, body) do
     case call(verb, path, body) do
       :disconnected -> {:ok, nil}
-      {:ok, json} -> {:ok, Event.from(json)}
+      {:ok, json} -> Event.from(json)
       {:error, error} -> {:error, error}
     end
   end

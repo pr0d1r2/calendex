@@ -76,7 +76,8 @@ defmodule Calendex.Calendar.OauthTest do
         &Plug.Conn.resp(&1, 400, ~s({"error":"invalid_grant"}))
       )
 
-      assert Oauth.exchange("bad") == {:error, %Error{message: "Google answered 400"}}
+      assert Oauth.exchange("bad") ==
+               {:error, %Error{message: "Google answered 400", reason: {:status, 400}}}
     end
 
     test "exchange/1 is an error for a token answer that is not an object", %{bypass: bypass} do

@@ -10,16 +10,26 @@ what the Phoenix build had to choose where Rails did not already fix it.
   `{:ok, %Calendex.Calendar.Event{id, meet_url}}`, `delete_event(id)` →
   `:ok`; every Google failure is `{:error, %Calendex.Calendar.Error{}}`
   (an exception struct, so a caller may `raise` it; `reason` keeps the
-  transport cause). Not connected: `{:ok, []}`, `{:ok, nil}`, `:ok`.
+  transport cause, or `{:status, status}` for a non-2xx answer). A delete
+  answered 404 or 410 is `:ok`: the event is gone (.:V6). An insert or
+  update reply without an event id is an error, "Google answered no
+  event", so the job retries it (.:V6). Not connected: `{:ok, []}`,
+  `{:ok, nil}`, `:ok`.
   Callers build `%Calendex.Calendar.Invite{id, summary, start_at, end_at,
   email}`. Tagged tuples replace Rails' raise: the Elixir idiom, and a
   booking POST or an Oban job matches on them directly.
 - HTTP client: OTP's `:httpc` (`:inets` in `extra_applications`), no new
-  dependency. Options `timeout` and `connect_timeout` are both 2000 ms,
-  so a request gives up within 2 s whole (as Rails' one deadline per
-  request does since rails calendar B2). A refresh and its retry are separate requests,
-  each with its own 2 s. Plain HTTP only: the bases are localhost
-  (root C3); an `https` base would need `:ssl` too.
+  dependency. One deadline of 2000 ms covers each request whole, connect
+  and the wait for httpc's profile manager included (.:V5, as Rails' one
+  deadline per request since rails calendar B2): `Http.perform/2` runs
+  the exchange in a `Task` and shuts it down at the deadline. httpc's
+  `timeout` alone does not: its sync caller first asks the profile's
+  manager with no timeout, and only then waits `timeout` (B3). httpc's
+  `timeout` and `connect_timeout` are still set to 2000 ms, so the
+  handler gives the connection up as well. A refresh and its retry are
+  separate requests, each with its own 2 s (at most 3 requests, 6 s, per
+  call). Plain HTTP only: the bases are localhost (root C3); an `https`
+  base would need `:ssl` too.
   Every call goes through the node's own httpc profile
   `:calendex_calendar`, started by `Calendex.Calendar.start_client/0` at
   boot, with `max_keep_alive_length: 0`: an idle keep-alive connection is
@@ -37,10 +47,16 @@ what the Phoenix build had to choose where Rails did not already fix it.
   (`GOOGLE_*`, redirect `http://localhost:$PORT/oauth/callback`, PORT
   default 3102), read through `Calendex.Calendar.Settings.get/0`.
   `Settings.override/1` replaces some for the calling process only;
-  tests point both bases at their own Bypass, so every test stays
-  `async: true`; only a test that waits a timeout out shortens it to
-  200 ms (a shorter timeout everywhere flaked under `hk check --all`). Controller tests run the
-  endpoint in the test process, so the override reaches them.
+  tests point both bases at their own Bypass, so tests stay `async:
+  true`. Every test gets a 60 s timeout, so a stalled machine never
+  times a success path out (the real 2 s did, under `hk check --all`);
+  only a test that waits a timeout out shortens it to 500 ms, and its
+  stub holds the reply until the test releases it, never sleeping
+  against the client's clock. `HttpTest` alone runs sync: it suspends
+  the profile's manager, and its V4 and V5 tests count what the server
+  sees (V4 structurally: all 8 calls held at once; V5 with slack for
+  httpc answering before it marks a connection idle). Controller tests
+  run the endpoint in the test process, so the override reaches them.
 - Encryption (.:V10): `Calendex.Calendar.Encrypted`, an Ecto type over
   `Plug.Crypto.MessageEncryptor` (XChaCha20-Poly1305, what Phoenix's
   encrypted cookies use), key from `Plug.Crypto.KeyGenerator` on the
@@ -51,10 +67,16 @@ what the Phoenix build had to choose where Rails did not already fix it.
   is already in the tree. Ciphertext is not readable across builds
   (neither is Rails'; the bench compares shapes, not values).
 - Table: Ecto `timestamps(inserted_at: :created_at, precision: 6)`,
-  `text` tokens, `timestamp(6)` columns (B2), the Rails comments. Store is `Repo.transact`
-  of delete-all then insert; a token response missing `refresh_token`,
-  `access_token` or an integer `expires_in` fails the changeset and the
-  old row stays.
+  `text` tokens, `timestamp(6)` columns (B2), the Rails comments. One row
+  at most: the unique index `index_calendar_credentials_singleton` on
+  `((true))` (no new column, root V12; the other builds may add the same
+  index). Store is one upsert onto it (`ON CONFLICT ((true)) DO UPDATE`);
+  the earlier delete-all then insert let two stores in flight leave two
+  rows, and `current/0` raised on every call after (B4). A token response
+  missing `refresh_token`, `access_token` or an integer `expires_in` fails
+  the changeset and the old row stays. A refresh whose credential was
+  deleted meanwhile (disconnect) is an error, "Google calendar
+  disconnected", not a raised `Ecto.StaleEntryError`.
 - Authorize URL: query keys sorted, `www-form` encoding (space as `+`),
   as Rails' `to_query`. A blank `login_hint` is dropped, as Rails'
   `presence`.

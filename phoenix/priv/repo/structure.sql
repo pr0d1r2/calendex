@@ -795,6 +795,13 @@ CREATE UNIQUE INDEX index_bookings_on_token_sha256 ON public.bookings USING btre
 
 
 --
+-- Name: index_calendar_credentials_singleton; Type: INDEX; Schema: public; Owner: -
+--
+
+CREATE UNIQUE INDEX index_calendar_credentials_singleton ON public.calendar_credentials USING btree ((true));
+
+
+--
 -- Name: index_date_overrides_on_date_and_start_time; Type: INDEX; Schema: public; Owner: -
 --
 
@@ -862,3 +869,4 @@ INSERT INTO public."schema_migrations" (version) VALUES (20261125211100);
 INSERT INTO public."schema_migrations" (version) VALUES (20261125211200);
 INSERT INTO public."schema_migrations" (version) VALUES (20261125300000);
 INSERT INTO public."schema_migrations" (version) VALUES (20261126100000);
+INSERT INTO public."schema_migrations" (version) VALUES (20261202100000);
