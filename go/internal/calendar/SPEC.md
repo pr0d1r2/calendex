@@ -28,9 +28,10 @@ sib|go/internal/reminder|24 h reminder scheduling & job
 
 V1: `state` checked per `.:V10`; mismatch → 400, ⊥ token stored.
 V2: expired access token → 1 refresh then retry; 2nd 401 → error, ⊥ loop.
-V3: timeout 2 s ∀ call (`.:V5`).
+V3: timeout 2 s ∀ request (`.:V5`).
 V4: 1 client ∀ call, ⊥ idle cap (README). test: 4 × 32 calls → ≤ 32 dials.
 V5: `/oauth/callback` owner-only & state check same ∀ web stack.
+V6: credential ⊥ opens \| reply malformed (incl. event w/o id) → ErrGoogle; delete 404 \| 410 = done (`.:V6`).
 
 ## §T TASKS
 
@@ -47,4 +48,5 @@ T3|x|neutral handlers, chi & Fiber|V1,V5
 ## §B BUGS
 
 id|date|cause|fix
-B1|2026-11-22|default transport: 2 idle conns/host ∴ dial per call, TIME_WAIT exhausts ports (bench ceiling)|V4
+B1|2026-11-22|default transport: 2 idle conns/host ∴ dial per call, TIME_WAIT exhausts ports|V4
+B2|2026-11-29|credential ⊥ opens → 500, job ⊥ confirms; gone event's delete retried|V6

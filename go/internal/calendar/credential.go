@@ -35,9 +35,13 @@ func (c *Calendar) current(ctx context.Context) (*credential, error) {
 		return nil, fmt.Errorf("calendar: read the credential: %w", err)
 	}
 
+	// A token that no longer opens (the secret key changed) is a calendar
+	// failure like any other, not a 500: the slot page shows its notice, a
+	// booking POST answers 503, the notice job mails without a Meet link
+	// (.:V5, .:V6). Reconnecting stores a token under the current key.
 	refreshToken, err := c.sealer.open(row.RefreshToken)
 	if err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrGoogle, err)
 	}
 
 	return &credential{id: row.ID, refreshToken: refreshToken, accessToken: row.AccessToken}, nil

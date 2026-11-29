@@ -2,8 +2,10 @@ package calendar
 
 import (
 	"context"
+	"fmt"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -55,9 +57,10 @@ func (a *api) updateEvent(ctx context.Context, id string, invite Invite) (*Event
 	return a.event(ctx, http.MethodPatch, eventPath(id), eventOf(invite))
 }
 
-// deleteEvent deletes the event (.:V7).
+// deleteEvent deletes the event (.:V7); one Google no longer has (404 or
+// 410) is deleted already, so a retried cancel is done (.:V6).
 func (a *api) deleteEvent(ctx context.Context, id string) error {
-	_, err := a.call(ctx, http.MethodDelete, eventPath(id), nil)
+	_, err := a.call(ctx, http.MethodDelete, eventPath(id), nil, http.StatusNotFound, http.StatusGone)
 
 	return err
 }
@@ -76,12 +79,16 @@ func (a *api) event(ctx context.Context, method, path string, resource eventReso
 		return nil, err
 	}
 
+	if answer.ID == "" {
+		return nil, fmt.Errorf("%w: Google answered an event without an id", ErrGoogle)
+	}
+
 	return &Event{ID: answer.ID, MeetURL: answer.HangoutLink}, nil
 }
 
 // call is the 2xx body of a call, refreshing once on 401; payload nil
-// sends no body.
-func (a *api) call(ctx context.Context, method, path string, payload any) ([]byte, error) {
+// sends no body. A status in done counts as success, with no body.
+func (a *api) call(ctx context.Context, method, path string, payload any, done ...int) ([]byte, error) {
 	target := a.calendar.cfg.APIBase + "/calendar/v3" + path
 
 	var body []byte
@@ -96,6 +103,10 @@ func (a *api) call(ctx context.Context, method, path string, payload any) ([]byt
 
 	if err != nil {
 		return nil, err
+	}
+
+	if slices.Contains(done, rep.status) {
+		return nil, nil
 	}
 
 	return rep.ok()

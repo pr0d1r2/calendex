@@ -315,8 +315,8 @@ func TestEveryCallReportsACredentialItCannotRead(t *testing.T) {
 	deleteErr := other.DeleteEvent(ctx, eventID)
 
 	for _, err := range []error{busyErr, insertErr, updateErr, deleteErr} {
-		if err == nil || errors.Is(err, ErrGoogle) {
-			t.Errorf("call error = %v; want a key error, not ErrGoogle", err)
+		if !errors.Is(err, ErrGoogle) {
+			t.Errorf("call error = %v; want ErrGoogle: the slot page shows its notice, a booking POST 503 (.:V5, .:V6)", err)
 		}
 	}
 

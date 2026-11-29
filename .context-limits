@@ -42,6 +42,12 @@
 # SEQUENCE from the locked row, session age) and T19. Every chain row
 # below carries the root spec, so each chain ceiling rose by 200 too.
 
+# RAISED 2026-11-29 (wave 28, root T19 in go): rules the review asked
+# for, old rows shortened first:
+# - go/internal/calendar/SPEC.md 610 -> 690 (680): V6, an unreadable
+#   credential or malformed reply is ErrGoogle, a gone event's delete is
+#   done; B2.
+
 # Files
 SPEC.md                                  4300
 analytics/SPEC.md                        1730
@@ -53,7 +59,7 @@ go/internal/SPEC.md                      550
 go/internal/auth/SPEC.md                 550
 go/internal/availability/SPEC.md         640
 go/internal/booking/SPEC.md              710
-go/internal/calendar/SPEC.md             610
+go/internal/calendar/SPEC.md             690
 go/internal/mail/SPEC.md                 560
 go/internal/reminder/SPEC.md             490
 go/internal/slots/SPEC.md                550
