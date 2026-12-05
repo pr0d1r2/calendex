@@ -266,6 +266,7 @@ bats|bats-parse, bats-changed|-|-
 editorconfig|-|-|written by pklith (seed or gen)
 gitattributes|-|-|written by pklith (seed or gen)
 gitignore|-|-|git configuration; hygiene steps only
+path:LICENSE|-|-|license text (root C13); hygiene steps only
 js|k6-inspect|-|-
 path:bench/*.sql|bench-seed|-|-
 path:fixtures/questions/transliterate.json|json-parse, transliterate-copy, rspec, coveralls, go-test|-|-
